@@ -25,6 +25,21 @@ After 10 failed logins, a username is blocked from logging in until 15 minutes a
 | `KAFKA_BROKERS` | Comma-separated brokers to consume `releases` and `legacy-albums` from. If unset, ingestion is off |
 | `LEGACY_REVIEWER` | Username that owns the reviews in `legacy-albums`. Without it, albums with a score stay pending |
 | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_REDIRECT_URI` | A Spotify developer app, to show users their plays. If the ID and secret are unset, Spotify is off. The redirect address is a page of the web app that sends `code` and `state` to `/v1/me/spotify/link/complete` |
+| `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Where images are stored. If the bucket is unset, images are off |
+| `S3_ENDPOINT`, `S3_REGION` | For S3-compatible storage other than AWS. The region defaults to `us-east-1` |
+| `S3_UPLOAD_ENDPOINT` | The endpoint as browsers and apps reach it, if it differs from `S3_ENDPOINT` |
+| `IMAGES_URL` | Public address of the bucket, or of a CDN in front of it. Required with `S3_BUCKET` |
+| `S3_SET_UP_BUCKET` | `true` creates the bucket at startup, makes `images/` public and allows uploads from any site. For local use |
+
+A bucket set up by hand must let anyone read `images/`, but not `uploads/`, and its CORS rules must allow `PUT` with the `Content-Type` header from the web app. The key needs to read, write and delete objects and to list the bucket. Without listing, AWS reports a missing upload as an outage.
+
+Images are converted one at a time. A hostile file can use several hundred MB of memory, so leave room for that.
+
+## Upload an image
+
+1. `POST /v1/uploads` with the `content_type` (JPEG, PNG, WebP or GIF) and `size_bytes`, up to 20 MB.
+2. `PUT` the file to `upload_url` within 15 minutes, with the returned `headers`.
+3. Send the `upload_id` to `PUT /v1/me/picture` or `POST /v1/admin/releases/{id}/covers`.
 
 ## Test data
 

@@ -12,7 +12,6 @@ import (
 	"github.com/SSinghNet/music-central/internal/auth"
 	"github.com/SSinghNet/music-central/internal/database"
 	"github.com/SSinghNet/music-central/internal/database/db"
-	"github.com/SSinghNet/music-central/internal/store"
 )
 
 const (
@@ -30,7 +29,7 @@ func (s *Service) ListUserLists(ctx context.Context, req *pb.ListUserListsReques
 		return nil, err
 	}
 	ids, next := api.Cut(ids, page)
-	lists, err := store.Lists(ctx, s.queries, ids)
+	lists, err := s.view.Lists(ctx, s.queries, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -265,7 +264,7 @@ func (s *Service) changeList(ctx context.Context, id uuid.UUID, change func(*db.
 }
 
 func (s *Service) list(ctx context.Context, id uuid.UUID) (*pb.List, error) {
-	lists, err := store.Lists(ctx, s.queries, []uuid.UUID{id})
+	lists, err := s.view.Lists(ctx, s.queries, []uuid.UUID{id})
 	if err != nil {
 		return nil, err
 	}
@@ -292,7 +291,7 @@ func (s *Service) items(ctx context.Context, rows []db.ListItemsRow) ([]*pb.List
 	for _, row := range rows {
 		releaseIDs = append(releaseIDs, row.ReleaseID)
 	}
-	releases, err := store.SummariesByID(ctx, s.queries, releaseIDs)
+	releases, err := s.view.SummariesByID(ctx, s.queries, releaseIDs)
 	if err != nil {
 		return nil, err
 	}

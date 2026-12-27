@@ -207,7 +207,7 @@ func (q *Queries) AdminRetryPendingItem(ctx context.Context, id uuid.UUID) error
 }
 
 const movePendingItems = `-- name: MovePendingItems :exec
-UPDATE pending_items SET release_id = $1 WHERE release_id = $2
+UPDATE pending_items SET release_id = $1 WHERE release_id = $2 AND kind <> 'missing_cover'
 `
 
 type MovePendingItemsParams struct {

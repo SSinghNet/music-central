@@ -52,13 +52,14 @@ func (q *Queries) ArtistLinks(ctx context.Context, artistID uuid.UUID) ([]Artist
 }
 
 const artistsByID = `-- name: ArtistsByID :many
-SELECT id, name, disambiguation FROM artists WHERE id = ANY($1::uuid[])
+SELECT id, name, disambiguation, image_key FROM artists WHERE id = ANY($1::uuid[])
 `
 
 type ArtistsByIDRow struct {
 	ID             uuid.UUID
 	Name           string
 	Disambiguation string
+	ImageKey       string
 }
 
 func (q *Queries) ArtistsByID(ctx context.Context, ids []uuid.UUID) ([]ArtistsByIDRow, error) {
@@ -70,7 +71,12 @@ func (q *Queries) ArtistsByID(ctx context.Context, ids []uuid.UUID) ([]ArtistsBy
 	var items []ArtistsByIDRow
 	for rows.Next() {
 		var i ArtistsByIDRow
-		if err := rows.Scan(&i.ID, &i.Name, &i.Disambiguation); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Disambiguation,
+			&i.ImageKey,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -83,23 +89,29 @@ func (q *Queries) ArtistsByID(ctx context.Context, ids []uuid.UUID) ([]ArtistsBy
 
 const getArtist = `-- name: GetArtist :one
 SELECT musicbrainz_id, name, sort_name, disambiguation, country, coalesce(begin_date::text, '')::text AS begin_date, coalesce(end_date::text, '')::text AS end_date,
-       ended, bio_text, bio_source_url, bio_license
+       ended, bio_text, bio_source_url, bio_license,
+       image_key, image_author, image_license, image_license_url, image_page_url
 FROM artists
 WHERE id = $1
 `
 
 type GetArtistRow struct {
-	MusicbrainzID  uuid.UUID
-	Name           string
-	SortName       string
-	Disambiguation string
-	Country        string
-	BeginDate      string
-	EndDate        string
-	Ended          bool
-	BioText        string
-	BioSourceUrl   string
-	BioLicense     string
+	MusicbrainzID   uuid.UUID
+	Name            string
+	SortName        string
+	Disambiguation  string
+	Country         string
+	BeginDate       string
+	EndDate         string
+	Ended           bool
+	BioText         string
+	BioSourceUrl    string
+	BioLicense      string
+	ImageKey        string
+	ImageAuthor     string
+	ImageLicense    string
+	ImageLicenseUrl string
+	ImagePageUrl    string
 }
 
 func (q *Queries) GetArtist(ctx context.Context, id uuid.UUID) (GetArtistRow, error) {
@@ -117,6 +129,11 @@ func (q *Queries) GetArtist(ctx context.Context, id uuid.UUID) (GetArtistRow, er
 		&i.BioText,
 		&i.BioSourceUrl,
 		&i.BioLicense,
+		&i.ImageKey,
+		&i.ImageAuthor,
+		&i.ImageLicense,
+		&i.ImageLicenseUrl,
+		&i.ImagePageUrl,
 	)
 	return i, err
 }

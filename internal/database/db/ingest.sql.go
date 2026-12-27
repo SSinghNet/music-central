@@ -420,8 +420,10 @@ const setArtistDetails = `-- name: SetArtistDetails :exec
 UPDATE artists
 SET name = $1, sort_name = $2, disambiguation = $3, country = $4,
     begin_date = $5::text, end_date = $6::text, ended = $7,
-    bio_text = $8, bio_source_url = $9, bio_license = $10,
-    details_due_at = CASE WHEN $11::boolean THEN NULL ELSE details_due_at END
+    bio_text = CASE WHEN $8::boolean OR $9::text <> '' THEN $9::text ELSE bio_text END,
+    bio_source_url = CASE WHEN $8::boolean OR $9::text <> '' THEN $10::text ELSE bio_source_url END,
+    bio_license = CASE WHEN $8::boolean OR $9::text <> '' THEN $11::text ELSE bio_license END,
+    details_due_at = CASE WHEN $8::boolean THEN NULL ELSE details_due_at END
 WHERE id = $12
 `
 
@@ -433,10 +435,10 @@ type SetArtistDetailsParams struct {
 	BeginDate      *string
 	EndDate        *string
 	Ended          bool
+	Complete       bool
 	BioText        string
 	BioSourceUrl   string
 	BioLicense     string
-	Complete       bool
 	ID             uuid.UUID
 }
 
@@ -449,10 +451,10 @@ func (q *Queries) SetArtistDetails(ctx context.Context, arg SetArtistDetailsPara
 		arg.BeginDate,
 		arg.EndDate,
 		arg.Ended,
+		arg.Complete,
 		arg.BioText,
 		arg.BioSourceUrl,
 		arg.BioLicense,
-		arg.Complete,
 		arg.ID,
 	)
 	return err

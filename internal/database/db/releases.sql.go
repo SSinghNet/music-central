@@ -46,7 +46,8 @@ SELECT releases.release_group_id, releases.edition_id, releases.recording_id, re
        releases.disambiguation, releases.edition_note, releases.duration_ms, releases.description_text, releases.description_source_url, releases.description_license,
        releases.listen_count, releases.listener_count, releases.musicbrainz_rating, releases.musicbrainz_votes,
        (SELECT count(*) FROM reviews WHERE reviews.release_id = releases.id)::integer AS review_count,
-       coalesce((SELECT avg(reviews.score) FROM reviews WHERE reviews.release_id = releases.id), 0)::double precision AS average_score
+       coalesce((SELECT avg(reviews.score) FROM reviews WHERE reviews.release_id = releases.id), 0)::double precision AS average_score,
+       coalesce((SELECT covers.object_key FROM covers WHERE covers.release_id = releases.id AND covers.shown), '')::text AS cover_key
 FROM releases
 WHERE releases.id = $1
 `
@@ -72,6 +73,7 @@ type GetReleaseRow struct {
 	MusicbrainzVotes     int32
 	ReviewCount          int32
 	AverageScore         float64
+	CoverKey             string
 }
 
 func (q *Queries) GetRelease(ctx context.Context, id uuid.UUID) (GetReleaseRow, error) {
@@ -98,6 +100,7 @@ func (q *Queries) GetRelease(ctx context.Context, id uuid.UUID) (GetReleaseRow, 
 		&i.MusicbrainzVotes,
 		&i.ReviewCount,
 		&i.AverageScore,
+		&i.CoverKey,
 	)
 	return i, err
 }
@@ -105,11 +108,11 @@ func (q *Queries) GetRelease(ctx context.Context, id uuid.UUID) (GetReleaseRow, 
 const insertAlbum = `-- name: InsertAlbum :execrows
 INSERT INTO releases (id, release_group_id, edition_id, title, type, secondary_types, release_date, first_release_date,
                       disambiguation, edition_note, description_text, description_source_url, description_license,
-                      listen_count, listener_count, musicbrainz_rating, musicbrainz_votes)
+                      listen_count, listener_count, musicbrainz_rating, musicbrainz_votes, cover_art_url)
 VALUES ($1, $2, $3, $4, $5, $6::text[],
         $7::text, $8::text,
         $9, $10, $11, $12, $13,
-        $14, $15, $16, $17)
+        $14, $15, $16, $17, $18)
 ON CONFLICT DO NOTHING
 `
 
@@ -131,6 +134,7 @@ type InsertAlbumParams struct {
 	ListenerCount        int64
 	MusicbrainzRating    *float64
 	MusicbrainzVotes     int32
+	CoverArtUrl          string
 }
 
 func (q *Queries) InsertAlbum(ctx context.Context, arg InsertAlbumParams) (int64, error) {
@@ -152,6 +156,7 @@ func (q *Queries) InsertAlbum(ctx context.Context, arg InsertAlbumParams) (int64
 		arg.ListenerCount,
 		arg.MusicbrainzRating,
 		arg.MusicbrainzVotes,
+		arg.CoverArtUrl,
 	)
 	if err != nil {
 		return 0, err
@@ -526,7 +531,8 @@ func (q *Queries) ReleaseMedia(ctx context.Context, releaseID uuid.UUID) ([]Rele
 const releaseSummaries = `-- name: ReleaseSummaries :many
 SELECT releases.id, releases.title, releases.type, coalesce(releases.release_date::text, '')::text AS release_date, releases.disambiguation, releases.edition_note,
        (SELECT count(*) FROM reviews WHERE reviews.release_id = releases.id)::integer AS review_count,
-       coalesce((SELECT avg(reviews.score) FROM reviews WHERE reviews.release_id = releases.id), 0)::double precision AS average_score
+       coalesce((SELECT avg(reviews.score) FROM reviews WHERE reviews.release_id = releases.id), 0)::double precision AS average_score,
+       coalesce((SELECT covers.object_key FROM covers WHERE covers.release_id = releases.id AND covers.shown), '')::text AS cover_key
 FROM releases
 WHERE releases.id = ANY($1::uuid[])
 `
@@ -540,6 +546,7 @@ type ReleaseSummariesRow struct {
 	EditionNote    string
 	ReviewCount    int32
 	AverageScore   float64
+	CoverKey       string
 }
 
 func (q *Queries) ReleaseSummaries(ctx context.Context, ids []uuid.UUID) ([]ReleaseSummariesRow, error) {
@@ -560,6 +567,7 @@ func (q *Queries) ReleaseSummaries(ctx context.Context, ids []uuid.UUID) ([]Rele
 			&i.EditionNote,
 			&i.ReviewCount,
 			&i.AverageScore,
+			&i.CoverKey,
 		); err != nil {
 			return nil, err
 		}

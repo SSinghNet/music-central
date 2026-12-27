@@ -203,7 +203,7 @@ func TestUnknownIDsAreNotFound(t *testing.T) {
 	}
 }
 
-func TestImageEndpointsAreNotImplementedYet(t *testing.T) {
+func TestImageEndpointsNeedStorage(t *testing.T) {
 	t.Parallel()
 	api := Start(t, nil)
 	token := api.Login("avery")

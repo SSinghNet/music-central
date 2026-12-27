@@ -139,7 +139,3 @@ func storablePayloads(payload []byte) [][]byte {
 	wrapped, _ := json.Marshal(map[string][]byte{"raw_base64": payload})
 	return append(candidates, wrapped)
 }
-
-func printable(text string) string {
-	return strings.ToValidUTF8(strings.ReplaceAll(text, "\x00", ""), "?")
-}

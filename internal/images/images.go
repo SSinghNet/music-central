@@ -1,0 +1,170 @@
+package images
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/SSinghNet/music-central/internal/database"
+	"github.com/SSinghNet/music-central/internal/database/db"
+)
+
+type Kind string
+
+const (
+	Cover   Kind = "covers"
+	Artist  Kind = "artists"
+	Picture Kind = "pictures"
+
+	uploadLifetime = 15 * time.Minute
+	unusedLifetime = time.Hour
+)
+
+var (
+	errNoUpload = errors.New("nothing was uploaded with this ID, or it has expired")
+	errCleaned  = errors.New("the image was removed before it was used")
+)
+
+type Library struct {
+	pool    *pgxpool.Pool
+	queries *db.Queries
+	storage *Storage
+	fetcher *Fetcher
+}
+
+func NewLibrary(pool *pgxpool.Pool, storage *Storage, fetcher *Fetcher) *Library {
+	return &Library{pool: pool, queries: db.New(pool), storage: storage, fetcher: fetcher}
+}
+
+type Upload struct {
+	ID        uuid.UUID
+	URL       string
+	ExpiresAt time.Time
+}
+
+func (l *Library) CreateUpload(ctx context.Context, userID uuid.UUID, contentType string, size int64) (Upload, error) {
+	id := uuid.New()
+	key := uploadKey(userID, id)
+	expires := time.Now().Add(uploadLifetime)
+	if err := l.queries.PutUnusedImage(ctx, db.PutUnusedImageParams{ObjectKey: key, DelaySeconds: (uploadLifetime + unusedLifetime).Seconds()}); err != nil {
+		return Upload{}, err
+	}
+	address, err := l.storage.uploadURL(ctx, key, contentType, size, uploadLifetime)
+	return Upload{ID: id, URL: address, ExpiresAt: expires}, err
+}
+
+func (l *Library) SaveUpload(ctx context.Context, kind Kind, userID, uploadID uuid.UUID) (string, error) {
+	key := uploadKey(userID, uploadID)
+	data, err := l.storage.get(ctx, key)
+	switch {
+	case errors.Is(err, ErrNoObject):
+		return "", &RejectedError{errNoUpload}
+	case errors.Is(err, ErrTooLarge):
+		return "", &RejectedError{err}
+	case err != nil:
+		return "", &TemporaryError{Cause: err}
+	}
+	return l.save(ctx, kind, data)
+}
+
+func (l *Library) SaveURL(ctx context.Context, kind Kind, address string) (string, error) {
+	data, err := l.fetcher.fetch(ctx, address)
+	var temporary *TemporaryError
+	if errors.As(err, &temporary) {
+		return "", err
+	}
+	if err != nil {
+		return "", &RejectedError{err}
+	}
+	return l.save(ctx, kind, data)
+}
+
+type RejectedError struct{ Cause error }
+
+func (e *RejectedError) Error() string { return e.Cause.Error() }
+func (e *RejectedError) Unwrap() error { return e.Cause }
+
+func (l *Library) save(ctx context.Context, kind Kind, data []byte) (string, error) {
+	converted, err := convert(ctx, data)
+	var rejected *RejectedError
+	if errors.As(err, &rejected) {
+		return "", err
+	}
+	if err != nil {
+		return "", &TemporaryError{Cause: err}
+	}
+	key := publicPrefix + string(kind) + "/" + uuid.NewString() + ".jpg"
+	if err := l.queries.PutUnusedImage(ctx, db.PutUnusedImageParams{ObjectKey: key, DelaySeconds: unusedLifetime.Seconds()}); err != nil {
+		return "", &TemporaryError{Cause: err}
+	}
+	if err := l.storage.put(ctx, key, converted); err != nil {
+		return "", &TemporaryError{Cause: err}
+	}
+	return key, nil
+}
+
+func Use(ctx context.Context, q *db.Queries, key string) error {
+	used, err := q.UseImage(ctx, key)
+	if err == nil && used == 0 {
+		return errCleaned
+	}
+	return err
+}
+
+func Discard(ctx context.Context, q *db.Queries, key string) error {
+	if key == "" {
+		return nil
+	}
+	return q.PutUnusedImage(ctx, db.PutUnusedImageParams{ObjectKey: key})
+}
+
+func AddCover(ctx context.Context, q *db.Queries, releaseID uuid.UUID, source, key string, show bool) (uuid.UUID, error) {
+	id := uuid.Must(uuid.NewV7())
+	if err := Use(ctx, q, key); err != nil {
+		return id, err
+	}
+	if err := q.InsertCover(ctx, db.InsertCoverParams{ID: id, ReleaseID: releaseID, Source: source, ObjectKey: key}); err != nil {
+		return id, err
+	}
+	if show {
+		if err := q.HideCovers(ctx, releaseID); err != nil {
+			return id, err
+		}
+		if _, err := q.ShowCover(ctx, db.ShowCoverParams{ID: id, ReleaseID: releaseID}); err != nil {
+			return id, err
+		}
+	}
+	if err := q.ShowNewestCoverIfNone(ctx, releaseID); err != nil {
+		return id, err
+	}
+	return id, q.ResolveMissingCover(ctx, &releaseID)
+}
+
+func (l *Library) deleteOneUnused(ctx context.Context) (bool, error) {
+	found := false
+	var failure error
+	err := database.InTransaction(ctx, l.pool, func(q *db.Queries) error {
+		key, err := q.LockDueUnusedImage(ctx)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		found = true
+		if failure = l.storage.delete(ctx, key); failure != nil {
+			return q.DelayUnusedImage(ctx, db.DelayUnusedImageParams{ObjectKey: key, DelaySeconds: unusedLifetime.Seconds()})
+		}
+		_, err = q.UseImage(ctx, key)
+		return err
+	})
+	return found, errors.Join(failure, err)
+}
+
+func uploadKey(userID, uploadID uuid.UUID) string {
+	return uploadPrefix + userID.String() + "/" + uploadID.String()
+}

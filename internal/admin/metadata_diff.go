@@ -26,7 +26,7 @@ func (s *Service) GetMetadataDiff(ctx context.Context, req *pb.GetMetadataDiffRe
 	if err != nil {
 		return nil, err
 	}
-	stored, err := store.Release(ctx, s.queries, id)
+	stored, err := s.view.Release(ctx, s.queries, id)
 	if err != nil {
 		return nil, err
 	}
@@ -62,7 +62,7 @@ func (s *Service) ApplyMetadataDiff(ctx context.Context, req *pb.ApplyMetadataDi
 	if err != nil {
 		return nil, err
 	}
-	release, err := store.Release(ctx, s.queries, id)
+	release, err := s.view.Release(ctx, s.queries, id)
 	if err != nil {
 		return nil, err
 	}
@@ -89,7 +89,7 @@ func (s *Service) ApplyMetadataDiff(ctx context.Context, req *pb.ApplyMetadataDi
 	if err != nil {
 		return nil, err
 	}
-	if release, err = store.Release(ctx, s.queries, id); err != nil {
+	if release, err = s.view.Release(ctx, s.queries, id); err != nil {
 		return nil, err
 	}
 	return &pb.ApplyMetadataDiffResponse{Release: release}, nil

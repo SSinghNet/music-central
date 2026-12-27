@@ -93,7 +93,9 @@ RETURNING id, musicbrainz_id, name;
 UPDATE artists
 SET name = @name, sort_name = @sort_name, disambiguation = @disambiguation, country = @country,
     begin_date = sqlc.narg(begin_date)::text, end_date = sqlc.narg(end_date)::text, ended = @ended,
-    bio_text = @bio_text, bio_source_url = @bio_source_url, bio_license = @bio_license,
+    bio_text = CASE WHEN @complete::boolean OR @bio_text::text <> '' THEN @bio_text::text ELSE bio_text END,
+    bio_source_url = CASE WHEN @complete::boolean OR @bio_text::text <> '' THEN @bio_source_url::text ELSE bio_source_url END,
+    bio_license = CASE WHEN @complete::boolean OR @bio_text::text <> '' THEN @bio_license::text ELSE bio_license END,
     details_due_at = CASE WHEN @complete::boolean THEN NULL ELSE details_due_at END
 WHERE id = @id;
 

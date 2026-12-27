@@ -60,7 +60,7 @@ func (s *Service) AddRelease(ctx context.Context, req *pb.AddReleaseRequest) (*p
 		if err != nil {
 			return err
 		}
-		release, err = store.Release(ctx, q, id)
+		release, err = s.view.Release(ctx, q, id)
 		return err
 	})
 	if err != nil {

@@ -10,7 +10,6 @@ import (
 	"github.com/SSinghNet/music-central/internal/api"
 	"github.com/SSinghNet/music-central/internal/auth"
 	"github.com/SSinghNet/music-central/internal/database/db"
-	"github.com/SSinghNet/music-central/internal/store"
 )
 
 func (s *Service) MarkListened(ctx context.Context, req *pb.MarkListenedRequest) (*pb.MarkListenedResponse, error) {
@@ -66,7 +65,7 @@ func (s *Service) ListListened(ctx context.Context, req *pb.ListListenedRequest)
 	for _, row := range rows {
 		ids = append(ids, row.ReleaseID)
 	}
-	releases, err := store.SummariesByID(ctx, s.queries, ids)
+	releases, err := s.view.SummariesByID(ctx, s.queries, ids)
 	if err != nil {
 		return nil, err
 	}

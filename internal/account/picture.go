@@ -1,0 +1,95 @@
+package account
+
+import (
+	"context"
+	"slices"
+	"strings"
+
+	pb "github.com/SSinghNet/music-contracts/gen/go/music/central/v1"
+	"github.com/google/uuid"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"github.com/SSinghNet/music-central/internal/api"
+	"github.com/SSinghNet/music-central/internal/auth"
+	"github.com/SSinghNet/music-central/internal/database"
+	"github.com/SSinghNet/music-central/internal/database/db"
+	"github.com/SSinghNet/music-central/internal/images"
+)
+
+var uploadTypes = []string{"image/jpeg", "image/png", "image/webp", "image/gif"}
+
+func (s *Service) CreateUpload(ctx context.Context, req *pb.CreateUploadRequest) (*pb.CreateUploadResponse, error) {
+	user, err := auth.CurrentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if s.images == nil {
+		return nil, images.ErrNotSetUp
+	}
+	if !slices.Contains(uploadTypes, req.GetContentType()) {
+		return nil, api.Invalid("content_type", "must be one of %s", strings.Join(uploadTypes, ", "))
+	}
+	if req.GetSizeBytes() < 1 || req.GetSizeBytes() > images.MaxBytes {
+		return nil, api.Invalid("size_bytes", "must be from 1 to %d", images.MaxBytes)
+	}
+	upload, err := s.images.CreateUpload(ctx, user.ID, req.GetContentType(), int64(req.GetSizeBytes()))
+	if err != nil {
+		return nil, err
+	}
+	return &pb.CreateUploadResponse{
+		UploadId: upload.ID.String(), UploadUrl: upload.URL, Headers: map[string]string{"Content-Type": req.GetContentType()},
+		ExpiresAt: timestamppb.New(upload.ExpiresAt),
+	}, nil
+}
+
+func (s *Service) SetPicture(ctx context.Context, req *pb.SetPictureRequest) (*pb.SetPictureResponse, error) {
+	user, err := auth.CurrentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if s.images == nil {
+		return nil, images.ErrNotSetUp
+	}
+	uploadID, err := api.ParseID("upload_id", req.GetUploadId())
+	if err != nil {
+		return nil, err
+	}
+	key, err := s.images.SaveUpload(ctx, images.Picture, user.ID, uploadID)
+	if err != nil {
+		return nil, images.Explain("upload_id", err)
+	}
+	if err := s.replacePicture(ctx, user.ID, key); err != nil {
+		return nil, err
+	}
+	profile, err := Profile(ctx, s.queries, s.view, user.ID)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.SetPictureResponse{Profile: profile}, nil
+}
+
+func (s *Service) DeletePicture(ctx context.Context, _ *pb.DeletePictureRequest) (*pb.DeletePictureResponse, error) {
+	user, err := auth.CurrentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if s.images == nil {
+		return nil, images.ErrNotSetUp
+	}
+	return &pb.DeletePictureResponse{}, s.replacePicture(ctx, user.ID, "")
+}
+
+func (s *Service) replacePicture(ctx context.Context, userID uuid.UUID, key string) error {
+	return database.InTransaction(ctx, s.pool, func(q *db.Queries) error {
+		if key != "" {
+			if err := images.Use(ctx, q, key); err != nil {
+				return err
+			}
+		}
+		previous, err := q.SetPicture(ctx, db.SetPictureParams{ID: userID, PictureKey: key})
+		if err != nil {
+			return err
+		}
+		return images.Discard(ctx, q, previous)
+	})
+}

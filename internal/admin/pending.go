@@ -19,7 +19,6 @@ import (
 	"github.com/SSinghNet/music-central/internal/database"
 	"github.com/SSinghNet/music-central/internal/database/db"
 	"github.com/SSinghNet/music-central/internal/resolve"
-	"github.com/SSinghNet/music-central/internal/store"
 )
 
 const (
@@ -144,7 +143,7 @@ func (s *Service) ResolvePendingItem(ctx context.Context, req *pb.ResolvePending
 		if err := q.AdminResolvePendingItem(ctx, db.AdminResolvePendingItemParams{ID: id, ReleaseID: &releaseID}); err != nil {
 			return err
 		}
-		release, err = store.Release(ctx, q, releaseID)
+		release, err = s.view.Release(ctx, q, releaseID)
 		return err
 	})
 	if err != nil {

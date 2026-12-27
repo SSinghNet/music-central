@@ -18,9 +18,12 @@ const maxQueryLength = 200
 type Service struct {
 	pb.UnimplementedCatalogServiceServer
 	queries *db.Queries
+	view    store.View
 }
 
-func NewService(queries *db.Queries) *Service { return &Service{queries: queries} }
+func NewService(queries *db.Queries, view store.View) *Service {
+	return &Service{queries: queries, view: view}
+}
 
 var sorts = map[pb.ReleaseSort]string{
 	pb.ReleaseSort_RELEASE_SORT_UNSPECIFIED:    "newest",
@@ -46,7 +49,7 @@ func (s *Service) list(ctx context.Context, filter db.ListReleaseIDsParams, type
 		return nil, "", err
 	}
 	ids, next := api.Cut(ids, page)
-	releases, err := store.Summaries(ctx, s.queries, ids)
+	releases, err := s.view.Summaries(ctx, s.queries, ids)
 	return releases, next, err
 }
 
@@ -126,7 +129,7 @@ func (s *Service) GetRelease(ctx context.Context, req *pb.GetReleaseRequest) (*p
 	if err != nil {
 		return nil, err
 	}
-	release, err := store.Release(ctx, s.queries, id)
+	release, err := s.view.Release(ctx, s.queries, id)
 	if err != nil {
 		return nil, err
 	}
@@ -138,7 +141,7 @@ func (s *Service) GetArtist(ctx context.Context, req *pb.GetArtistRequest) (*pb.
 	if err != nil {
 		return nil, err
 	}
-	artist, err := store.Artist(ctx, s.queries, id)
+	artist, err := s.view.Artist(ctx, s.queries, id)
 	if err != nil {
 		return nil, err
 	}
@@ -209,16 +212,16 @@ func (s *Service) Search(ctx context.Context, req *pb.SearchRequest) (*pb.Search
 	if err != nil {
 		return nil, err
 	}
-	if resp.Releases, err = store.Summaries(ctx, s.queries, releases); err != nil {
+	if resp.Releases, err = s.view.Summaries(ctx, s.queries, releases); err != nil {
 		return nil, err
 	}
-	if resp.Artists, err = store.Artists(ctx, s.queries, artists); err != nil {
+	if resp.Artists, err = s.view.Artists(ctx, s.queries, artists); err != nil {
 		return nil, err
 	}
 	if resp.Tags, err = store.Tags(ctx, s.queries, tags); err != nil {
 		return nil, err
 	}
-	if resp.Lists, err = store.Lists(ctx, s.queries, lists); err != nil {
+	if resp.Lists, err = s.view.Lists(ctx, s.queries, lists); err != nil {
 		return nil, err
 	}
 	return resp, nil
@@ -257,7 +260,7 @@ func (s *Service) ListNewMusic(ctx context.Context, req *pb.ListNewMusicRequest)
 	for _, row := range rows {
 		releaseIDs = append(releaseIDs, row.ReleaseID)
 	}
-	releases, err := store.SummariesByID(ctx, s.queries, releaseIDs)
+	releases, err := s.view.SummariesByID(ctx, s.queries, releaseIDs)
 	if err != nil {
 		return nil, err
 	}

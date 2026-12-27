@@ -19,6 +19,8 @@ import (
 	"github.com/SSinghNet/music-central/internal/auth"
 	"github.com/SSinghNet/music-central/internal/database"
 	"github.com/SSinghNet/music-central/internal/database/db"
+	"github.com/SSinghNet/music-central/internal/images"
+	"github.com/SSinghNet/music-central/internal/store"
 )
 
 const (
@@ -39,10 +41,12 @@ type Service struct {
 	pool    *pgxpool.Pool
 	queries *db.Queries
 	signer  *auth.Signer
+	view    store.View
+	images  *images.Library
 }
 
-func NewService(pool *pgxpool.Pool, signer *auth.Signer) *Service {
-	return &Service{pool: pool, queries: db.New(pool), signer: signer}
+func NewService(pool *pgxpool.Pool, signer *auth.Signer, view store.View, library *images.Library) *Service {
+	return &Service{pool: pool, queries: db.New(pool), signer: signer, view: view, images: library}
 }
 
 func (s *Service) Login(ctx context.Context, req *pb.LoginRequest) (*pb.LoginResponse, error) {
@@ -153,7 +157,7 @@ func (s *Service) GetMe(ctx context.Context, _ *pb.GetMeRequest) (*pb.GetMeRespo
 	if err != nil {
 		return nil, err
 	}
-	profile, err := Profile(ctx, s.queries, user.ID)
+	profile, err := Profile(ctx, s.queries, s.view, user.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -178,7 +182,7 @@ func (s *Service) UpdateMe(ctx context.Context, req *pb.UpdateMeRequest) (*pb.Up
 	if err := s.queries.UpdateProfile(ctx, db.UpdateProfileParams{ID: user.ID, DisplayName: req.DisplayName, Bio: req.Bio}); err != nil {
 		return nil, err
 	}
-	profile, err := Profile(ctx, s.queries, user.ID)
+	profile, err := Profile(ctx, s.queries, s.view, user.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -232,8 +236,8 @@ func (s *Service) issue(ctx context.Context, q *db.Queries, userID, sessionID uu
 	}, nil
 }
 
-func Profile(ctx context.Context, q *db.Queries, id uuid.UUID) (*pb.Profile, error) {
-	user, err := User(ctx, q, id)
+func Profile(ctx context.Context, q *db.Queries, view store.View, id uuid.UUID) (*pb.Profile, error) {
+	user, err := User(ctx, q, view, id)
 	return user.GetProfile(), err
 }
 
