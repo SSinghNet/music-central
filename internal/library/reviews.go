@@ -22,10 +22,11 @@ type Service struct {
 	pb.UnimplementedLibraryServiceServer
 	pool    *pgxpool.Pool
 	queries *db.Queries
+	view    store.View
 }
 
-func NewService(pool *pgxpool.Pool) *Service {
-	return &Service{pool: pool, queries: db.New(pool)}
+func NewService(pool *pgxpool.Pool, view store.View) *Service {
+	return &Service{pool: pool, queries: db.New(pool), view: view}
 }
 
 func (s *Service) PutReview(ctx context.Context, req *pb.PutReviewRequest) (*pb.PutReviewResponse, error) {
@@ -112,7 +113,7 @@ func (s *Service) GetUser(ctx context.Context, req *pb.GetUserRequest) (*pb.GetU
 	if err != nil {
 		return nil, err
 	}
-	profile, err := account.Profile(ctx, s.queries, id)
+	profile, err := account.Profile(ctx, s.queries, s.view, id)
 	if err != nil {
 		return nil, err
 	}
@@ -159,7 +160,7 @@ func (s *Service) ListUserCharts(ctx context.Context, req *pb.ListUserChartsRequ
 	for _, row := range rows {
 		releaseIDs = append(releaseIDs, row.ID)
 	}
-	releases, err := store.SummariesByID(ctx, s.queries, releaseIDs)
+	releases, err := s.view.SummariesByID(ctx, s.queries, releaseIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -175,11 +176,11 @@ func (s *Service) reviews(ctx context.Context, rows []db.Review) ([]*pb.Review, 
 	for _, row := range rows {
 		userIDs, releaseIDs = append(userIDs, row.UserID), append(releaseIDs, row.ReleaseID)
 	}
-	users, err := store.Users(ctx, s.queries, userIDs)
+	users, err := s.view.Users(ctx, s.queries, userIDs)
 	if err != nil {
 		return nil, err
 	}
-	releases, err := store.SummariesByID(ctx, s.queries, releaseIDs)
+	releases, err := s.view.SummariesByID(ctx, s.queries, releaseIDs)
 	if err != nil {
 		return nil, err
 	}

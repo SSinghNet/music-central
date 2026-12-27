@@ -24,13 +24,13 @@ SELECT id FROM users WHERE id = @id AND password_hash = @password_hash AND NOT d
 SELECT password_hash FROM users WHERE id = @id;
 
 -- name: GetUser :one
-SELECT id, username, display_name, bio, admin, disabled, created_at FROM users WHERE id = @id;
+SELECT id, username, display_name, bio, picture_key, admin, disabled, created_at FROM users WHERE id = @id;
 
 -- name: UsersByID :many
-SELECT id, username, display_name FROM users WHERE id = ANY(@ids::uuid[]);
+SELECT id, username, display_name, picture_key FROM users WHERE id = ANY(@ids::uuid[]);
 
 -- name: ListUsers :many
-SELECT id, username, display_name, bio, admin, disabled, created_at
+SELECT id, username, display_name, bio, picture_key, admin, disabled, created_at
 FROM users
 ORDER BY username
 LIMIT @row_limit OFFSET @row_offset;

@@ -15,6 +15,7 @@ import (
 	"github.com/SSinghNet/music-central/internal/auth"
 	"github.com/SSinghNet/music-central/internal/database"
 	"github.com/SSinghNet/music-central/internal/database/db"
+	"github.com/SSinghNet/music-central/internal/store"
 )
 
 type NewUser struct {
@@ -110,7 +111,7 @@ func UpdateUser(ctx context.Context, pool *pgxpool.Pool, id uuid.UUID, change Us
 	return err
 }
 
-func Users(ctx context.Context, q *db.Queries, page api.Page) ([]*pb.User, string, error) {
+func Users(ctx context.Context, q *db.Queries, view store.View, page api.Page) ([]*pb.User, string, error) {
 	rows, err := q.ListUsers(ctx, db.ListUsersParams{RowLimit: page.LimitWithNext(), RowOffset: page.Offset})
 	if err != nil {
 		return nil, "", err
@@ -118,22 +119,22 @@ func Users(ctx context.Context, q *db.Queries, page api.Page) ([]*pb.User, strin
 	rows, next := api.Cut(rows, page)
 	var users []*pb.User
 	for _, row := range rows {
-		users = append(users, userMessage(db.GetUserRow(row)))
+		users = append(users, userMessage(view, db.GetUserRow(row)))
 	}
 	return users, next, nil
 }
 
-func User(ctx context.Context, q *db.Queries, id uuid.UUID) (*pb.User, error) {
+func User(ctx context.Context, q *db.Queries, view store.View, id uuid.UUID) (*pb.User, error) {
 	row, err := q.GetUser(ctx, id)
 	if err != nil {
 		return nil, api.OrNotFound(err, "user")
 	}
-	return userMessage(row), nil
+	return userMessage(view, row), nil
 }
 
-func userMessage(row db.GetUserRow) *pb.User {
+func userMessage(view store.View, row db.GetUserRow) *pb.User {
 	return &pb.User{
-		Profile: &pb.Profile{Id: row.ID.String(), Username: row.Username, DisplayName: row.DisplayName, Bio: row.Bio},
+		Profile: &pb.Profile{Id: row.ID.String(), Username: row.Username, DisplayName: row.DisplayName, Bio: row.Bio, PictureUrl: view.ImageURL(row.PictureKey)},
 		Admin:   row.Admin, Disabled: row.Disabled, CreatedAt: timestamppb.New(row.CreatedAt),
 	}
 }

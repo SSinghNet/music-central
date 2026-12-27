@@ -40,4 +40,4 @@ SELECT (count(*) FILTER (WHERE status = 'retrying'))::integer AS retrying,
 FROM pending_items;
 
 -- name: MovePendingItems :exec
-UPDATE pending_items SET release_id = @to_release_id WHERE release_id = @from_release_id;
+UPDATE pending_items SET release_id = @to_release_id WHERE release_id = @from_release_id AND kind <> 'missing_cover';

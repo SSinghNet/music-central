@@ -43,6 +43,7 @@ type fakeMetadata struct {
 	match      func(ctx context.Context, req *metadatav1.MatchReleaseRequest) (*metadatav1.ReleaseMatch, error)
 	artistErr  error
 	artistGaps []metadatav1.Source
+	artistURL  string
 	fetchErr   error
 	matches    []*metadatav1.MatchReleaseRequest
 	releases   []*metadatav1.GetReleaseRequest
@@ -112,7 +113,7 @@ func (f *fakeMetadata) GetArtist(_ context.Context, req *metadatav1.GetArtistReq
 	}
 	return &metadatav1.GetArtistResponse{Artist: &metadatav1.Artist{
 		Id: req.GetId(), Name: "Canonical Name", SortName: "Name, Canonical", Country: "GB", BeginDate: &date.Date{Year: 1985},
-		Links: []*metadatav1.Link{{Type: "official homepage", Url: "https://example.com"}}, UnavailableSources: f.artistGaps,
+		Links: []*metadatav1.Link{{Type: "official homepage", Url: "https://example.com"}}, UnavailableSources: f.artistGaps, ImageUrl: f.artistURL,
 		Bio: &metadatav1.SourcedText{Text: "A band.", SourceUrl: "https://example.com/bio", License: "CC BY-SA 4.0"},
 	}}, nil
 }

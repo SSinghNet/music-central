@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"strings"
 
 	centralv1 "github.com/SSinghNet/music-contracts/gen/go/music/central/v1"
 	"github.com/google/uuid"
@@ -11,12 +12,21 @@ import (
 	"github.com/SSinghNet/music-central/internal/database/db"
 )
 
-func Summaries(ctx context.Context, q *db.Queries, ids []uuid.UUID) ([]*centralv1.ReleaseSummary, error) {
-	byID, err := SummariesByID(ctx, q, ids)
+type View struct{ ImagesURL string }
+
+func (v View) ImageURL(key string) string {
+	if key == "" || v.ImagesURL == "" {
+		return ""
+	}
+	return strings.TrimSuffix(v.ImagesURL, "/") + "/" + key
+}
+
+func (v View) Summaries(ctx context.Context, q *db.Queries, ids []uuid.UUID) ([]*centralv1.ReleaseSummary, error) {
+	byID, err := v.SummariesByID(ctx, q, ids)
 	return inOrder(ids, byID), err
 }
 
-func SummariesByID(ctx context.Context, q *db.Queries, ids []uuid.UUID) (map[uuid.UUID]*centralv1.ReleaseSummary, error) {
+func (v View) SummariesByID(ctx context.Context, q *db.Queries, ids []uuid.UUID) (map[uuid.UUID]*centralv1.ReleaseSummary, error) {
 	summaries := map[uuid.UUID]*centralv1.ReleaseSummary{}
 	if len(ids) == 0 {
 		return summaries, nil
@@ -33,13 +43,13 @@ func SummariesByID(ctx context.Context, q *db.Queries, ids []uuid.UUID) (map[uui
 		summaries[row.ID] = &centralv1.ReleaseSummary{
 			Id: row.ID.String(), Title: row.Title, ArtistCredits: credits[row.ID], Type: ReleaseType(row.Type),
 			ReleaseDate: api.Date(row.ReleaseDate), Disambiguation: row.Disambiguation, EditionNote: row.EditionNote,
-			AverageScore: average(row.AverageScore, row.ReviewCount),
+			AverageScore: average(row.AverageScore, row.ReviewCount), CoverUrl: v.ImageURL(row.CoverKey),
 		}
 	}
 	return summaries, nil
 }
 
-func Release(ctx context.Context, q *db.Queries, id uuid.UUID) (*centralv1.Release, error) {
+func (v View) Release(ctx context.Context, q *db.Queries, id uuid.UUID) (*centralv1.Release, error) {
 	row, err := q.GetRelease(ctx, id)
 	if err != nil {
 		return nil, api.OrNotFound(err, "release")
@@ -47,7 +57,7 @@ func Release(ctx context.Context, q *db.Queries, id uuid.UUID) (*centralv1.Relea
 	release := &centralv1.Release{
 		Id: id.String(), Title: row.Title, Type: ReleaseType(row.Type), SecondaryTypes: row.SecondaryTypes,
 		ReleaseDate: api.Date(row.ReleaseDate), FirstReleaseDate: api.Date(row.FirstReleaseDate),
-		Disambiguation: row.Disambiguation, EditionNote: row.EditionNote, Duration: api.Duration(row.DurationMs),
+		Disambiguation: row.Disambiguation, EditionNote: row.EditionNote, Duration: api.Duration(row.DurationMs), CoverUrl: v.ImageURL(row.CoverKey),
 		Description: SourcedText(row.DescriptionText, row.DescriptionSourceUrl, row.DescriptionLicense),
 		Stats: &centralv1.ReleaseStats{
 			ReviewCount: row.ReviewCount, AverageScore: average(row.AverageScore, row.ReviewCount),
@@ -87,11 +97,11 @@ func Release(ctx context.Context, q *db.Queries, id uuid.UUID) (*centralv1.Relea
 	if err != nil {
 		return nil, err
 	}
-	release.OtherEditions, err = Summaries(ctx, q, others)
+	release.OtherEditions, err = v.Summaries(ctx, q, others)
 	return release, err
 }
 
-func Artist(ctx context.Context, q *db.Queries, id uuid.UUID) (*centralv1.Artist, error) {
+func (v View) Artist(ctx context.Context, q *db.Queries, id uuid.UUID) (*centralv1.Artist, error) {
 	row, err := q.GetArtist(ctx, id)
 	if err != nil {
 		return nil, api.OrNotFound(err, "artist")
@@ -105,17 +115,23 @@ func Artist(ctx context.Context, q *db.Queries, id uuid.UUID) (*centralv1.Artist
 		BeginDate: api.Date(row.BeginDate), EndDate: api.Date(row.EndDate), Ended: row.Ended,
 		Bio: SourcedText(row.BioText, row.BioSourceUrl, row.BioLicense), MusicbrainzId: row.MusicbrainzID.String(),
 	}
+	if row.ImageKey != "" {
+		artist.ImageUrl = v.ImageURL(row.ImageKey)
+		artist.ImageCredit = &centralv1.ImageCredit{
+			Author: row.ImageAuthor, License: row.ImageLicense, LicenseUrl: row.ImageLicenseUrl, SourceUrl: row.ImagePageUrl,
+		}
+	}
 	for _, link := range links {
 		artist.Links = append(artist.Links, &centralv1.Link{Type: link.Type, Url: link.Url})
 	}
 	return artist, nil
 }
 
-func Artists(ctx context.Context, q *db.Queries, ids []uuid.UUID) ([]*centralv1.ArtistSummary, error) {
+func (v View) Artists(ctx context.Context, q *db.Queries, ids []uuid.UUID) ([]*centralv1.ArtistSummary, error) {
 	rows, err := q.ArtistsByID(ctx, ids)
 	artists := map[uuid.UUID]*centralv1.ArtistSummary{}
 	for _, row := range rows {
-		artists[row.ID] = &centralv1.ArtistSummary{Id: row.ID.String(), Name: row.Name, Disambiguation: row.Disambiguation}
+		artists[row.ID] = &centralv1.ArtistSummary{Id: row.ID.String(), Name: row.Name, Disambiguation: row.Disambiguation, ImageUrl: v.ImageURL(row.ImageKey)}
 	}
 	return inOrder(ids, artists), err
 }
@@ -129,16 +145,16 @@ func Tags(ctx context.Context, q *db.Queries, ids []uuid.UUID) ([]*centralv1.Tag
 	return inOrder(ids, tags), err
 }
 
-func Users(ctx context.Context, q *db.Queries, ids []uuid.UUID) (map[uuid.UUID]*centralv1.UserSummary, error) {
+func (v View) Users(ctx context.Context, q *db.Queries, ids []uuid.UUID) (map[uuid.UUID]*centralv1.UserSummary, error) {
 	rows, err := q.UsersByID(ctx, ids)
 	users := map[uuid.UUID]*centralv1.UserSummary{}
 	for _, row := range rows {
-		users[row.ID] = &centralv1.UserSummary{Id: row.ID.String(), Username: row.Username, DisplayName: row.DisplayName}
+		users[row.ID] = &centralv1.UserSummary{Id: row.ID.String(), Username: row.Username, DisplayName: row.DisplayName, PictureUrl: v.ImageURL(row.PictureKey)}
 	}
 	return users, err
 }
 
-func Lists(ctx context.Context, q *db.Queries, ids []uuid.UUID) ([]*centralv1.List, error) {
+func (v View) Lists(ctx context.Context, q *db.Queries, ids []uuid.UUID) ([]*centralv1.List, error) {
 	rows, err := q.ListsByID(ctx, ids)
 	if err != nil {
 		return nil, err
@@ -147,7 +163,7 @@ func Lists(ctx context.Context, q *db.Queries, ids []uuid.UUID) ([]*centralv1.Li
 	for _, row := range rows {
 		owners = append(owners, row.UserID)
 	}
-	users, err := Users(ctx, q, owners)
+	users, err := v.Users(ctx, q, owners)
 	if err != nil {
 		return nil, err
 	}

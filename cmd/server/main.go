@@ -20,6 +20,7 @@ import (
 	"github.com/SSinghNet/music-central/internal/account"
 	"github.com/SSinghNet/music-central/internal/auth"
 	"github.com/SSinghNet/music-central/internal/database"
+	"github.com/SSinghNet/music-central/internal/images"
 	"github.com/SSinghNet/music-central/internal/ingest"
 	"github.com/SSinghNet/music-central/internal/server"
 	"github.com/SSinghNet/music-central/internal/spotify"
@@ -86,6 +87,13 @@ func run() error {
 			AccountsURL: "https://accounts.spotify.com", APIURL: "https://api.spotify.com",
 		}
 	}
+	imageStorage, err := openImages(ctx)
+	if err != nil {
+		return err
+	}
+	if imageStorage != nil {
+		deps.Images, deps.ImagesURL = images.NewLibrary(db, imageStorage, images.NewFetcher(images.PublicOnly)), os.Getenv("IMAGES_URL")
+	}
 	grpcSrv, err := server.NewGRPC(deps)
 	if err != nil {
 		return err
@@ -116,8 +124,17 @@ func run() error {
 			failed <- err
 		}
 	}()
-	ingestCtx, stopIngest := context.WithCancel(ctx)
-	defer stopIngest()
+	workCtx, stopWork := context.WithCancel(ctx)
+	defer stopWork()
+	imagesStopped := make(chan struct{})
+	go func() {
+		defer close(imagesStopped)
+		if deps.Images == nil {
+			log.Print("S3_BUCKET is not set, so images are off")
+			return
+		}
+		images.NewWorker(deps.Images, metadata, images.DefaultTiming).Run(workCtx)
+	}()
 	ingestStopped := make(chan struct{})
 	go func() {
 		defer close(ingestStopped)
@@ -126,7 +143,7 @@ func run() error {
 			return
 		}
 		log.Printf("ingesting from %s", brokers)
-		if err := ingest.NewWorker(db, metadata, completer, ingest.DefaultTiming).Run(ingestCtx, brokers); err != nil {
+		if err := ingest.NewWorker(db, metadata, completer, ingest.DefaultTiming).Run(workCtx, brokers); err != nil {
 			failed <- err
 		}
 	}()
@@ -136,7 +153,7 @@ func run() error {
 	case <-ctx.Done():
 		log.Print("shutting down")
 	}
-	stopIngest()
+	stopWork()
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
 	defer cancel()
 	if err := httpSrv.Shutdown(shutdownCtx); err != nil {
@@ -145,10 +162,27 @@ func run() error {
 	stopForced := context.AfterFunc(shutdownCtx, grpcSrv.Stop)
 	defer stopForced()
 	grpcSrv.GracefulStop()
-	select {
-	case <-ingestStopped:
-	case <-shutdownCtx.Done():
-		log.Print("shutdown: ingestion did not stop in time")
+	for name, stopped := range map[string]chan struct{}{"ingestion": ingestStopped, "image copying": imagesStopped} {
+		select {
+		case <-stopped:
+		case <-shutdownCtx.Done():
+			log.Printf("shutdown: %s did not stop in time", name)
+		}
 	}
 	return err
+}
+
+func openImages(ctx context.Context) (*images.Storage, error) {
+	config := images.Config{
+		Bucket: os.Getenv("S3_BUCKET"), Region: os.Getenv("S3_REGION"), Endpoint: os.Getenv("S3_ENDPOINT"), UploadEndpoint: os.Getenv("S3_UPLOAD_ENDPOINT"),
+		AccessKeyID: os.Getenv("S3_ACCESS_KEY_ID"), SecretKey: os.Getenv("S3_SECRET_ACCESS_KEY"), PublicURL: os.Getenv("IMAGES_URL"),
+	}
+	if config.Bucket == "" {
+		return nil, nil
+	}
+	storage, err := images.NewStorage(config)
+	if err != nil || os.Getenv("S3_SET_UP_BUCKET") != "true" {
+		return storage, err
+	}
+	return storage, storage.SetUpBucket(ctx)
 }

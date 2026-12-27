@@ -85,9 +85,21 @@ func Start(t testing.TB, metadata metadatav1.MetadataServiceClient) *API {
 	return StartWith(t, server.Dependencies{Metadata: metadata, Completer: ingest.Completer{LegacyReviewer: "avery"}})
 }
 
-func StartWith(t testing.TB, deps server.Dependencies) *API {
+func StartUsing(t testing.TB, configure func(*API, *server.Dependencies)) *API {
 	t.Helper()
 	pool := databasetest.Open(t, template)
+	deps := server.Dependencies{Completer: ingest.Completer{LegacyReviewer: "avery"}}
+	configure(&API{t: t, Pool: pool}, &deps)
+	return serve(t, pool, deps)
+}
+
+func StartWith(t testing.TB, deps server.Dependencies) *API {
+	t.Helper()
+	return serve(t, databasetest.Open(t, template), deps)
+}
+
+func serve(t testing.TB, pool *pgxpool.Pool, deps server.Dependencies) *API {
+	t.Helper()
 	signer, err := auth.NewSigner(Secret)
 	if err != nil {
 		t.Fatal(err)

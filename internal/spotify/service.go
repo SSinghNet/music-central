@@ -47,13 +47,14 @@ type Service struct {
 	resolver *resolve.Resolver
 	sealer   *sealer
 	client   *client
+	view     store.View
 
 	mu    sync.Mutex
 	plays map[uuid.UUID]*pb.ListSpotifyPlaysResponse
 }
 
-func NewService(pool *pgxpool.Pool, signer *auth.Signer, resolver *resolve.Resolver, app *App) (*Service, error) {
-	s := &Service{pool: pool, queries: db.New(pool), resolver: resolver, plays: map[uuid.UUID]*pb.ListSpotifyPlaysResponse{}}
+func NewService(pool *pgxpool.Pool, signer *auth.Signer, resolver *resolve.Resolver, app *App, view store.View) (*Service, error) {
+	s := &Service{pool: pool, queries: db.New(pool), resolver: resolver, view: view, plays: map[uuid.UUID]*pb.ListSpotifyPlaysResponse{}}
 	if app == nil {
 		return s, nil
 	}
@@ -271,7 +272,7 @@ func (s *Service) AddSpotifyRelease(ctx context.Context, req *pb.AddSpotifyRelea
 		if err != nil {
 			return err
 		}
-		release, err = store.Release(ctx, q, id)
+		release, err = s.view.Release(ctx, q, id)
 		return err
 	})
 	if err != nil {

@@ -67,7 +67,7 @@ func (s *Service) UpdateRelease(ctx context.Context, req *pb.UpdateReleaseReques
 	if err != nil {
 		return nil, err
 	}
-	release, err := store.Release(ctx, s.queries, id)
+	release, err := s.view.Release(ctx, s.queries, id)
 	if err != nil {
 		return nil, err
 	}
@@ -240,7 +240,7 @@ func (s *Service) RematchRelease(ctx context.Context, req *pb.RematchReleaseRequ
 		if err := moveRelease(ctx, q, from, to); err != nil {
 			return err
 		}
-		release, err = store.Release(ctx, q, to)
+		release, err = s.view.Release(ctx, q, to)
 		return err
 	})
 	if err != nil {
@@ -292,6 +292,7 @@ func moveRelease(ctx context.Context, q *db.Queries, from, to uuid.UUID) error {
 		func() error { return q.DeleteManualReleaseTags(ctx, from) },
 		func() error { return q.CopyListened(ctx, db.CopyListenedParams{FromReleaseID: from, ToReleaseID: to}) },
 		func() error { return q.DeleteReleaseListened(ctx, from) },
+		func() error { return q.PutReleaseCoversUnused(ctx, from) },
 		func() error { return q.DeleteReleaseWithoutAdminCovers(ctx, from) },
 	} {
 		if err := move(); err != nil {

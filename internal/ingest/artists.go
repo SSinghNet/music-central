@@ -14,6 +14,7 @@ import (
 	"github.com/SSinghNet/music-central/internal/api"
 	"github.com/SSinghNet/music-central/internal/database"
 	"github.com/SSinghNet/music-central/internal/database/db"
+	"github.com/SSinghNet/music-central/internal/images"
 )
 
 func (w *Worker) DescribeOneArtist(ctx context.Context) (bool, error) {
@@ -44,13 +45,19 @@ func saveArtistDetails(ctx context.Context, q *db.Queries, id uuid.UUID, savedNa
 	if err := errors.Join(beginErr, endErr); err != nil {
 		return err
 	}
+	complete := !slices.Contains(artist.GetUnavailableSources(), metadatav1.Source_SOURCE_WIKIPEDIA)
 	if err := q.SetArtistDetails(ctx, db.SetArtistDetailsParams{
 		ID: id, Name: cmp.Or(artist.GetName(), savedName), SortName: artist.GetSortName(), Disambiguation: artist.GetDisambiguation(),
 		Country: artist.GetCountry(), BeginDate: begin, EndDate: end, Ended: artist.GetEnded(),
 		BioText: artist.GetBio().GetText(), BioSourceUrl: artist.GetBio().GetSourceUrl(), BioLicense: artist.GetBio().GetLicense(),
-		Complete: !slices.Contains(artist.GetUnavailableSources(), metadatav1.Source_SOURCE_WIKIPEDIA),
+		Complete: complete,
 	}); err != nil {
 		return err
+	}
+	if artist.GetImageUrl() != "" || complete {
+		if err := images.SetArtistImageSource(ctx, q, id, artist); err != nil {
+			return err
+		}
 	}
 	if err := q.DeleteArtistLinks(ctx, id); err != nil {
 		return err

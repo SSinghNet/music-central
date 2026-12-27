@@ -30,7 +30,8 @@ LIMIT @row_limit OFFSET @row_offset;
 -- name: ReleaseSummaries :many
 SELECT releases.id, releases.title, releases.type, coalesce(releases.release_date::text, '')::text AS release_date, releases.disambiguation, releases.edition_note,
        (SELECT count(*) FROM reviews WHERE reviews.release_id = releases.id)::integer AS review_count,
-       coalesce((SELECT avg(reviews.score) FROM reviews WHERE reviews.release_id = releases.id), 0)::double precision AS average_score
+       coalesce((SELECT avg(reviews.score) FROM reviews WHERE reviews.release_id = releases.id), 0)::double precision AS average_score,
+       coalesce((SELECT covers.object_key FROM covers WHERE covers.release_id = releases.id AND covers.shown), '')::text AS cover_key
 FROM releases
 WHERE releases.id = ANY(@ids::uuid[]);
 
@@ -40,7 +41,8 @@ SELECT releases.release_group_id, releases.edition_id, releases.recording_id, re
        releases.disambiguation, releases.edition_note, releases.duration_ms, releases.description_text, releases.description_source_url, releases.description_license,
        releases.listen_count, releases.listener_count, releases.musicbrainz_rating, releases.musicbrainz_votes,
        (SELECT count(*) FROM reviews WHERE reviews.release_id = releases.id)::integer AS review_count,
-       coalesce((SELECT avg(reviews.score) FROM reviews WHERE reviews.release_id = releases.id), 0)::double precision AS average_score
+       coalesce((SELECT avg(reviews.score) FROM reviews WHERE reviews.release_id = releases.id), 0)::double precision AS average_score,
+       coalesce((SELECT covers.object_key FROM covers WHERE covers.release_id = releases.id AND covers.shown), '')::text AS cover_key
 FROM releases
 WHERE releases.id = @id;
 
@@ -77,11 +79,11 @@ ORDER BY medium_position, track_position, position;
 -- name: InsertAlbum :execrows
 INSERT INTO releases (id, release_group_id, edition_id, title, type, secondary_types, release_date, first_release_date,
                       disambiguation, edition_note, description_text, description_source_url, description_license,
-                      listen_count, listener_count, musicbrainz_rating, musicbrainz_votes)
+                      listen_count, listener_count, musicbrainz_rating, musicbrainz_votes, cover_art_url)
 VALUES (@id, @release_group_id, sqlc.narg(edition_id), @title, @type, @secondary_types::text[],
         sqlc.narg(release_date)::text, sqlc.narg(first_release_date)::text,
         @disambiguation, @edition_note, @description_text, @description_source_url, @description_license,
-        @listen_count, @listener_count, sqlc.narg(musicbrainz_rating), @musicbrainz_votes)
+        @listen_count, @listener_count, sqlc.narg(musicbrainz_rating), @musicbrainz_votes, @cover_art_url)
 ON CONFLICT DO NOTHING;
 
 -- name: AlbumID :one

@@ -15,6 +15,7 @@ This repo is public. Never commit passwords, keys or tokens.
 - `internal/ingest`: consumes Kafka, retries pending items, completes them and fetches artist details
 - `internal/account`, `internal/catalog`, `internal/library`, `internal/admin`: one per API service
 - `internal/spotify`: links Spotify and fetches plays, which must never be stored or logged. See ADR 5
+- `internal/images`: stores covers, artist photos and profile pictures in S3, and copies them from their sources. See ADR 6
 - `internal/auth`: passwords, tokens and access rules, which come from the contract
 - `internal/apitest`: runs the whole API over HTTP against a copy of the test data
 
@@ -27,10 +28,12 @@ go tool -modfile=tools/go.mod sqlc generate
 go build ./...
 go vet ./...
 ./check-sql.sh
-TEST_DATABASE_URL='postgres://music:music@localhost:5432/music?sslmode=disable' go test -race ./...
+export TEST_DATABASE_URL='postgres://music:music@localhost:5432/music?sslmode=disable'
+export TEST_S3_ENDPOINT=http://localhost:7070 TEST_S3_ACCESS_KEY_ID=music TEST_S3_SECRET_ACCESS_KEY=music-secret
+go test -race ./...
 ```
 
-Without `TEST_DATABASE_URL`, the database and API tests are skipped.
+Without `TEST_DATABASE_URL`, the database and API tests are skipped. Without `TEST_S3_ENDPOINT`, the image tests are skipped.
 
 ## Comments and decisions
 

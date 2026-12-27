@@ -77,7 +77,7 @@ func albumRow(release *metadatav1.Release, requested Edition) (db.InsertAlbumPar
 		Disambiguation: disambiguation, EditionNote: requested.Note, DescriptionText: release.GetDescription().GetText(),
 		DescriptionSourceUrl: release.GetDescription().GetSourceUrl(), DescriptionLicense: release.GetDescription().GetLicense(),
 		ListenCount: release.GetListeningStats().GetListenCount(), ListenerCount: release.GetListeningStats().GetListenerCount(),
-		MusicbrainzRating: rating, MusicbrainzVotes: release.GetRating().GetVotes(),
+		MusicbrainzRating: rating, MusicbrainzVotes: release.GetRating().GetVotes(), CoverArtUrl: release.GetCoverArtUrl(),
 	}, nil
 }
 

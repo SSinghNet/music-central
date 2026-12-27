@@ -14,7 +14,9 @@ import (
 	"github.com/SSinghNet/music-central/internal/api"
 	"github.com/SSinghNet/music-central/internal/auth"
 	"github.com/SSinghNet/music-central/internal/database/db"
+	"github.com/SSinghNet/music-central/internal/images"
 	"github.com/SSinghNet/music-central/internal/resolve"
+	"github.com/SSinghNet/music-central/internal/store"
 )
 
 type Service struct {
@@ -25,14 +27,16 @@ type Service struct {
 	metadata  metadatav1.MetadataServiceClient
 	completer Completer
 	lag       LagReader
+	view      store.View
+	images    *images.Library
 }
 
 type Completer interface {
 	Complete(ctx context.Context, q *db.Queries, pendingItemID, releaseID uuid.UUID, score *int32) error
 }
 
-func NewService(pool *pgxpool.Pool, resolver *resolve.Resolver, metadata metadatav1.MetadataServiceClient, completer Completer, lag LagReader) *Service {
-	return &Service{pool: pool, queries: db.New(pool), resolver: resolver, metadata: metadata, completer: completer, lag: lag}
+func NewService(pool *pgxpool.Pool, resolver *resolve.Resolver, metadata metadatav1.MetadataServiceClient, completer Completer, lag LagReader, view store.View, library *images.Library) *Service {
+	return &Service{pool: pool, queries: db.New(pool), resolver: resolver, metadata: metadata, completer: completer, lag: lag, view: view, images: library}
 }
 
 func (s *Service) ListUsers(ctx context.Context, req *pb.ListUsersRequest) (*pb.ListUsersResponse, error) {
@@ -40,7 +44,7 @@ func (s *Service) ListUsers(ctx context.Context, req *pb.ListUsersRequest) (*pb.
 	if err != nil {
 		return nil, err
 	}
-	users, next, err := account.Users(ctx, s.queries, page)
+	users, next, err := account.Users(ctx, s.queries, s.view, page)
 	if err != nil {
 		return nil, err
 	}
@@ -52,7 +56,7 @@ func (s *Service) CreateUser(ctx context.Context, req *pb.CreateUserRequest) (*p
 	if err != nil {
 		return nil, err
 	}
-	user, err := account.User(ctx, s.queries, id)
+	user, err := account.User(ctx, s.queries, s.view, id)
 	if err != nil {
 		return nil, err
 	}
@@ -76,7 +80,7 @@ func (s *Service) UpdateUser(ctx context.Context, req *pb.UpdateUserRequest) (*p
 	}); err != nil {
 		return nil, err
 	}
-	user, err := account.User(ctx, s.queries, id)
+	user, err := account.User(ctx, s.queries, s.view, id)
 	if err != nil {
 		return nil, err
 	}

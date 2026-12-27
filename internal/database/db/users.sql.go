@@ -51,7 +51,7 @@ func (q *Queries) AdminExists(ctx context.Context) (bool, error) {
 }
 
 const getUser = `-- name: GetUser :one
-SELECT id, username, display_name, bio, admin, disabled, created_at FROM users WHERE id = $1
+SELECT id, username, display_name, bio, picture_key, admin, disabled, created_at FROM users WHERE id = $1
 `
 
 type GetUserRow struct {
@@ -59,6 +59,7 @@ type GetUserRow struct {
 	Username    string
 	DisplayName string
 	Bio         string
+	PictureKey  string
 	Admin       bool
 	Disabled    bool
 	CreatedAt   time.Time
@@ -72,6 +73,7 @@ func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (GetUserRow, error)
 		&i.Username,
 		&i.DisplayName,
 		&i.Bio,
+		&i.PictureKey,
 		&i.Admin,
 		&i.Disabled,
 		&i.CreatedAt,
@@ -106,7 +108,7 @@ func (q *Queries) InsertUser(ctx context.Context, arg InsertUserParams) error {
 }
 
 const listUsers = `-- name: ListUsers :many
-SELECT id, username, display_name, bio, admin, disabled, created_at
+SELECT id, username, display_name, bio, picture_key, admin, disabled, created_at
 FROM users
 ORDER BY username
 LIMIT $2 OFFSET $1
@@ -122,6 +124,7 @@ type ListUsersRow struct {
 	Username    string
 	DisplayName string
 	Bio         string
+	PictureKey  string
 	Admin       bool
 	Disabled    bool
 	CreatedAt   time.Time
@@ -141,6 +144,7 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUse
 			&i.Username,
 			&i.DisplayName,
 			&i.Bio,
+			&i.PictureKey,
 			&i.Admin,
 			&i.Disabled,
 			&i.CreatedAt,
@@ -263,13 +267,14 @@ func (q *Queries) UserExists(ctx context.Context, id uuid.UUID) (bool, error) {
 }
 
 const usersByID = `-- name: UsersByID :many
-SELECT id, username, display_name FROM users WHERE id = ANY($1::uuid[])
+SELECT id, username, display_name, picture_key FROM users WHERE id = ANY($1::uuid[])
 `
 
 type UsersByIDRow struct {
 	ID          uuid.UUID
 	Username    string
 	DisplayName string
+	PictureKey  string
 }
 
 func (q *Queries) UsersByID(ctx context.Context, ids []uuid.UUID) ([]UsersByIDRow, error) {
@@ -281,7 +286,12 @@ func (q *Queries) UsersByID(ctx context.Context, ids []uuid.UUID) ([]UsersByIDRo
 	var items []UsersByIDRow
 	for rows.Next() {
 		var i UsersByIDRow
-		if err := rows.Scan(&i.ID, &i.Username, &i.DisplayName); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Username,
+			&i.DisplayName,
+			&i.PictureKey,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

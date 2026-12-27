@@ -27,9 +27,11 @@ import (
 	"github.com/SSinghNet/music-central/internal/auth"
 	"github.com/SSinghNet/music-central/internal/catalog"
 	"github.com/SSinghNet/music-central/internal/database/db"
+	"github.com/SSinghNet/music-central/internal/images"
 	"github.com/SSinghNet/music-central/internal/library"
 	"github.com/SSinghNet/music-central/internal/resolve"
 	"github.com/SSinghNet/music-central/internal/spotify"
+	"github.com/SSinghNet/music-central/internal/store"
 )
 
 const (
@@ -45,20 +47,22 @@ type Dependencies struct {
 	Completer admin.Completer
 	Lag       admin.LagReader
 	Spotify   *spotify.App
+	Images    *images.Library
+	ImagesURL string
 }
 
 func NewGRPC(deps Dependencies) (*grpc.Server, error) {
-	pool, signer := deps.Pool, deps.Signer
+	pool, signer, view := deps.Pool, deps.Signer, store.View{ImagesURL: deps.ImagesURL}
 	resolver := resolve.New(deps.Metadata)
-	spotifyService, err := spotify.NewService(pool, signer, resolver, deps.Spotify)
+	spotifyService, err := spotify.NewService(pool, signer, resolver, deps.Spotify, view)
 	if err != nil {
 		return nil, err
 	}
 	srv := grpc.NewServer(grpc.MaxRecvMsgSize(maxRequestBytes), grpc.ChainUnaryInterceptor(translateErrors, auth.Intercept(signer, db.New(pool))))
-	pb.RegisterAccountServiceServer(srv, account.NewService(pool, signer))
-	pb.RegisterCatalogServiceServer(srv, catalog.NewService(db.New(pool)))
-	pb.RegisterLibraryServiceServer(srv, library.NewService(pool))
-	pb.RegisterAdminServiceServer(srv, admin.NewService(pool, resolver, deps.Metadata, deps.Completer, deps.Lag))
+	pb.RegisterAccountServiceServer(srv, account.NewService(pool, signer, view, deps.Images))
+	pb.RegisterCatalogServiceServer(srv, catalog.NewService(db.New(pool), view))
+	pb.RegisterLibraryServiceServer(srv, library.NewService(pool, view))
+	pb.RegisterAdminServiceServer(srv, admin.NewService(pool, resolver, deps.Metadata, deps.Completer, deps.Lag, view, deps.Images))
 	pb.RegisterSpotifyServiceServer(srv, spotifyService)
 	grpc_health_v1.RegisterHealthServer(srv, &healthServer{pool: pool})
 	reflection.Register(srv)
