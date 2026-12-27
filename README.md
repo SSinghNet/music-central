@@ -14,6 +14,8 @@ go run ./cmd/server
 
 HTTP listens on `PORT` (8082) and gRPC on `GRPC_PORT` (9091). Migrations run at startup. `GET /healthz` includes the database.
 
+After 10 failed logins, a username is blocked from logging in until 15 minutes after the first failure. Setting a new password for the user lifts the block.
+
 | Variable | Purpose |
 | --- | --- |
 | `DATABASE_URL` | Postgres. Required |

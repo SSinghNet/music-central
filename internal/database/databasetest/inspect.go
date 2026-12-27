@@ -58,3 +58,10 @@ func Count(t testing.TB, pool *pgxpool.Pool, table string) int {
 	}
 	return count
 }
+
+func ExpireLoginAttempts(t testing.TB, pool *pgxpool.Pool) {
+	t.Helper()
+	if _, err := pool.Exec(t.Context(), "UPDATE login_attempts SET expires_at = now()"); err != nil {
+		t.Fatal(err)
+	}
+}

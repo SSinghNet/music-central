@@ -154,7 +154,9 @@ func TestInjectionCannotWidenAFilterOrALogin(t *testing.T) {
 		for _, login := range []object{
 			{"username": "admin" + injection, "password": "x"}, {"username": injection, "password": injection}, {"username": "admin", "password": injection},
 		} {
-			equal(t, "login status", api.Call("POST", "/v1/auth/login", "", login).Status, 401)
+			if got := api.Call("POST", "/v1/auth/login", "", login).Status; got != 401 && got != 429 {
+				t.Errorf("login with %v got %d", login, got)
+			}
 		}
 		equal(t, "refresh status", api.Call("POST", "/v1/auth/refresh", "", object{"refresh_token": injection}).Status, 401)
 		for _, raw := range []string{injection, pageToken(injection), pageToken("1" + injection)} {

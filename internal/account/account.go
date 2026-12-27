@@ -52,10 +52,14 @@ func (s *Service) Login(ctx context.Context, req *pb.LoginRequest) (*pb.LoginRes
 	if req.GetPassword() == "" {
 		return nil, api.Invalid("password", "is required")
 	}
-	if len(req.GetPassword()) > longestPassword*4 || strings.ContainsRune(req.GetUsername(), 0) {
+	username := strings.ToLower(strings.TrimSpace(req.GetUsername()))
+	if len(req.GetPassword()) > longestPassword*4 || !usernames.MatchString(username) {
 		return nil, errLogin
 	}
-	user, err := s.queries.ActiveUserCredentials(ctx, strings.TrimSpace(req.GetUsername()))
+	if err := s.countLoginAttempt(ctx, username); err != nil {
+		return nil, err
+	}
+	user, err := s.queries.ActiveUserCredentials(ctx, username)
 	if errors.Is(err, pgx.ErrNoRows) {
 		auth.SpendTimeAsIfVerifying(req.GetPassword())
 		return nil, errLogin
@@ -75,6 +79,9 @@ func (s *Service) Login(ctx context.Context, req *pb.LoginRequest) (*pb.LoginRes
 		if _, err := q.LockUserWithPassword(ctx, db.LockUserWithPasswordParams(user)); errors.Is(err, pgx.ErrNoRows) {
 			return errLogin
 		} else if err != nil {
+			return err
+		}
+		if err := q.ClearLoginAttempts(ctx, user.ID); err != nil {
 			return err
 		}
 		if err := q.DeleteExpiredRefreshTokens(ctx, user.ID); err != nil {
@@ -232,6 +239,9 @@ func Profile(ctx context.Context, q *db.Queries, id uuid.UUID) (*pb.Profile, err
 
 func setPassword(ctx context.Context, q *db.Queries, id uuid.UUID, password string) error {
 	if err := q.SetPasswordHash(ctx, db.SetPasswordHashParams{ID: id, PasswordHash: auth.HashPassword(password)}); err != nil {
+		return err
+	}
+	if err := q.ClearLoginAttempts(ctx, id); err != nil {
 		return err
 	}
 	return q.DeleteUserSessions(ctx, id)
