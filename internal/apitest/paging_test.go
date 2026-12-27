@@ -1,0 +1,111 @@
+package apitest
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/SSinghNet/music-central/internal/database/db"
+	"github.com/SSinghNet/music-central/internal/store"
+)
+
+func TestPagingVisitsEveryRowOnce(t *testing.T) {
+	t.Parallel()
+	api := Start(t, nil)
+	admin := api.Login("admin")
+	avery := api.User("avery")
+	for _, endpoint := range []struct {
+		path, key, id string
+		count         int
+	}{
+		{"/v1/releases", "releases", "id", len(api.Data.Releases)},
+		{"/v1/releases?sort=RELEASE_SORT_OLDEST", "releases", "id", len(api.Data.Releases)},
+		{"/v1/releases?sort=RELEASE_SORT_TITLE", "releases", "id", len(api.Data.Releases)},
+		{"/v1/releases?sort=RELEASE_SORT_HIGHEST_SCORE", "releases", "id", len(api.Data.Releases)},
+		{"/v1/releases?sort=RELEASE_SORT_RECENTLY_ADDED", "releases", "id", len(api.Data.Releases)},
+		{"/v1/artists/" + api.Artist("kid-a") + "/releases", "releases", "id", 7},
+		{"/v1/tags", "tags", "id", 10},
+		{"/v1/tags/" + api.Tag("alternative rock") + "/releases", "releases", "id", 7},
+		{"/v1/search?q=radiohead&types=SEARCH_TYPE_RELEASE", "releases", "id", 7},
+		{"/v1/search?q=a&types=SEARCH_TYPE_ARTIST", "artists", "id", 0},
+		{"/v1/search?q=o&types=SEARCH_TYPE_TAG", "tags", "id", 0},
+		{"/v1/search?q=r&types=SEARCH_TYPE_LIST", "lists", "id", 2},
+		{"/v1/new-music", "items", "id", 7},
+		{"/v1/releases/" + api.Release("ok-computer") + "/reviews", "reviews", "id", 3},
+		{"/v1/users/" + avery + "/reviews", "reviews", "id", 12},
+		{"/v1/users/" + avery + "/charts?year=1997", "entries", "release.id", 3},
+		{"/v1/users/" + avery + "/lists", "lists", "id", 2},
+		{"/v1/lists/" + api.List("radiohead") + "/items", "items", "id", 4},
+		{"/v1/admin/users", "users", "profile.id", 6},
+	} {
+		t.Run(endpoint.path, func(t *testing.T) {
+			api := api.in(t)
+			whole := texts(api.Walk(endpoint.path, endpoint.key, admin, 100), endpoint.id)
+			if len(whole) == 0 || endpoint.count > 0 && len(whole) != endpoint.count {
+				t.Errorf("found %d rows, want %d", len(whole), endpoint.count)
+			}
+			if unique := slices.Compact(sorted(whole)); len(unique) != len(whole) || unique[0] == "" {
+				t.Errorf("rows repeat or have no ID: %v", whole)
+			}
+			for _, size := range []int{1, 2, 3, len(whole)} {
+				equal(t, fmt.Sprintf("rows with page_size %d", size), texts(api.Walk(endpoint.path, endpoint.key, admin, size), endpoint.id), whole)
+			}
+			firstPage := whole[:min(25, len(whole))]
+			equal(t, "rows with page_size 0", texts(api.Items(with(endpoint.path, "page_size", "0"), endpoint.key, admin), endpoint.id), firstPage)
+			equal(t, "rows with no page_size", texts(api.Items(endpoint.path, endpoint.key, admin), endpoint.id), firstPage)
+			equal(t, "rows with page_size over 100", texts(api.Items(with(endpoint.path, "page_size", "2147483647"), endpoint.key, admin), endpoint.id), whole)
+
+			beyond := api.Expect(200, "GET", with(endpoint.path, "page_token", pageToken("1000")), admin, nil)
+			if beyond.Len(endpoint.key) != 0 || beyond.Get(endpoint.key) == nil || beyond.Text("next_page_token") != "" {
+				t.Errorf("a page beyond the end = %s", beyond.Raw)
+			}
+			for _, size := range []string{"-1", "-2147483648"} {
+				api.ExpectError(invalidArgument, "page_size", "GET", with(endpoint.path, "page_size", size), admin, nil)
+			}
+			for _, size := range []string{"x", "1.5", "2147483648"} {
+				api.ExpectError(invalidArgument, "", "GET", with(endpoint.path, "page_size", size), admin, nil)
+			}
+			for _, token := range []string{
+				"!", "MQ==", "x", " ", "🎧", "\x00", pageToken("-1"), pageToken("x"), pageToken("1 OR 1=1"), pageToken("1000001"), pageToken("99999999999999999999"),
+			} {
+				api.ExpectError(invalidArgument, "page_token", "GET", with(endpoint.path, "page_token", token), admin, nil)
+			}
+		})
+	}
+}
+
+func TestPagesHaveAtMostOneHundredRows(t *testing.T) {
+	t.Parallel()
+	api := Start(t, nil)
+	api.Change(func(ctx context.Context, q *db.Queries) error {
+		for i := range 95 {
+			if err := store.AddTag(ctx, q, api.Data.Releases["blue"], fmt.Sprintf("tag %d", i), "manual"); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	for _, size := range []string{"100", "101", "5000"} {
+		first := api.Expect(200, "GET", "/v1/tags?page_size="+size, "", nil)
+		equal(t, "tags with page_size "+size, first.Len("tags"), 100)
+		equal(t, "tags on the second page", len(api.Items(with("/v1/tags", "page_token", first.Text("next_page_token")), "tags", "")), 5)
+	}
+}
+
+func TestTheLargestPageOfReviewsIsServed(t *testing.T) {
+	t.Parallel()
+	api := Start(t, nil)
+	_, token := api.CreateUser("wordy")
+	text := strings.Repeat("🎧", 50_000)
+	for _, id := range api.Data.Releases {
+		api.Expect(200, "PUT", "/v1/releases/"+id.String()+"/review", token, object{"score": 50, "text_markdown": text})
+	}
+	user := api.Expect(200, "GET", "/v1/me", token, nil).Text("profile.id")
+	resp := api.Call("GET", "/v1/users/"+user+"/reviews?page_size=100", "", nil)
+	if resp.Status != 200 || resp.Len("reviews") != len(api.Data.Releases) {
+		t.Fatalf("status = %d with %d reviews: %.200s", resp.Status, resp.Len("reviews"), resp.Raw)
+	}
+	equal(t, "text is unchanged", resp.Text("reviews.0.text_markdown") == text, true)
+}
