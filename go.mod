@@ -3,7 +3,7 @@ module github.com/SSinghNet/music-central
 go 1.26.0
 
 require (
-	github.com/SSinghNet/music-contracts v0.4.0
+	github.com/SSinghNet/music-contracts v0.5.0
 	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/google/uuid v1.6.0
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.35.0
