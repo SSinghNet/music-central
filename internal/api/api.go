@@ -1,0 +1,164 @@
+package api
+
+import (
+	"cmp"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
+	"google.golang.org/genproto/googleapis/type/date"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/durationpb"
+)
+
+const (
+	defaultPageSize = 25
+	maxPageSize     = 100
+	maxOffset       = 1_000_000
+
+	foreignKeyViolation = "23503"
+	uniqueViolation     = "23505"
+)
+
+func Invalid(field, format string, args ...any) error {
+	problem := fmt.Sprintf(format, args...)
+	st, err := status.New(codes.InvalidArgument, field+" "+problem).WithDetails(&errdetails.BadRequest{
+		FieldViolations: []*errdetails.BadRequest_FieldViolation{{Field: field, Description: problem}},
+	})
+	if err != nil {
+		return status.Error(codes.InvalidArgument, field+" "+problem)
+	}
+	return st.Err()
+}
+
+func NotFound(what string) error {
+	return status.Error(codes.NotFound, what+" not found")
+}
+
+func OrNotFound(err error, what string) error {
+	if errors.Is(err, pgx.ErrNoRows) {
+		return NotFound(what)
+	}
+	return err
+}
+
+func IsUniqueViolation(err error) bool     { return hasCode(err, uniqueViolation) }
+func IsForeignKeyViolation(err error) bool { return hasCode(err, foreignKeyViolation) }
+
+func hasCode(err error, code string) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == code
+}
+
+func ParseID(field, raw string) (uuid.UUID, error) {
+	id, err := uuid.Parse(raw)
+	if err != nil || len(raw) != 36 {
+		return uuid.Nil, Invalid(field, "must be a UUID")
+	}
+	return id, nil
+}
+
+func Text(field, value string, shortest, longest int) (string, error) {
+	value = strings.TrimSpace(value)
+	if strings.ContainsRune(value, 0) {
+		return "", Invalid(field, "must not contain null characters")
+	}
+	switch length := utf8.RuneCountInString(value); {
+	case length == 0 && shortest > 0:
+		return "", Invalid(field, "is required")
+	case length < shortest:
+		return "", Invalid(field, "must have at least %d characters", shortest)
+	case length > longest:
+		return "", Invalid(field, "must have at most %d characters", longest)
+	}
+	return value, nil
+}
+
+type Page struct {
+	Limit  int32
+	Offset int32
+}
+
+func ParsePage(size int32, token string) (Page, error) {
+	if size < 0 {
+		return Page{}, Invalid("page_size", "must not be negative")
+	}
+	page := Page{Limit: min(cmp.Or(size, defaultPageSize), maxPageSize)}
+	if token == "" {
+		return page, nil
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(token)
+	if err != nil {
+		return Page{}, Invalid("page_token", "is not valid")
+	}
+	offset, err := strconv.Atoi(string(raw))
+	if err != nil || offset < 0 || offset > maxOffset {
+		return Page{}, Invalid("page_token", "is not valid")
+	}
+	page.Offset = int32(offset)
+	return page, nil
+}
+
+func (p Page) LimitWithNext() int32 { return p.Limit + 1 }
+
+func Cut[T any](items []T, page Page) ([]T, string) {
+	if len(items) <= int(page.Limit) {
+		return items, ""
+	}
+	return items[:page.Limit], base64.RawURLEncoding.EncodeToString([]byte(strconv.Itoa(int(page.Offset + page.Limit))))
+}
+
+func DateText(field string, d *date.Date) (*string, error) {
+	if d == nil || (d.Year == 0 && d.Month == 0 && d.Day == 0) {
+		return nil, nil
+	}
+	if d.Year < 1 || d.Year > 9999 || d.Month < 0 || d.Month > 12 || d.Day < 0 || (d.Day > 0 && d.Month == 0) {
+		return nil, Invalid(field, "is not a valid date")
+	}
+	text := fmt.Sprintf("%04d", d.Year)
+	if d.Month > 0 {
+		text += fmt.Sprintf("-%02d", d.Month)
+	}
+	if d.Day > 0 {
+		text += fmt.Sprintf("-%02d", d.Day)
+		if _, err := time.Parse(time.DateOnly, text); err != nil {
+			return nil, Invalid(field, "is not a valid date")
+		}
+	}
+	return &text, nil
+}
+
+func Date(text string) *date.Date {
+	if text == "" {
+		return nil
+	}
+	var parts [3]int32
+	for i, part := range strings.SplitN(text, "-", 3) {
+		n, _ := strconv.ParseInt(part, 10, 32)
+		parts[i] = int32(n)
+	}
+	return &date.Date{Year: parts[0], Month: parts[1], Day: parts[2]}
+}
+
+func MustExist(exists bool, err error, what string) error {
+	if err == nil && !exists {
+		return NotFound(what)
+	}
+	return err
+}
+
+func Duration(milliseconds *int64) *durationpb.Duration {
+	if milliseconds == nil {
+		return nil
+	}
+	return durationpb.New(time.Duration(*milliseconds) * time.Millisecond)
+}

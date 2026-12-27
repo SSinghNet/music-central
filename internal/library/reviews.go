@@ -1,0 +1,203 @@
+package library
+
+import (
+	"context"
+	"fmt"
+
+	pb "github.com/SSinghNet/music-contracts/gen/go/music/central/v1"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"github.com/SSinghNet/music-central/internal/account"
+	"github.com/SSinghNet/music-central/internal/api"
+	"github.com/SSinghNet/music-central/internal/auth"
+	"github.com/SSinghNet/music-central/internal/database/db"
+	"github.com/SSinghNet/music-central/internal/store"
+)
+
+const longestReview = 50_000
+
+type Service struct {
+	pb.UnimplementedLibraryServiceServer
+	pool    *pgxpool.Pool
+	queries *db.Queries
+}
+
+func NewService(pool *pgxpool.Pool) *Service {
+	return &Service{pool: pool, queries: db.New(pool)}
+}
+
+func (s *Service) PutReview(ctx context.Context, req *pb.PutReviewRequest) (*pb.PutReviewResponse, error) {
+	user, err := auth.CurrentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	releaseID, err := api.ParseID("release_id", req.GetReleaseId())
+	if err != nil {
+		return nil, err
+	}
+	if req.Score == nil {
+		return nil, api.Invalid("score", "is required")
+	}
+	if *req.Score < 0 || *req.Score > 100 {
+		return nil, api.Invalid("score", "must be from 0 to 100")
+	}
+	text, err := api.Text("text_markdown", req.GetTextMarkdown(), 0, longestReview)
+	if err != nil {
+		return nil, err
+	}
+	row, err := s.queries.PutReview(ctx, db.PutReviewParams{
+		ID: uuid.Must(uuid.NewV7()), UserID: user.ID, ReleaseID: releaseID, Score: *req.Score, TextMarkdown: text,
+	})
+	if api.IsForeignKeyViolation(err) {
+		return nil, api.NotFound("release")
+	}
+	if err != nil {
+		return nil, err
+	}
+	reviews, err := s.reviews(ctx, []db.Review{row})
+	if err != nil {
+		return nil, err
+	}
+	return &pb.PutReviewResponse{Review: reviews[0]}, nil
+}
+
+func (s *Service) DeleteReview(ctx context.Context, req *pb.DeleteReviewRequest) (*pb.DeleteReviewResponse, error) {
+	user, err := auth.CurrentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	releaseID, err := api.ParseID("release_id", req.GetReleaseId())
+	if err != nil {
+		return nil, err
+	}
+	deleted, err := s.queries.DeleteUserReleaseReview(ctx, db.DeleteUserReleaseReviewParams{UserID: user.ID, ReleaseID: releaseID})
+	if err != nil {
+		return nil, err
+	}
+	if deleted == 0 {
+		return nil, api.NotFound("review")
+	}
+	return &pb.DeleteReviewResponse{}, nil
+}
+
+func (s *Service) ListReleaseReviews(ctx context.Context, req *pb.ListReleaseReviewsRequest) (*pb.ListReleaseReviewsResponse, error) {
+	id, err := api.ParseID("release_id", req.GetReleaseId())
+	if err != nil {
+		return nil, err
+	}
+	page, err := api.ParsePage(req.GetPageSize(), req.GetPageToken())
+	if err != nil {
+		return nil, err
+	}
+	exists, err := s.queries.ReleaseExists(ctx, id)
+	if err := api.MustExist(exists, err, "release"); err != nil {
+		return nil, err
+	}
+	rows, err := s.queries.ListReleaseReviews(ctx, db.ListReleaseReviewsParams{ReleaseID: id, RowLimit: page.LimitWithNext(), RowOffset: page.Offset})
+	if err != nil {
+		return nil, err
+	}
+	rows, next := api.Cut(rows, page)
+	reviews, err := s.reviews(ctx, rows)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.ListReleaseReviewsResponse{Reviews: reviews, NextPageToken: next}, nil
+}
+
+func (s *Service) GetUser(ctx context.Context, req *pb.GetUserRequest) (*pb.GetUserResponse, error) {
+	id, err := api.ParseID("id", req.GetId())
+	if err != nil {
+		return nil, err
+	}
+	profile, err := account.Profile(ctx, s.queries, id)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.GetUserResponse{Profile: profile}, nil
+}
+
+func (s *Service) ListUserReviews(ctx context.Context, req *pb.ListUserReviewsRequest) (*pb.ListUserReviewsResponse, error) {
+	id, page, err := s.userPage(ctx, req.GetUserId(), req.GetPageSize(), req.GetPageToken())
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.queries.ListUserReviews(ctx, db.ListUserReviewsParams{UserID: id, RowLimit: page.LimitWithNext(), RowOffset: page.Offset})
+	if err != nil {
+		return nil, err
+	}
+	rows, next := api.Cut(rows, page)
+	reviews, err := s.reviews(ctx, rows)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.ListUserReviewsResponse{Reviews: reviews, NextPageToken: next}, nil
+}
+
+func (s *Service) ListUserCharts(ctx context.Context, req *pb.ListUserChartsRequest) (*pb.ListUserChartsResponse, error) {
+	if req.GetYear() < 1 || req.GetYear() > 9999 {
+		return nil, api.Invalid("year", "is required and must be from 1 to 9999")
+	}
+	id, page, err := s.userPage(ctx, req.GetUserId(), req.GetPageSize(), req.GetPageToken())
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.queries.UserChart(ctx, db.UserChartParams{
+		UserID: id, Year: fmt.Sprintf("%04d", req.GetYear()), RowLimit: page.LimitWithNext(), RowOffset: page.Offset,
+	})
+	if err != nil {
+		return nil, err
+	}
+	rows, next := api.Cut(rows, page)
+	var releaseIDs []uuid.UUID
+	for _, row := range rows {
+		releaseIDs = append(releaseIDs, row.ID)
+	}
+	releases, err := store.SummariesByID(ctx, s.queries, releaseIDs)
+	if err != nil {
+		return nil, err
+	}
+	resp := &pb.ListUserChartsResponse{NextPageToken: next}
+	for _, row := range rows {
+		resp.Entries = append(resp.Entries, &pb.ChartEntry{Rank: row.Rank, Release: releases[row.ID], Score: row.Score})
+	}
+	return resp, nil
+}
+
+func (s *Service) reviews(ctx context.Context, rows []db.Review) ([]*pb.Review, error) {
+	var userIDs, releaseIDs []uuid.UUID
+	for _, row := range rows {
+		userIDs, releaseIDs = append(userIDs, row.UserID), append(releaseIDs, row.ReleaseID)
+	}
+	users, err := store.Users(ctx, s.queries, userIDs)
+	if err != nil {
+		return nil, err
+	}
+	releases, err := store.SummariesByID(ctx, s.queries, releaseIDs)
+	if err != nil {
+		return nil, err
+	}
+	var reviews []*pb.Review
+	for _, row := range rows {
+		reviews = append(reviews, &pb.Review{
+			Id: row.ID.String(), User: users[row.UserID], Release: releases[row.ReleaseID], Score: row.Score, TextMarkdown: row.TextMarkdown,
+			CreatedAt: timestamppb.New(row.CreatedAt), UpdatedAt: timestamppb.New(row.UpdatedAt),
+		})
+	}
+	return reviews, nil
+}
+
+func (s *Service) userPage(ctx context.Context, rawID string, size int32, token string) (uuid.UUID, api.Page, error) {
+	id, err := api.ParseID("user_id", rawID)
+	if err != nil {
+		return uuid.Nil, api.Page{}, err
+	}
+	page, err := api.ParsePage(size, token)
+	if err != nil {
+		return uuid.Nil, api.Page{}, err
+	}
+	exists, err := s.queries.UserExists(ctx, id)
+	return id, page, api.MustExist(exists, err, "user")
+}

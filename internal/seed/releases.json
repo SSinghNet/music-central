@@ -1,0 +1,6633 @@
+{
+ "albums": [
+  {
+   "key": "ok-computer",
+   "edition_id": "",
+   "edition_note": "",
+   "release": {
+    "id": "b1392450-e666-3926-a536-22c65f834433",
+    "title": "OK Computer",
+    "artist_credits": [
+     {
+      "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+      "name": "Radiohead",
+      "join_phrase": ""
+     }
+    ],
+    "primary_type": "RELEASE_TYPE_ALBUM",
+    "secondary_types": [],
+    "first_release_date": {
+     "year": 1997,
+     "month": 5,
+     "day": 21
+    },
+    "disambiguation": "",
+    "links": [
+     {
+      "type": "allmusic",
+      "url": "https://www.allmusic.com/album/mw0000024289"
+     },
+     {
+      "type": "discogs",
+      "url": "https://www.discogs.com/master/21491"
+     },
+     {
+      "type": "wikidata",
+      "url": "https://www.wikidata.org/wiki/Q202996"
+     }
+    ],
+    "edition": {
+     "id": "1834eae1-741b-3c03-9ca5-0df3decb43ea",
+     "title": "OK Computer",
+     "date": {
+      "year": 1997,
+      "month": 5,
+      "day": 21
+     },
+     "country": "JP",
+     "barcode": "4988006729254",
+     "media": [
+      {
+       "position": 1,
+       "format": "CD",
+       "title": "",
+       "tracks": [
+        {
+         "position": 1,
+         "number": "1",
+         "title": "Airbag",
+         "duration": "284.400s",
+         "recording_id": "4a7fea2e-545b-4c63-bc9a-9943cc3a29d7",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 2,
+         "number": "2",
+         "title": "Paranoid Android",
+         "duration": "383.493s",
+         "recording_id": "9f9cf187-d6f9-437f-9d98-d59cdbd52757",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 3,
+         "number": "3",
+         "title": "Subterranean Homesick Alien",
+         "duration": "267.706s",
+         "recording_id": "bd82738d-163c-4b1a-bfaf-7acffe30e68a",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 4,
+         "number": "4",
+         "title": "Exit Music (for a Film)",
+         "duration": "264.800s",
+         "recording_id": "23c3c36b-9449-4484-9040-6ef2125999aa",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 5,
+         "number": "5",
+         "title": "Let Down",
+         "duration": "299.266s",
+         "recording_id": "47b02a82-c3bf-4647-b894-dd1c8f608e7f",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 6,
+         "number": "6",
+         "title": "Karma Police",
+         "duration": "261.626s",
+         "recording_id": "9e2ad5bc-c6f9-40d2-a36f-3122ee2072a3",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 7,
+         "number": "7",
+         "title": "Fitter Happier",
+         "duration": "117.333s",
+         "recording_id": "5838f978-0822-4e28-874f-e1511324ec3a",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 8,
+         "number": "8",
+         "title": "Electioneering",
+         "duration": "230.640s",
+         "recording_id": "ba0a796c-bd1f-4d4b-85a8-918f217a204a",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 9,
+         "number": "9",
+         "title": "Climbing Up the Walls",
+         "duration": "285.200s",
+         "recording_id": "c7225576-001e-423c-adc1-58f0985dcb27",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 10,
+         "number": "10",
+         "title": "No Surprises",
+         "duration": "228.533s",
+         "recording_id": "980a426e-623e-4ea5-98c7-008d037a0508",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 11,
+         "number": "11",
+         "title": "Lucky",
+         "duration": "259.626s",
+         "recording_id": "79047824-f821-4b1a-9893-e0cea1c947dd",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 12,
+         "number": "12",
+         "title": "The Tourist",
+         "duration": "324.533s",
+         "recording_id": "610c0012-6eb4-42a0-b759-3a2532ce0f15",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "disambiguation": ""
+    }
+   }
+  },
+  {
+   "key": "in-rainbows",
+   "edition_id": "",
+   "edition_note": "",
+   "release": {
+    "id": "6e335887-60ba-38f0-95af-fae7774336bf",
+    "title": "In Rainbows",
+    "artist_credits": [
+     {
+      "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+      "name": "Radiohead",
+      "join_phrase": ""
+     }
+    ],
+    "primary_type": "RELEASE_TYPE_ALBUM",
+    "secondary_types": [],
+    "first_release_date": {
+     "year": 2007,
+     "month": 10,
+     "day": 10
+    },
+    "disambiguation": "",
+    "links": [
+     {
+      "type": "allmusic",
+      "url": "https://www.allmusic.com/album/mw0000496930"
+     },
+     {
+      "type": "discogs",
+      "url": "https://www.discogs.com/master/21520"
+     },
+     {
+      "type": "wikidata",
+      "url": "https://www.wikidata.org/wiki/Q223295"
+     }
+    ],
+    "edition": {
+     "id": "d4e08a8b-375d-474d-b960-9aaad7c04d30",
+     "title": "In Rainbows",
+     "date": {
+      "year": 2007,
+      "month": 10,
+      "day": 10
+     },
+     "country": "XW",
+     "barcode": "",
+     "media": [
+      {
+       "position": 1,
+       "format": "Digital Media",
+       "title": "",
+       "tracks": [
+        {
+         "position": 1,
+         "number": "1",
+         "title": "15 Step",
+         "duration": "238.120s",
+         "recording_id": "faea2aa0-80a9-41be-9b1e-3b994f4f76ac",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 2,
+         "number": "2",
+         "title": "Bodysnatchers",
+         "duration": "242.293s",
+         "recording_id": "94a1d84a-66ce-4fc9-88a5-c46263c54d9a",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 3,
+         "number": "3",
+         "title": "Nude",
+         "duration": "255.386s",
+         "recording_id": "f3bea96c-5ebf-4d37-990d-14f1bc281459",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 4,
+         "number": "4",
+         "title": "Weird Fishes/Arpeggi",
+         "duration": "318.186s",
+         "recording_id": "f74b48a6-5a60-4b5a-864d-3ecb7e983c31",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 5,
+         "number": "5",
+         "title": "All I Need",
+         "duration": "228.746s",
+         "recording_id": "72c6b4d3-71a8-4c70-bf50-da11c0149089",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 6,
+         "number": "6",
+         "title": "Faust Arp",
+         "duration": "129.680s",
+         "recording_id": "ffac3cb1-a5e9-4f31-952d-45323f3640d5",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 7,
+         "number": "7",
+         "title": "Reckoner",
+         "duration": "290.213s",
+         "recording_id": "d9b46ecb-5472-4dcd-8fa4-dd6723189e27",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 8,
+         "number": "8",
+         "title": "House of Cards",
+         "duration": "328.293s",
+         "recording_id": "29a9d792-151b-4dd4-99ae-25bc853d8895",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 9,
+         "number": "9",
+         "title": "Jigsaw Falling Into Place",
+         "duration": "248.893s",
+         "recording_id": "31600df4-e6dd-48ca-9f6b-8804027d8d6e",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 10,
+         "number": "10",
+         "title": "Videotape",
+         "duration": "281.800s",
+         "recording_id": "8648fe94-bbdc-44a1-9de8-c4ced7913dc2",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "disambiguation": "inrainbows.com download"
+    }
+   }
+  },
+  {
+   "key": "weezer-blue",
+   "edition_id": "",
+   "edition_note": "",
+   "release": {
+    "id": "c7b245c9-8099-32ea-af95-893acedde2cf",
+    "title": "Weezer",
+    "artist_credits": [
+     {
+      "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+      "name": "Weezer",
+      "join_phrase": ""
+     }
+    ],
+    "primary_type": "RELEASE_TYPE_ALBUM",
+    "secondary_types": [],
+    "first_release_date": {
+     "year": 1994,
+     "month": 5,
+     "day": 10
+    },
+    "disambiguation": "Blue Album",
+    "links": [
+     {
+      "type": "allmusic",
+      "url": "https://www.allmusic.com/album/mw0000329481"
+     },
+     {
+      "type": "discogs",
+      "url": "https://www.discogs.com/master/35266"
+     },
+     {
+      "type": "wikidata",
+      "url": "https://www.wikidata.org/wiki/Q1346351"
+     }
+    ],
+    "edition": {
+     "id": "1e477f68-c407-4eae-ad01-518528cedc2c",
+     "title": "Weezer",
+     "date": {
+      "year": 1994,
+      "month": 5,
+      "day": 10
+     },
+     "country": "US",
+     "barcode": "720642462928",
+     "media": [
+      {
+       "position": 1,
+       "format": "CD",
+       "title": "",
+       "tracks": [
+        {
+         "position": 1,
+         "number": "1",
+         "title": "My Name Is Jonas",
+         "duration": "204.466s",
+         "recording_id": "392cea06-94c2-416b-80aa-f5b1e7d0fb1c",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 2,
+         "number": "2",
+         "title": "No One Else",
+         "duration": "184.666s",
+         "recording_id": "271a81af-6c2d-44cf-a0b8-a25ad74c82f9",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 3,
+         "number": "3",
+         "title": "The World Has Turned and Left Me Here",
+         "duration": "259.266s",
+         "recording_id": "5d7e41b2-ec4b-44dd-b25a-a576d7a08adb",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 4,
+         "number": "4",
+         "title": "Buddy Holly",
+         "duration": "159.400s",
+         "recording_id": "d615590b-1546-441d-9703-b3cf88487cbd",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 5,
+         "number": "5",
+         "title": "Undone – The Sweater Song",
+         "duration": "305.400s",
+         "recording_id": "48908d8b-3a40-46fa-bfee-3a88012c2689",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 6,
+         "number": "6",
+         "title": "Surf Wax America",
+         "duration": "186.506s",
+         "recording_id": "d8f04ba0-8f7e-4016-b818-5f07514d11e8",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 7,
+         "number": "7",
+         "title": "Say It Ain’t So",
+         "duration": "258.800s",
+         "recording_id": "e7ada1d0-0604-4ff2-9361-939ebf5b53af",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 8,
+         "number": "8",
+         "title": "In the Garage",
+         "duration": "235.760s",
+         "recording_id": "3761f313-1239-46e9-b720-9d24b06da5ab",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 9,
+         "number": "9",
+         "title": "Holiday",
+         "duration": "204.866s",
+         "recording_id": "e5b7a191-79d2-41ca-aa96-2d041c741aac",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 10,
+         "number": "10",
+         "title": "Only in Dreams",
+         "duration": "478.440s",
+         "recording_id": "e1b7cd2e-bdf9-45d5-b52e-cc8a94d5d1da",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "disambiguation": "blue album"
+    }
+   }
+  },
+  {
+   "key": "weezer-green",
+   "edition_id": "",
+   "edition_note": "",
+   "release": {
+    "id": "923d5ba6-7eee-3bce-bcb2-c913b2bd69d4",
+    "title": "Weezer",
+    "artist_credits": [
+     {
+      "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+      "name": "Weezer",
+      "join_phrase": ""
+     }
+    ],
+    "primary_type": "RELEASE_TYPE_ALBUM",
+    "secondary_types": [],
+    "first_release_date": {
+     "year": 2001,
+     "month": 5,
+     "day": 7
+    },
+    "disambiguation": "Green Album",
+    "links": [
+     {
+      "type": "allmusic",
+      "url": "https://www.allmusic.com/album/mw0000719526"
+     },
+     {
+      "type": "discogs",
+      "url": "https://www.discogs.com/master/35285"
+     },
+     {
+      "type": "wikidata",
+      "url": "https://www.wikidata.org/wiki/Q1540223"
+     }
+    ],
+    "edition": {
+     "id": "b97e25b5-fb33-4145-95a1-8fec444283ee",
+     "title": "Weezer",
+     "date": {
+      "year": 2001,
+      "month": 5,
+      "day": 7
+     },
+     "country": "XE",
+     "barcode": "606949304522",
+     "media": [
+      {
+       "position": 1,
+       "format": "CD",
+       "title": "",
+       "tracks": [
+        {
+         "position": 1,
+         "number": "1",
+         "title": "Don’t Let Go",
+         "duration": "179.533s",
+         "recording_id": "129d60a4-6d2a-4728-aac6-4a61f150aef1",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 2,
+         "number": "2",
+         "title": "Photograph",
+         "duration": "139.093s",
+         "recording_id": "a22d4155-cbc4-40a9-972a-b71bcb7503ef",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 3,
+         "number": "3",
+         "title": "Hash Pipe",
+         "duration": "186.533s",
+         "recording_id": "b465ee62-8189-4aac-a294-43f4958dffae",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 4,
+         "number": "4",
+         "title": "Island in the Sun",
+         "duration": "200.306s",
+         "recording_id": "58044028-9a7e-4da6-9ca8-e5322a25d9a2",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 5,
+         "number": "5",
+         "title": "Crab",
+         "duration": "154.560s",
+         "recording_id": "92969b64-efd9-4f7d-bea5-c9154e56d8e2",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 6,
+         "number": "6",
+         "title": "Knock‐Down Drag‐Out",
+         "duration": "128.333s",
+         "recording_id": "4ca0da9c-bd6d-4071-9614-c8684e4978f1",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 7,
+         "number": "7",
+         "title": "Smile",
+         "duration": "158.666s",
+         "recording_id": "e8e01316-8be1-4028-85e7-9d28a2f35945",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 8,
+         "number": "8",
+         "title": "Simple Pages",
+         "duration": "176.706s",
+         "recording_id": "2c623d93-4e45-4886-86af-a153db6da6b5",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 9,
+         "number": "9",
+         "title": "Glorious Day",
+         "duration": "160.826s",
+         "recording_id": "b855eea9-ca26-43e2-8304-0e83e3f9b46a",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 10,
+         "number": "10",
+         "title": "O Girlfriend",
+         "duration": "229.733s",
+         "recording_id": "f1db7477-f8f1-4624-9d70-2df7753a3124",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "disambiguation": "green album"
+    }
+   }
+  },
+  {
+   "key": "watch-the-throne",
+   "edition_id": "",
+   "edition_note": "",
+   "release": {
+    "id": "a96597aa-93b4-4e14-9e6e-03892ab24979",
+    "title": "Watch the Throne",
+    "artist_credits": [
+     {
+      "artist_id": "f82bcf78-5b69-4622-a5ef-73800768d9ac",
+      "name": "Jay‐Z",
+      "join_phrase": " & "
+     },
+     {
+      "artist_id": "164f0d73-1234-4e2c-8743-d77bf2191051",
+      "name": "Kanye West",
+      "join_phrase": ""
+     }
+    ],
+    "primary_type": "RELEASE_TYPE_ALBUM",
+    "secondary_types": [],
+    "first_release_date": {
+     "year": 2011,
+     "month": 8,
+     "day": 8
+    },
+    "disambiguation": "",
+    "links": [
+     {
+      "type": "allmusic",
+      "url": "https://www.allmusic.com/album/mw0002107551"
+     },
+     {
+      "type": "discogs",
+      "url": "https://www.discogs.com/master/361232"
+     },
+     {
+      "type": "official homepage",
+      "url": "http://watchthethrone.com/"
+     },
+     {
+      "type": "wikidata",
+      "url": "https://www.wikidata.org/wiki/Q1343378"
+     }
+    ],
+    "edition": {
+     "id": "196bb188-d579-4f00-ac29-9a83a7dc1b9c",
+     "title": "Watch the Throne",
+     "date": {
+      "year": 2011,
+      "month": 8,
+      "day": 8
+     },
+     "country": "",
+     "barcode": "602547790163",
+     "media": [
+      {
+       "position": 1,
+       "format": "Digital Media",
+       "title": "",
+       "tracks": [
+        {
+         "position": 1,
+         "number": "1",
+         "title": "No Church in the Wild",
+         "duration": "272s",
+         "recording_id": "62851a84-b837-4356-9e05-ebd8b68c0dad",
+         "artist_credits": [
+          {
+           "artist_id": "f82bcf78-5b69-4622-a5ef-73800768d9ac",
+           "name": "JAY Z",
+           "join_phrase": " & "
+          },
+          {
+           "artist_id": "164f0d73-1234-4e2c-8743-d77bf2191051",
+           "name": "Kanye West",
+           "join_phrase": " feat. "
+          },
+          {
+           "artist_id": "e520459c-dff4-491d-a6e4-c97be35e0044",
+           "name": "Frank Ocean",
+           "join_phrase": " & "
+          },
+          {
+           "artist_id": "66a4b9d2-d5a6-40b8-93d5-0bdd1dbb4b43",
+           "name": "The‐Dream",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 2,
+         "number": "2",
+         "title": "Lift Off",
+         "duration": "266s",
+         "recording_id": "f26027cf-73d9-4db6-8429-a7bd316713e1",
+         "artist_credits": [
+          {
+           "artist_id": "f82bcf78-5b69-4622-a5ef-73800768d9ac",
+           "name": "JAY Z",
+           "join_phrase": " & "
+          },
+          {
+           "artist_id": "164f0d73-1234-4e2c-8743-d77bf2191051",
+           "name": "Kanye West",
+           "join_phrase": " feat. "
+          },
+          {
+           "artist_id": "859d0860-d480-4efd-970c-c05d5f1776b8",
+           "name": "Beyoncé",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 3,
+         "number": "3",
+         "title": "Niggas in Paris",
+         "duration": "219s",
+         "recording_id": "5212a44f-799d-4de9-a569-373632bfa616",
+         "artist_credits": [
+          {
+           "artist_id": "f82bcf78-5b69-4622-a5ef-73800768d9ac",
+           "name": "JAY Z",
+           "join_phrase": " & "
+          },
+          {
+           "artist_id": "164f0d73-1234-4e2c-8743-d77bf2191051",
+           "name": "Kanye West",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 4,
+         "number": "4",
+         "title": "Otis",
+         "duration": "178s",
+         "recording_id": "e67985c1-4e31-4d7b-b2af-1f97931df3cc",
+         "artist_credits": [
+          {
+           "artist_id": "f82bcf78-5b69-4622-a5ef-73800768d9ac",
+           "name": "JAY Z",
+           "join_phrase": " & "
+          },
+          {
+           "artist_id": "164f0d73-1234-4e2c-8743-d77bf2191051",
+           "name": "Kanye West",
+           "join_phrase": " feat. "
+          },
+          {
+           "artist_id": "82b1f5fd-cd31-41a9-b5d4-7e33f0eb9751",
+           "name": "Otis Redding",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 5,
+         "number": "5",
+         "title": "Gotta Have It",
+         "duration": "140s",
+         "recording_id": "baa41267-29bf-4c88-a5f1-635e73b6f964",
+         "artist_credits": [
+          {
+           "artist_id": "f82bcf78-5b69-4622-a5ef-73800768d9ac",
+           "name": "JAY Z",
+           "join_phrase": " & "
+          },
+          {
+           "artist_id": "164f0d73-1234-4e2c-8743-d77bf2191051",
+           "name": "Kanye West",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 6,
+         "number": "6",
+         "title": "New Day",
+         "duration": "272s",
+         "recording_id": "fe956479-9ec4-43a6-8fd8-f597fa9ab438",
+         "artist_credits": [
+          {
+           "artist_id": "f82bcf78-5b69-4622-a5ef-73800768d9ac",
+           "name": "JAY Z",
+           "join_phrase": " & "
+          },
+          {
+           "artist_id": "164f0d73-1234-4e2c-8743-d77bf2191051",
+           "name": "Kanye West",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 7,
+         "number": "7",
+         "title": "That’s My Bitch",
+         "duration": "202s",
+         "recording_id": "2c9a5439-73cf-4375-a300-c94a52fd7235",
+         "artist_credits": [
+          {
+           "artist_id": "f82bcf78-5b69-4622-a5ef-73800768d9ac",
+           "name": "JAY Z",
+           "join_phrase": " & "
+          },
+          {
+           "artist_id": "164f0d73-1234-4e2c-8743-d77bf2191051",
+           "name": "Kanye West",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 8,
+         "number": "8",
+         "title": "Welcome to the Jungle",
+         "duration": "174s",
+         "recording_id": "5493af9b-1c17-4746-a8c0-267d63e4902b",
+         "artist_credits": [
+          {
+           "artist_id": "f82bcf78-5b69-4622-a5ef-73800768d9ac",
+           "name": "JAY Z",
+           "join_phrase": " & "
+          },
+          {
+           "artist_id": "164f0d73-1234-4e2c-8743-d77bf2191051",
+           "name": "Kanye West",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 9,
+         "number": "9",
+         "title": "Who Gon Stop Me",
+         "duration": "256s",
+         "recording_id": "25c83eb9-96e0-4093-b2a7-9248313767be",
+         "artist_credits": [
+          {
+           "artist_id": "f82bcf78-5b69-4622-a5ef-73800768d9ac",
+           "name": "JAY Z",
+           "join_phrase": " & "
+          },
+          {
+           "artist_id": "164f0d73-1234-4e2c-8743-d77bf2191051",
+           "name": "Kanye West",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 10,
+         "number": "10",
+         "title": "Murder to Excellence",
+         "duration": "300s",
+         "recording_id": "a3f72678-85a6-4c55-89a1-4c4c7c75daaa",
+         "artist_credits": [
+          {
+           "artist_id": "f82bcf78-5b69-4622-a5ef-73800768d9ac",
+           "name": "JAY Z",
+           "join_phrase": " & "
+          },
+          {
+           "artist_id": "164f0d73-1234-4e2c-8743-d77bf2191051",
+           "name": "Kanye West",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 11,
+         "number": "11",
+         "title": "Made in America",
+         "duration": "292s",
+         "recording_id": "d75d6e31-9d60-4aeb-9530-31b7e8d333aa",
+         "artist_credits": [
+          {
+           "artist_id": "f82bcf78-5b69-4622-a5ef-73800768d9ac",
+           "name": "JAY Z",
+           "join_phrase": " & "
+          },
+          {
+           "artist_id": "164f0d73-1234-4e2c-8743-d77bf2191051",
+           "name": "Kanye West",
+           "join_phrase": " feat. "
+          },
+          {
+           "artist_id": "e520459c-dff4-491d-a6e4-c97be35e0044",
+           "name": "Frank Ocean",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 12,
+         "number": "12",
+         "title": "Why I Love You",
+         "duration": "201s",
+         "recording_id": "ff740436-528d-41b7-b36f-71439d63f0ab",
+         "artist_credits": [
+          {
+           "artist_id": "f82bcf78-5b69-4622-a5ef-73800768d9ac",
+           "name": "JAY Z",
+           "join_phrase": " & "
+          },
+          {
+           "artist_id": "164f0d73-1234-4e2c-8743-d77bf2191051",
+           "name": "Kanye West",
+           "join_phrase": " feat. "
+          },
+          {
+           "artist_id": "585fee48-98c7-45b4-a47c-78d629b773b8",
+           "name": "Mr Hudson",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 13,
+         "number": "13",
+         "title": "Illest Motherfucker Alive",
+         "duration": "503s",
+         "recording_id": "c2f85d0a-7952-4655-ac94-ff5276927ad7",
+         "artist_credits": [
+          {
+           "artist_id": "f82bcf78-5b69-4622-a5ef-73800768d9ac",
+           "name": "JAY Z",
+           "join_phrase": " & "
+          },
+          {
+           "artist_id": "164f0d73-1234-4e2c-8743-d77bf2191051",
+           "name": "Kanye West",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 14,
+         "number": "14",
+         "title": "H•A•M",
+         "duration": "275s",
+         "recording_id": "39263422-5af1-47c5-a05b-9b53af3a72d8",
+         "artist_credits": [
+          {
+           "artist_id": "f82bcf78-5b69-4622-a5ef-73800768d9ac",
+           "name": "JAY Z",
+           "join_phrase": " & "
+          },
+          {
+           "artist_id": "164f0d73-1234-4e2c-8743-d77bf2191051",
+           "name": "Kanye West",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 15,
+         "number": "15",
+         "title": "Primetime",
+         "duration": "199s",
+         "recording_id": "0ea5eed4-6441-4063-87f7-59877d13e362",
+         "artist_credits": [
+          {
+           "artist_id": "f82bcf78-5b69-4622-a5ef-73800768d9ac",
+           "name": "JAY Z",
+           "join_phrase": " & "
+          },
+          {
+           "artist_id": "164f0d73-1234-4e2c-8743-d77bf2191051",
+           "name": "Kanye West",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 16,
+         "number": "16",
+         "title": "The Joy",
+         "duration": "317s",
+         "recording_id": "dfa71d90-ca3a-4a4b-a329-1ab3f75c9274",
+         "artist_credits": [
+          {
+           "artist_id": "f82bcf78-5b69-4622-a5ef-73800768d9ac",
+           "name": "JAY Z",
+           "join_phrase": " & "
+          },
+          {
+           "artist_id": "164f0d73-1234-4e2c-8743-d77bf2191051",
+           "name": "Kanye West",
+           "join_phrase": " feat. "
+          },
+          {
+           "artist_id": "4dca4bb2-23ba-4103-97e6-5810311db33a",
+           "name": "Curtis Mayfield",
+           "join_phrase": ""
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "disambiguation": "deluxe"
+    }
+   }
+  },
+  {
+   "key": "homogenic",
+   "edition_id": "",
+   "edition_note": "",
+   "release": {
+    "id": "810272e0-aef1-3d85-b2d3-e512e87fc38c",
+    "title": "Homogenic",
+    "artist_credits": [
+     {
+      "artist_id": "87c5dedd-371d-4a53-9f7f-80522fb7f3cb",
+      "name": "Björk",
+      "join_phrase": ""
+     }
+    ],
+    "primary_type": "RELEASE_TYPE_ALBUM",
+    "secondary_types": [],
+    "first_release_date": {
+     "year": 1997,
+     "month": 9,
+     "day": 20
+    },
+    "disambiguation": "",
+    "links": [
+     {
+      "type": "allmusic",
+      "url": "https://www.allmusic.com/album/mw0000026812"
+     },
+     {
+      "type": "discogs",
+      "url": "https://www.discogs.com/master/2815"
+     },
+     {
+      "type": "wikidata",
+      "url": "https://www.wikidata.org/wiki/Q617046"
+     }
+    ],
+    "edition": {
+     "id": "cfbb2f15-835b-4bee-abc1-df30d7e3a381",
+     "title": "Homogenic",
+     "date": {
+      "year": 1997,
+      "month": 9,
+      "day": 20
+     },
+     "country": "JP",
+     "barcode": "4988005204240",
+     "media": [
+      {
+       "position": 1,
+       "format": "CD",
+       "title": "",
+       "tracks": [
+        {
+         "position": 1,
+         "number": "1",
+         "title": "Hunter",
+         "duration": "255.266s",
+         "recording_id": "95be89c5-f55f-40a8-96bd-7a285c348096",
+         "artist_credits": [
+          {
+           "artist_id": "87c5dedd-371d-4a53-9f7f-80522fb7f3cb",
+           "name": "Björk",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 2,
+         "number": "2",
+         "title": "Jóga",
+         "duration": "305.360s",
+         "recording_id": "83534ada-9f60-4093-bbf3-ca182a03cf8b",
+         "artist_credits": [
+          {
+           "artist_id": "87c5dedd-371d-4a53-9f7f-80522fb7f3cb",
+           "name": "Björk",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 3,
+         "number": "3",
+         "title": "Unravel",
+         "duration": "201.800s",
+         "recording_id": "20af32c5-38f3-4717-a65b-8dcb26ce53b8",
+         "artist_credits": [
+          {
+           "artist_id": "87c5dedd-371d-4a53-9f7f-80522fb7f3cb",
+           "name": "Björk",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 4,
+         "number": "4",
+         "title": "Bachelorette",
+         "duration": "312.666s",
+         "recording_id": "8ddbc4f1-f3db-47f1-b727-b4ceaf98cef8",
+         "artist_credits": [
+          {
+           "artist_id": "87c5dedd-371d-4a53-9f7f-80522fb7f3cb",
+           "name": "Björk",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 5,
+         "number": "5",
+         "title": "All Neon Like",
+         "duration": "353.266s",
+         "recording_id": "e7dacee3-36f2-4a40-a658-61fd2ce04d28",
+         "artist_credits": [
+          {
+           "artist_id": "87c5dedd-371d-4a53-9f7f-80522fb7f3cb",
+           "name": "Björk",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 6,
+         "number": "6",
+         "title": "5 Years",
+         "duration": "269.066s",
+         "recording_id": "ca9bb619-50d9-45f5-a65c-bd0b53dcf848",
+         "artist_credits": [
+          {
+           "artist_id": "87c5dedd-371d-4a53-9f7f-80522fb7f3cb",
+           "name": "Björk",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 7,
+         "number": "7",
+         "title": "Immature",
+         "duration": "186.266s",
+         "recording_id": "5125ec6f-b7cb-4573-a255-26a1227ae160",
+         "artist_credits": [
+          {
+           "artist_id": "87c5dedd-371d-4a53-9f7f-80522fb7f3cb",
+           "name": "Björk",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 8,
+         "number": "8",
+         "title": "Alarm Call",
+         "duration": "259.773s",
+         "recording_id": "32abc30c-3655-460d-b910-1086bf10e48b",
+         "artist_credits": [
+          {
+           "artist_id": "87c5dedd-371d-4a53-9f7f-80522fb7f3cb",
+           "name": "Björk",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 9,
+         "number": "9",
+         "title": "Pluto",
+         "duration": "199.493s",
+         "recording_id": "d6febbc3-1495-45f5-a987-0f236d094086",
+         "artist_credits": [
+          {
+           "artist_id": "87c5dedd-371d-4a53-9f7f-80522fb7f3cb",
+           "name": "Björk",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 10,
+         "number": "10",
+         "title": "All Is Full of Love",
+         "duration": "331.840s",
+         "recording_id": "7f527f79-3303-4f30-add1-3b58b65181d9",
+         "artist_credits": [
+          {
+           "artist_id": "87c5dedd-371d-4a53-9f7f-80522fb7f3cb",
+           "name": "Björk",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 11,
+         "number": "11",
+         "title": "Jóga (Howie B. main mix)",
+         "duration": "303.066s",
+         "recording_id": "f4f74344-3145-4e47-952a-8f5613789a44",
+         "artist_credits": [
+          {
+           "artist_id": "87c5dedd-371d-4a53-9f7f-80522fb7f3cb",
+           "name": "Björk",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 12,
+         "number": "12",
+         "title": "Sod Off",
+         "duration": "176.733s",
+         "recording_id": "d72ec5fa-3e50-40dc-b784-5a8a694b947c",
+         "artist_credits": [
+          {
+           "artist_id": "87c5dedd-371d-4a53-9f7f-80522fb7f3cb",
+           "name": "Björk",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 13,
+         "number": "13",
+         "title": "Immature (Björk’s version)",
+         "duration": "170.533s",
+         "recording_id": "ede3e0c2-76cc-4f7f-93b3-db07a5553c5f",
+         "artist_credits": [
+          {
+           "artist_id": "87c5dedd-371d-4a53-9f7f-80522fb7f3cb",
+           "name": "Björk",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 14,
+         "number": "14",
+         "title": "So Broken",
+         "duration": "361.466s",
+         "recording_id": "06b51bfa-e264-4c12-b058-233cbd4bf59a",
+         "artist_credits": [
+          {
+           "artist_id": "87c5dedd-371d-4a53-9f7f-80522fb7f3cb",
+           "name": "Björk",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 15,
+         "number": "15",
+         "title": "Nature Is Ancient",
+         "duration": "219.360s",
+         "recording_id": "fc2062ab-05e8-4521-b994-1005743bef45",
+         "artist_credits": [
+          {
+           "artist_id": "87c5dedd-371d-4a53-9f7f-80522fb7f3cb",
+           "name": "Björk",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 16,
+         "number": "16",
+         "title": "Jóga (Alec Empire mix)",
+         "duration": "526.200s",
+         "recording_id": "d9a5cb1a-e294-43e8-8f16-8dc9da13a38c",
+         "artist_credits": [
+          {
+           "artist_id": "87c5dedd-371d-4a53-9f7f-80522fb7f3cb",
+           "name": "Björk",
+           "join_phrase": ""
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "disambiguation": "Japanese edition with bonus tracks"
+    }
+   }
+  },
+  {
+   "key": "igor",
+   "edition_id": "",
+   "edition_note": "",
+   "release": {
+    "id": "0f1b9e07-b38b-4bba-9794-55e0924d7177",
+    "title": "IGOR",
+    "artist_credits": [
+     {
+      "artist_id": "f6beac20-5dfe-4d1f-ae02-0b0a740aafd6",
+      "name": "Tyler, The Creator",
+      "join_phrase": ""
+     }
+    ],
+    "primary_type": "RELEASE_TYPE_ALBUM",
+    "secondary_types": [],
+    "first_release_date": {
+     "year": 2019,
+     "month": 5,
+     "day": 17
+    },
+    "disambiguation": "",
+    "links": [
+     {
+      "type": "allmusic",
+      "url": "https://www.allmusic.com/album/mw0003277810"
+     },
+     {
+      "type": "discogs",
+      "url": "https://www.discogs.com/master/1591877"
+     },
+     {
+      "type": "wikidata",
+      "url": "https://www.wikidata.org/wiki/Q63567532"
+     }
+    ],
+    "edition": {
+     "id": "4603cee3-ece6-435c-b0b7-7d9eb1842d36",
+     "title": "IGOR",
+     "date": {
+      "year": 2019,
+      "month": 5,
+      "day": 17
+     },
+     "country": "XW",
+     "barcode": "886447710180",
+     "media": [
+      {
+       "position": 1,
+       "format": "Digital Media",
+       "title": "",
+       "tracks": [
+        {
+         "position": 1,
+         "number": "1",
+         "title": "IGOR’S THEME",
+         "duration": "200.693s",
+         "recording_id": "2f16d6d7-09b9-406c-88c5-3445f6303d92",
+         "artist_credits": [
+          {
+           "artist_id": "f6beac20-5dfe-4d1f-ae02-0b0a740aafd6",
+           "name": "Tyler, The Creator",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 2,
+         "number": "2",
+         "title": "EARFQUAKE",
+         "duration": "190.067s",
+         "recording_id": "b9648e9e-e8b9-4db1-943e-eb1f6db72257",
+         "artist_credits": [
+          {
+           "artist_id": "f6beac20-5dfe-4d1f-ae02-0b0a740aafd6",
+           "name": "Tyler, The Creator",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 3,
+         "number": "3",
+         "title": "I THINK",
+         "duration": "212.013s",
+         "recording_id": "08937107-2213-4e9f-8077-79542245fe9c",
+         "artist_credits": [
+          {
+           "artist_id": "f6beac20-5dfe-4d1f-ae02-0b0a740aafd6",
+           "name": "Tyler, The Creator",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 4,
+         "number": "4",
+         "title": "EXACTLY WHAT YOU RUN FROM YOU END UP CHASING",
+         "duration": "14.627s",
+         "recording_id": "cb56688b-5698-44c1-a104-2cd1e7cbc9a3",
+         "artist_credits": [
+          {
+           "artist_id": "f6beac20-5dfe-4d1f-ae02-0b0a740aafd6",
+           "name": "Tyler, The Creator",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 5,
+         "number": "5",
+         "title": "RUNNING OUT OF TIME",
+         "duration": "177.227s",
+         "recording_id": "ed1638ba-a3ab-4bd1-a37b-7ff1c1e52ac7",
+         "artist_credits": [
+          {
+           "artist_id": "f6beac20-5dfe-4d1f-ae02-0b0a740aafd6",
+           "name": "Tyler, The Creator",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 6,
+         "number": "6",
+         "title": "NEW MAGIC WAND",
+         "duration": "195.320s",
+         "recording_id": "fab6581f-8d58-4c3b-8c29-82b36581ecae",
+         "artist_credits": [
+          {
+           "artist_id": "f6beac20-5dfe-4d1f-ae02-0b0a740aafd6",
+           "name": "Tyler, The Creator",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 7,
+         "number": "7",
+         "title": "A BOY IS A GUN*",
+         "duration": "210.253s",
+         "recording_id": "a914c14d-18ef-45fa-8e6b-867886d7e14b",
+         "artist_credits": [
+          {
+           "artist_id": "f6beac20-5dfe-4d1f-ae02-0b0a740aafd6",
+           "name": "Tyler, The Creator",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 8,
+         "number": "8",
+         "title": "PUPPET",
+         "duration": "179s",
+         "recording_id": "68e5354e-ea11-4ae9-8af4-b3efbc4a2713",
+         "artist_credits": [
+          {
+           "artist_id": "f6beac20-5dfe-4d1f-ae02-0b0a740aafd6",
+           "name": "Tyler, The Creator",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 9,
+         "number": "9",
+         "title": "WHAT’S GOOD",
+         "duration": "205.640s",
+         "recording_id": "70aacf61-07f9-4f59-aa4f-571d03f6419e",
+         "artist_credits": [
+          {
+           "artist_id": "f6beac20-5dfe-4d1f-ae02-0b0a740aafd6",
+           "name": "Tyler, The Creator",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 10,
+         "number": "10",
+         "title": "GONE, GONE / THANK YOU",
+         "duration": "375.387s",
+         "recording_id": "fb010874-ff33-45c9-b2f6-4afe146096b0",
+         "artist_credits": [
+          {
+           "artist_id": "f6beac20-5dfe-4d1f-ae02-0b0a740aafd6",
+           "name": "Tyler, The Creator",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 11,
+         "number": "11",
+         "title": "I DON’T LOVE YOU ANYMORE",
+         "duration": "161.200s",
+         "recording_id": "3873f406-f5f0-4830-afd4-225f4c07831a",
+         "artist_credits": [
+          {
+           "artist_id": "f6beac20-5dfe-4d1f-ae02-0b0a740aafd6",
+           "name": "Tyler, The Creator",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 12,
+         "number": "12",
+         "title": "ARE WE STILL FRIENDS?",
+         "duration": "265.480s",
+         "recording_id": "ed2214b2-f04f-4eec-b41e-ea0ae0d5cae0",
+         "artist_credits": [
+          {
+           "artist_id": "f6beac20-5dfe-4d1f-ae02-0b0a740aafd6",
+           "name": "Tyler, The Creator",
+           "join_phrase": ""
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "disambiguation": ""
+    }
+   }
+  },
+  {
+   "key": "blonde",
+   "edition_id": "",
+   "edition_note": "",
+   "release": {
+    "id": "0da340a0-6ad7-4fc2-a272-6f94393a7831",
+    "title": "Blonde",
+    "artist_credits": [
+     {
+      "artist_id": "e520459c-dff4-491d-a6e4-c97be35e0044",
+      "name": "Frank Ocean",
+      "join_phrase": ""
+     }
+    ],
+    "primary_type": "RELEASE_TYPE_ALBUM",
+    "secondary_types": [],
+    "first_release_date": {
+     "year": 2016,
+     "month": 8,
+     "day": 20
+    },
+    "disambiguation": "",
+    "links": [
+     {
+      "type": "allmusic",
+      "url": "https://www.allmusic.com/album/mw0002974584"
+     },
+     {
+      "type": "discogs",
+      "url": "https://www.discogs.com/master/1046042"
+     },
+     {
+      "type": "wikidata",
+      "url": "https://www.wikidata.org/wiki/Q26450992"
+     }
+    ],
+    "edition": {
+     "id": "8294645a-f996-44b6-9060-7f189b9f59f3",
+     "title": "Blond",
+     "date": {
+      "year": 2016,
+      "month": 8,
+      "day": 20
+     },
+     "country": "XW",
+     "barcode": "862160000302",
+     "media": [
+      {
+       "position": 1,
+       "format": "Digital Media",
+       "title": "",
+       "tracks": [
+        {
+         "position": 1,
+         "number": "1",
+         "title": "Nikes",
+         "duration": "314s",
+         "recording_id": "004eedd5-8396-4eef-9de2-940e5ca9a7c0",
+         "artist_credits": [
+          {
+           "artist_id": "e520459c-dff4-491d-a6e4-c97be35e0044",
+           "name": "Frank Ocean",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 2,
+         "number": "2",
+         "title": "Ivy",
+         "duration": "249s",
+         "recording_id": "fe8b367d-78ef-4ec3-9c9a-ff3435a65d5b",
+         "artist_credits": [
+          {
+           "artist_id": "e520459c-dff4-491d-a6e4-c97be35e0044",
+           "name": "Frank Ocean",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 3,
+         "number": "3",
+         "title": "Pink + White",
+         "duration": "184s",
+         "recording_id": "d90934be-302a-4e0d-a1dd-b94df3421f33",
+         "artist_credits": [
+          {
+           "artist_id": "e520459c-dff4-491d-a6e4-c97be35e0044",
+           "name": "Frank Ocean",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 4,
+         "number": "4",
+         "title": "Be Yourself",
+         "duration": "86s",
+         "recording_id": "8fd48f3d-03b3-4767-abdf-95a8c4e082e6",
+         "artist_credits": [
+          {
+           "artist_id": "e520459c-dff4-491d-a6e4-c97be35e0044",
+           "name": "Frank Ocean",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 5,
+         "number": "5",
+         "title": "Solo",
+         "duration": "257s",
+         "recording_id": "c954a317-0690-4749-abcb-39f74423509e",
+         "artist_credits": [
+          {
+           "artist_id": "e520459c-dff4-491d-a6e4-c97be35e0044",
+           "name": "Frank Ocean",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 6,
+         "number": "6",
+         "title": "Skyline To",
+         "duration": "184s",
+         "recording_id": "1cb2d6e8-22dc-44f1-b82a-bfe82f18cfde",
+         "artist_credits": [
+          {
+           "artist_id": "e520459c-dff4-491d-a6e4-c97be35e0044",
+           "name": "Frank Ocean",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 7,
+         "number": "7",
+         "title": "Self Control",
+         "duration": "249s",
+         "recording_id": "039326dc-e853-4de8-84c5-dd91c31d4256",
+         "artist_credits": [
+          {
+           "artist_id": "e520459c-dff4-491d-a6e4-c97be35e0044",
+           "name": "Frank Ocean",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 8,
+         "number": "8",
+         "title": "Good Guy",
+         "duration": "66s",
+         "recording_id": "c4625cbf-f5a8-46d9-baa5-ba8c3b9127bc",
+         "artist_credits": [
+          {
+           "artist_id": "e520459c-dff4-491d-a6e4-c97be35e0044",
+           "name": "Frank Ocean",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 9,
+         "number": "9",
+         "title": "Nights",
+         "duration": "307s",
+         "recording_id": "3e341bc1-16e2-43e3-adf5-d7a8c2059b0d",
+         "artist_credits": [
+          {
+           "artist_id": "e520459c-dff4-491d-a6e4-c97be35e0044",
+           "name": "Frank Ocean",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 10,
+         "number": "10",
+         "title": "Solo (reprise)",
+         "duration": "78s",
+         "recording_id": "c68ffb4b-3dfb-4a42-898b-f75606a4a988",
+         "artist_credits": [
+          {
+           "artist_id": "e520459c-dff4-491d-a6e4-c97be35e0044",
+           "name": "Frank Ocean",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 11,
+         "number": "11",
+         "title": "Pretty Sweet",
+         "duration": "158s",
+         "recording_id": "ab8d011f-b42a-4cd9-88e8-c0fac54f20a8",
+         "artist_credits": [
+          {
+           "artist_id": "e520459c-dff4-491d-a6e4-c97be35e0044",
+           "name": "Frank Ocean",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 12,
+         "number": "12",
+         "title": "Facebook Story",
+         "duration": "68s",
+         "recording_id": "03632781-7a52-450b-b56b-b147ea06411a",
+         "artist_credits": [
+          {
+           "artist_id": "e520459c-dff4-491d-a6e4-c97be35e0044",
+           "name": "Frank Ocean",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 13,
+         "number": "13",
+         "title": "Close to You",
+         "duration": "85s",
+         "recording_id": "08d829c0-a4a2-403f-855b-955d8751b37c",
+         "artist_credits": [
+          {
+           "artist_id": "e520459c-dff4-491d-a6e4-c97be35e0044",
+           "name": "Frank Ocean",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 14,
+         "number": "14",
+         "title": "White Ferrari",
+         "duration": "248s",
+         "recording_id": "a1f25623-f56c-4f36-bcce-67488d04e7cc",
+         "artist_credits": [
+          {
+           "artist_id": "e520459c-dff4-491d-a6e4-c97be35e0044",
+           "name": "Frank Ocean",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 15,
+         "number": "15",
+         "title": "Seigfried",
+         "duration": "334s",
+         "recording_id": "c3e901e3-f2fb-4b84-add4-ec16ce173476",
+         "artist_credits": [
+          {
+           "artist_id": "e520459c-dff4-491d-a6e4-c97be35e0044",
+           "name": "Frank Ocean",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 16,
+         "number": "16",
+         "title": "Godspeed",
+         "duration": "177s",
+         "recording_id": "6f390fd7-6806-4d0c-aa34-7b748b7a099e",
+         "artist_credits": [
+          {
+           "artist_id": "e520459c-dff4-491d-a6e4-c97be35e0044",
+           "name": "Frank Ocean",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 17,
+         "number": "17",
+         "title": "Futura Free",
+         "duration": "564s",
+         "recording_id": "c58cbe16-1cf3-4abe-8ecf-72efc3df47af",
+         "artist_credits": [
+          {
+           "artist_id": "e520459c-dff4-491d-a6e4-c97be35e0044",
+           "name": "Frank Ocean",
+           "join_phrase": ""
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "disambiguation": ""
+    }
+   }
+  },
+  {
+   "key": "kid-a",
+   "edition_id": "",
+   "edition_note": "",
+   "release": {
+    "id": "e75c0549-ad55-39e3-8025-c72c5d4a3c5d",
+    "title": "Kid A",
+    "artist_credits": [
+     {
+      "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+      "name": "Radiohead",
+      "join_phrase": ""
+     }
+    ],
+    "primary_type": "RELEASE_TYPE_ALBUM",
+    "secondary_types": [],
+    "first_release_date": {
+     "year": 2000,
+     "month": 8,
+     "day": 3
+    },
+    "disambiguation": "",
+    "links": [
+     {
+      "type": "allmusic",
+      "url": "https://www.allmusic.com/album/mw0000620999"
+     },
+     {
+      "type": "discogs",
+      "url": "https://www.discogs.com/master/21501"
+     },
+     {
+      "type": "wikidata",
+      "url": "https://www.wikidata.org/wiki/Q220726"
+     }
+    ],
+    "edition": {
+     "id": "677cf459-923a-49ca-b144-90083728d2dc",
+     "title": "Kid A",
+     "date": {
+      "year": 2000,
+      "month": 8,
+      "day": 3
+     },
+     "country": "XE",
+     "barcode": "724352775316",
+     "media": [
+      {
+       "position": 1,
+       "format": "10\" Vinyl",
+       "title": "",
+       "tracks": [
+        {
+         "position": 1,
+         "number": "A1",
+         "title": "Everything in Its Right Place",
+         "duration": "251.426s",
+         "recording_id": "60bd9d53-01ff-4562-8058-eb44b3940317",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 2,
+         "number": "A2",
+         "title": "Kid A",
+         "duration": "284s",
+         "recording_id": "0852f01a-1832-453d-ae8e-345499ecc027",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 3,
+         "number": "B1",
+         "title": "The National Anthem",
+         "duration": "351.693s",
+         "recording_id": "c7492f6e-adf3-4ff5-85dc-33d527dc81d8",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 4,
+         "number": "B2",
+         "title": "How to Disappear Completely",
+         "duration": "356.333s",
+         "recording_id": "740d324e-4356-4116-812d-17ea76a190ce",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 5,
+         "number": "B3",
+         "title": "Treefingers",
+         "duration": "222.600s",
+         "recording_id": "31c89fdc-afdb-4d84-bc61-2dbabf0b4f23",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "position": 2,
+       "format": "10\" Vinyl",
+       "title": "",
+       "tracks": [
+        {
+         "position": 1,
+         "number": "C1",
+         "title": "Optimistic",
+         "duration": "315.973s",
+         "recording_id": "4d7b8fcb-fafc-4416-9170-752f12e10a2e",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 2,
+         "number": "C2",
+         "title": "In Limbo",
+         "duration": "211s",
+         "recording_id": "27f5b46c-f749-40e7-bc10-1524393168f0",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 3,
+         "number": "D1",
+         "title": "Idioteque",
+         "duration": "309.093s",
+         "recording_id": "1c0377bb-c00b-4bbe-b4b2-615f13324adc",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 4,
+         "number": "D2",
+         "title": "Morning Bell",
+         "duration": "275.800s",
+         "recording_id": "5616efb3-4c50-40ab-a792-e2e34faae75f",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 5,
+         "number": "D3",
+         "title": "Motion Picture Soundtrack",
+         "duration": "419.466s",
+         "recording_id": "f8764ab0-996b-40c8-9645-10f47e8c43d0",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 6,
+         "number": "D4",
+         "title": "[unknown]",
+         "duration": "52s",
+         "recording_id": "05248c45-a89f-4dbb-988f-37eba5d1b3a4",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "disambiguation": ""
+    }
+   }
+  },
+  {
+   "key": "to-pimp-a-butterfly",
+   "edition_id": "",
+   "edition_note": "",
+   "release": {
+    "id": "d9103c72-3807-4378-9ce7-b6f3e8fdd547",
+    "title": "To Pimp a Butterfly",
+    "artist_credits": [
+     {
+      "artist_id": "381086ea-f511-4aba-bdf9-71c753dc5077",
+      "name": "Kendrick Lamar",
+      "join_phrase": ""
+     }
+    ],
+    "primary_type": "RELEASE_TYPE_ALBUM",
+    "secondary_types": [],
+    "first_release_date": {
+     "year": 2015,
+     "month": 3,
+     "day": 15
+    },
+    "disambiguation": "",
+    "links": [
+     {
+      "type": "allmusic",
+      "url": "https://www.allmusic.com/album/mw0002835159"
+     },
+     {
+      "type": "discogs",
+      "url": "https://www.discogs.com/master/810214"
+     },
+     {
+      "type": "wikidata",
+      "url": "https://www.wikidata.org/wiki/Q19602856"
+     }
+    ],
+    "edition": {
+     "id": "2d45efbe-a339-4002-a9a6-6ece0f33b4bf",
+     "title": "To Pimp a Butterfly",
+     "date": {
+      "year": 2015,
+      "month": 3,
+      "day": 15
+     },
+     "country": "XW",
+     "barcode": "00602547289049",
+     "media": [
+      {
+       "position": 1,
+       "format": "Digital Media",
+       "title": "",
+       "tracks": [
+        {
+         "position": 1,
+         "number": "1",
+         "title": "Wesley’s Theory",
+         "duration": "287.345s",
+         "recording_id": "c47d12de-2982-4875-8200-ad47b6e3c68d",
+         "artist_credits": [
+          {
+           "artist_id": "381086ea-f511-4aba-bdf9-71c753dc5077",
+           "name": "Kendrick Lamar",
+           "join_phrase": " feat. "
+          },
+          {
+           "artist_id": "84683370-5eae-418b-acd8-883ac028a8a0",
+           "name": "George Clinton",
+           "join_phrase": " & "
+          },
+          {
+           "artist_id": "044fd265-79dd-43eb-afc4-8b20becf7e17",
+           "name": "Thundercat",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 2,
+         "number": "2",
+         "title": "For Free? (interlude)",
+         "duration": "130.899s",
+         "recording_id": "92ee7ebc-6421-4426-91b4-cbeaab93c5c8",
+         "artist_credits": [
+          {
+           "artist_id": "381086ea-f511-4aba-bdf9-71c753dc5077",
+           "name": "Kendrick Lamar",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 3,
+         "number": "3",
+         "title": "King Kunta",
+         "duration": "234.690s",
+         "recording_id": "2d584d3c-d6ce-40ec-b23a-7b29c687ac07",
+         "artist_credits": [
+          {
+           "artist_id": "381086ea-f511-4aba-bdf9-71c753dc5077",
+           "name": "Kendrick Lamar",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 4,
+         "number": "4",
+         "title": "Institutionalized",
+         "duration": "271.774s",
+         "recording_id": "f49ad366-23d0-4911-b626-f27a1352a2e2",
+         "artist_credits": [
+          {
+           "artist_id": "381086ea-f511-4aba-bdf9-71c753dc5077",
+           "name": "Kendrick Lamar",
+           "join_phrase": " feat. "
+          },
+          {
+           "artist_id": "260097c7-d628-4a3f-966f-956ea430c0d8",
+           "name": "Bilal",
+           "join_phrase": ", "
+          },
+          {
+           "artist_id": "21dce87c-0f36-4c81-abbf-e7d2c152d65f",
+           "name": "Anna Wise",
+           "join_phrase": " & "
+          },
+          {
+           "artist_id": "f90e8b26-9e52-4669-a5c9-e28529c47894",
+           "name": "Snoop Dogg",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 5,
+         "number": "5",
+         "title": "These Walls",
+         "duration": "300.976s",
+         "recording_id": "500212ba-0292-435d-96cc-f6aeb4829a58",
+         "artist_credits": [
+          {
+           "artist_id": "381086ea-f511-4aba-bdf9-71c753dc5077",
+           "name": "Kendrick Lamar",
+           "join_phrase": " feat. "
+          },
+          {
+           "artist_id": "260097c7-d628-4a3f-966f-956ea430c0d8",
+           "name": "Bilal",
+           "join_phrase": ", "
+          },
+          {
+           "artist_id": "21dce87c-0f36-4c81-abbf-e7d2c152d65f",
+           "name": "Anna Wise",
+           "join_phrase": " & "
+          },
+          {
+           "artist_id": "044fd265-79dd-43eb-afc4-8b20becf7e17",
+           "name": "Thundercat",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 6,
+         "number": "6",
+         "title": "u",
+         "duration": "268.482s",
+         "recording_id": "b8a8e5e9-7123-4be5-b8bc-1cfd249ad2ea",
+         "artist_credits": [
+          {
+           "artist_id": "381086ea-f511-4aba-bdf9-71c753dc5077",
+           "name": "Kendrick Lamar",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 7,
+         "number": "7",
+         "title": "Alright",
+         "duration": "219.337s",
+         "recording_id": "b5e1e12f-8832-4ba4-b772-de15e2db2009",
+         "artist_credits": [
+          {
+           "artist_id": "381086ea-f511-4aba-bdf9-71c753dc5077",
+           "name": "Kendrick Lamar",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 8,
+         "number": "8",
+         "title": "For Sale? (interlude)",
+         "duration": "291.721s",
+         "recording_id": "8b035ce9-f46a-4507-b22d-b1350cd97bfc",
+         "artist_credits": [
+          {
+           "artist_id": "381086ea-f511-4aba-bdf9-71c753dc5077",
+           "name": "Kendrick Lamar",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 9,
+         "number": "9",
+         "title": "Momma",
+         "duration": "283.117s",
+         "recording_id": "15fa4ab0-774e-4177-991d-16cc30d906af",
+         "artist_credits": [
+          {
+           "artist_id": "381086ea-f511-4aba-bdf9-71c753dc5077",
+           "name": "Kendrick Lamar",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 10,
+         "number": "10",
+         "title": "Hood Politics",
+         "duration": "292.529s",
+         "recording_id": "823a733e-d2b7-43a2-9f66-8064a69ad788",
+         "artist_credits": [
+          {
+           "artist_id": "381086ea-f511-4aba-bdf9-71c753dc5077",
+           "name": "Kendrick Lamar",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 11,
+         "number": "11",
+         "title": "How Much a Dollar Cost",
+         "duration": "261.742s",
+         "recording_id": "f52168e3-359a-455b-914d-f9ccb0b91bb6",
+         "artist_credits": [
+          {
+           "artist_id": "381086ea-f511-4aba-bdf9-71c753dc5077",
+           "name": "Kendrick Lamar",
+           "join_phrase": " feat. "
+          },
+          {
+           "artist_id": "4e481ad9-aa5d-4a1a-b2fc-444c0ad48b7e",
+           "name": "James Fauntleroy",
+           "join_phrase": " & "
+          },
+          {
+           "artist_id": "ad8585b3-655e-4e6f-82a8-e10f89ec65f3",
+           "name": "Ronald Isley",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 12,
+         "number": "12",
+         "title": "Complexion (A Zulu Love)",
+         "duration": "263.353s",
+         "recording_id": "9d2fb25d-f0bd-4497-a9af-aa3df103ec17",
+         "artist_credits": [
+          {
+           "artist_id": "381086ea-f511-4aba-bdf9-71c753dc5077",
+           "name": "Kendrick Lamar",
+           "join_phrase": " feat. "
+          },
+          {
+           "artist_id": "d6302903-1f62-420a-8d8b-c54941ac754e",
+           "name": "Rapsody",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 13,
+         "number": "13",
+         "title": "The Blacker the Berry",
+         "duration": "328.829s",
+         "recording_id": "7428c59d-333a-4cee-86cb-21663b9671f6",
+         "artist_credits": [
+          {
+           "artist_id": "381086ea-f511-4aba-bdf9-71c753dc5077",
+           "name": "Kendrick Lamar",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 14,
+         "number": "14",
+         "title": "You Ain’t Gotta Lie (Momma Said)",
+         "duration": "241.689s",
+         "recording_id": "a50c395d-69a9-43e8-a0ea-0dd5c8bd3de6",
+         "artist_credits": [
+          {
+           "artist_id": "381086ea-f511-4aba-bdf9-71c753dc5077",
+           "name": "Kendrick Lamar",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 15,
+         "number": "15",
+         "title": "i",
+         "duration": "336.012s",
+         "recording_id": "ad1eb2af-6332-44ce-9cd9-42a5bda9ea62",
+         "artist_credits": [
+          {
+           "artist_id": "381086ea-f511-4aba-bdf9-71c753dc5077",
+           "name": "Kendrick Lamar",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 16,
+         "number": "16",
+         "title": "Mortal Man",
+         "duration": "727.102s",
+         "recording_id": "78f2e3a2-0fc3-45b9-9cc8-dbdc53e7c1c3",
+         "artist_credits": [
+          {
+           "artist_id": "381086ea-f511-4aba-bdf9-71c753dc5077",
+           "name": "Kendrick Lamar",
+           "join_phrase": ""
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "disambiguation": "explicit"
+    }
+   }
+  },
+  {
+   "key": "dummy",
+   "edition_id": "",
+   "edition_note": "",
+   "release": {
+    "id": "48140466-cff6-3222-bd55-63c27e43190d",
+    "title": "Dummy",
+    "artist_credits": [
+     {
+      "artist_id": "8f6bd1e4-fbe1-4f50-aa9b-94c450ec0f11",
+      "name": "Portishead",
+      "join_phrase": ""
+     }
+    ],
+    "primary_type": "RELEASE_TYPE_ALBUM",
+    "secondary_types": [],
+    "first_release_date": {
+     "year": 1994,
+     "month": 8,
+     "day": 22
+    },
+    "disambiguation": "",
+    "links": [
+     {
+      "type": "allmusic",
+      "url": "https://www.allmusic.com/album/mw0000626613"
+     },
+     {
+      "type": "discogs",
+      "url": "https://www.discogs.com/master/5542"
+     },
+     {
+      "type": "wikidata",
+      "url": "https://www.wikidata.org/wiki/Q911143"
+     }
+    ],
+    "edition": {
+     "id": "76df3287-6cda-33eb-8e9a-044b5e15ffdd",
+     "title": "Dummy",
+     "date": {
+      "year": 1994,
+      "month": 8,
+      "day": 22
+     },
+     "country": "XE",
+     "barcode": "042282855329",
+     "media": [
+      {
+       "position": 1,
+       "format": "CD",
+       "title": "",
+       "tracks": [
+        {
+         "position": 1,
+         "number": "1",
+         "title": "Mysterons",
+         "duration": "306.200s",
+         "recording_id": "b5d7d380-f43a-4c1f-a5de-694150b093ac",
+         "artist_credits": [
+          {
+           "artist_id": "8f6bd1e4-fbe1-4f50-aa9b-94c450ec0f11",
+           "name": "Portishead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 2,
+         "number": "2",
+         "title": "Sour Times",
+         "duration": "254s",
+         "recording_id": "1234a7ae-2af2-4291-aa84-bd0bafe291a1",
+         "artist_credits": [
+          {
+           "artist_id": "8f6bd1e4-fbe1-4f50-aa9b-94c450ec0f11",
+           "name": "Portishead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 3,
+         "number": "3",
+         "title": "Strangers",
+         "duration": "238s",
+         "recording_id": "e97f805a-ab48-4c52-855e-07049142113d",
+         "artist_credits": [
+          {
+           "artist_id": "8f6bd1e4-fbe1-4f50-aa9b-94c450ec0f11",
+           "name": "Portishead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 4,
+         "number": "4",
+         "title": "It Could Be Sweet",
+         "duration": "259.973s",
+         "recording_id": "c837f888-d471-4b07-bcbc-1b9f7406ec1a",
+         "artist_credits": [
+          {
+           "artist_id": "8f6bd1e4-fbe1-4f50-aa9b-94c450ec0f11",
+           "name": "Portishead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 5,
+         "number": "5",
+         "title": "Wandering Star",
+         "duration": "293.960s",
+         "recording_id": "9170054a-8a9b-4f33-b31f-4ed58347154a",
+         "artist_credits": [
+          {
+           "artist_id": "8f6bd1e4-fbe1-4f50-aa9b-94c450ec0f11",
+           "name": "Portishead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 6,
+         "number": "6",
+         "title": "It’s a Fire",
+         "duration": "229.306s",
+         "recording_id": "46d6ebba-8d3f-4600-a2a3-9eab4713458d",
+         "artist_credits": [
+          {
+           "artist_id": "8f6bd1e4-fbe1-4f50-aa9b-94c450ec0f11",
+           "name": "Portishead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 7,
+         "number": "7",
+         "title": "Numb",
+         "duration": "237.960s",
+         "recording_id": "977c23ba-10e0-4c03-a882-5896e58717ae",
+         "artist_credits": [
+          {
+           "artist_id": "8f6bd1e4-fbe1-4f50-aa9b-94c450ec0f11",
+           "name": "Portishead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 8,
+         "number": "8",
+         "title": "Roads",
+         "duration": "305.173s",
+         "recording_id": "8a49dba0-253a-4535-b87f-78bb035336ce",
+         "artist_credits": [
+          {
+           "artist_id": "8f6bd1e4-fbe1-4f50-aa9b-94c450ec0f11",
+           "name": "Portishead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 9,
+         "number": "9",
+         "title": "Pedestal",
+         "duration": "221s",
+         "recording_id": "c7baf0bc-77ed-454e-92a0-687f6b70d612",
+         "artist_credits": [
+          {
+           "artist_id": "8f6bd1e4-fbe1-4f50-aa9b-94c450ec0f11",
+           "name": "Portishead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 10,
+         "number": "10",
+         "title": "Biscuit",
+         "duration": "304.093s",
+         "recording_id": "5efc1689-a6e8-45d3-a481-774be58e8b59",
+         "artist_credits": [
+          {
+           "artist_id": "8f6bd1e4-fbe1-4f50-aa9b-94c450ec0f11",
+           "name": "Portishead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 11,
+         "number": "11",
+         "title": "Glory Box",
+         "duration": "305.573s",
+         "recording_id": "145f5c43-0ac2-4886-8b09-63d0e92ded5d",
+         "artist_credits": [
+          {
+           "artist_id": "8f6bd1e4-fbe1-4f50-aa9b-94c450ec0f11",
+           "name": "Portishead",
+           "join_phrase": ""
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "disambiguation": ""
+    }
+   }
+  },
+  {
+   "key": "loveless",
+   "edition_id": "",
+   "edition_note": "",
+   "release": {
+    "id": "cb76227e-3ac0-3002-9a10-615a5b73cc59",
+    "title": "Loveless",
+    "artist_credits": [
+     {
+      "artist_id": "8ca01f46-53ac-4af2-8516-55a909c0905e",
+      "name": "my bloody valentine",
+      "join_phrase": ""
+     }
+    ],
+    "primary_type": "RELEASE_TYPE_ALBUM",
+    "secondary_types": [],
+    "first_release_date": {
+     "year": 1991,
+     "month": 11,
+     "day": 4
+    },
+    "disambiguation": "",
+    "links": [
+     {
+      "type": "allmusic",
+      "url": "https://www.allmusic.com/album/mw0000272104"
+     },
+     {
+      "type": "discogs",
+      "url": "https://www.discogs.com/master/5948"
+     },
+     {
+      "type": "wikidata",
+      "url": "https://www.wikidata.org/wiki/Q174163"
+     }
+    ],
+    "edition": {
+     "id": "2fd724cb-63f0-4c50-a7bc-7a156d3d3f5a",
+     "title": "Loveless",
+     "date": {
+      "year": 1991,
+      "month": 11,
+      "day": 4
+     },
+     "country": "GB",
+     "barcode": "5017556300602",
+     "media": [
+      {
+       "position": 1,
+       "format": "12\" Vinyl",
+       "title": "",
+       "tracks": [
+        {
+         "position": 1,
+         "number": "A1",
+         "title": "Only Shallow",
+         "duration": "258.053s",
+         "recording_id": "af87f70f-14e1-452b-ba66-b3e1be7fbdf1",
+         "artist_credits": [
+          {
+           "artist_id": "8ca01f46-53ac-4af2-8516-55a909c0905e",
+           "name": "My Bloody Valentine",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 2,
+         "number": "A2",
+         "title": "Loomer",
+         "duration": "158.333s",
+         "recording_id": "6a2674c4-c04f-4814-9666-3831ba96c296",
+         "artist_credits": [
+          {
+           "artist_id": "8ca01f46-53ac-4af2-8516-55a909c0905e",
+           "name": "My Bloody Valentine",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 3,
+         "number": "A3",
+         "title": "Touched",
+         "duration": "56.640s",
+         "recording_id": "8a6bf147-79af-466a-a2e9-53b32b0311f8",
+         "artist_credits": [
+          {
+           "artist_id": "8ca01f46-53ac-4af2-8516-55a909c0905e",
+           "name": "My Bloody Valentine",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 4,
+         "number": "A4",
+         "title": "To Here Knows When",
+         "duration": "331.306s",
+         "recording_id": "0b1e6ba5-ca30-4c7b-91b6-f2cfd4c29105",
+         "artist_credits": [
+          {
+           "artist_id": "8ca01f46-53ac-4af2-8516-55a909c0905e",
+           "name": "My Bloody Valentine",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 5,
+         "number": "A5",
+         "title": "When You Sleep",
+         "duration": "251.880s",
+         "recording_id": "ebd67461-fbe7-4f48-a68a-0a57ee8a15c9",
+         "artist_credits": [
+          {
+           "artist_id": "8ca01f46-53ac-4af2-8516-55a909c0905e",
+           "name": "My Bloody Valentine",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 6,
+         "number": "A6",
+         "title": "I Only Said",
+         "duration": "334.413s",
+         "recording_id": "86c46795-f79b-4c80-b3e9-e47630255431",
+         "artist_credits": [
+          {
+           "artist_id": "8ca01f46-53ac-4af2-8516-55a909c0905e",
+           "name": "My Bloody Valentine",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 7,
+         "number": "B1",
+         "title": "Come In Alone",
+         "duration": "238.800s",
+         "recording_id": "61d587e0-a58f-4dcc-965b-876f7cc9e8a7",
+         "artist_credits": [
+          {
+           "artist_id": "8ca01f46-53ac-4af2-8516-55a909c0905e",
+           "name": "My Bloody Valentine",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 8,
+         "number": "B2",
+         "title": "Sometimes",
+         "duration": "319.240s",
+         "recording_id": "9839b527-a36d-4efb-8682-526601be5131",
+         "artist_credits": [
+          {
+           "artist_id": "8ca01f46-53ac-4af2-8516-55a909c0905e",
+           "name": "My Bloody Valentine",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 9,
+         "number": "B3",
+         "title": "Blown a Wish",
+         "duration": "216.613s",
+         "recording_id": "6dbb99f2-da95-4dab-9546-24d096537f85",
+         "artist_credits": [
+          {
+           "artist_id": "8ca01f46-53ac-4af2-8516-55a909c0905e",
+           "name": "My Bloody Valentine",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 10,
+         "number": "B4",
+         "title": "What You Want",
+         "duration": "333.373s",
+         "recording_id": "d180f484-2440-4fb8-96e9-377a2d854edc",
+         "artist_credits": [
+          {
+           "artist_id": "8ca01f46-53ac-4af2-8516-55a909c0905e",
+           "name": "My Bloody Valentine",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 11,
+         "number": "B5",
+         "title": "Soon",
+         "duration": "421.466s",
+         "recording_id": "60b72953-276a-4064-a313-fcef50c15cee",
+         "artist_credits": [
+          {
+           "artist_id": "8ca01f46-53ac-4af2-8516-55a909c0905e",
+           "name": "My Bloody Valentine",
+           "join_phrase": ""
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "disambiguation": ""
+    }
+   }
+  },
+  {
+   "key": "brat",
+   "edition_id": "",
+   "edition_note": "",
+   "release": {
+    "id": "e0fdb431-0109-420d-8a37-f99eaeb4d671",
+    "title": "BRAT",
+    "artist_credits": [
+     {
+      "artist_id": "260b6184-8828-48eb-945c-bc4cb6fc34ca",
+      "name": "Charli xcx",
+      "join_phrase": ""
+     }
+    ],
+    "primary_type": "RELEASE_TYPE_ALBUM",
+    "secondary_types": [],
+    "first_release_date": {
+     "year": 2024,
+     "month": 6,
+     "day": 7
+    },
+    "disambiguation": "",
+    "links": [
+     {
+      "type": "allmusic",
+      "url": "https://www.allmusic.com/album/mw0004263834"
+     },
+     {
+      "type": "discogs",
+      "url": "https://www.discogs.com/master/3505440"
+     },
+     {
+      "type": "wikidata",
+      "url": "https://www.wikidata.org/wiki/Q124691269"
+     },
+     {
+      "type": "wikidata",
+      "url": "https://www.wikidata.org/wiki/Q130489112"
+     }
+    ],
+    "edition": {
+     "id": "06272341-cea9-42ad-9b0c-6ec47954417c",
+     "title": "BRAT",
+     "date": {
+      "year": 2024,
+      "month": 6,
+      "day": 7
+     },
+     "country": "US",
+     "barcode": "075678607516",
+     "media": [
+      {
+       "position": 1,
+       "format": "CD",
+       "title": "",
+       "tracks": [
+        {
+         "position": 1,
+         "number": "1",
+         "title": "360",
+         "duration": "134s",
+         "recording_id": "9e687f51-1fa6-4374-b9e0-2e3df630bcd5",
+         "artist_credits": [
+          {
+           "artist_id": "260b6184-8828-48eb-945c-bc4cb6fc34ca",
+           "name": "Charli xcx",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 2,
+         "number": "2",
+         "title": "Club classics",
+         "duration": "153s",
+         "recording_id": "0a88e1e3-f8b3-434a-9289-a2828a00241a",
+         "artist_credits": [
+          {
+           "artist_id": "260b6184-8828-48eb-945c-bc4cb6fc34ca",
+           "name": "Charli xcx",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 3,
+         "number": "3",
+         "title": "Sympathy is a knife",
+         "duration": "151s",
+         "recording_id": "75fbda47-954c-4a9d-b6a8-e28ad376313a",
+         "artist_credits": [
+          {
+           "artist_id": "260b6184-8828-48eb-945c-bc4cb6fc34ca",
+           "name": "Charli xcx",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 4,
+         "number": "4",
+         "title": "I might say something stupid",
+         "duration": "109s",
+         "recording_id": "5d43269f-4c7d-40cb-893d-35b51b6dc078",
+         "artist_credits": [
+          {
+           "artist_id": "260b6184-8828-48eb-945c-bc4cb6fc34ca",
+           "name": "Charli xcx",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 5,
+         "number": "5",
+         "title": "Talk talk",
+         "duration": "162s",
+         "recording_id": "351af27b-2581-4f27-a75f-1ae5200db4f2",
+         "artist_credits": [
+          {
+           "artist_id": "260b6184-8828-48eb-945c-bc4cb6fc34ca",
+           "name": "Charli xcx",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 6,
+         "number": "6",
+         "title": "Von dutch",
+         "duration": "164s",
+         "recording_id": "93e4875c-8a06-4b7d-96cb-8cb27f142c7d",
+         "artist_credits": [
+          {
+           "artist_id": "260b6184-8828-48eb-945c-bc4cb6fc34ca",
+           "name": "Charli xcx",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 7,
+         "number": "7",
+         "title": "Everything is romantic",
+         "duration": "203s",
+         "recording_id": "92f108ea-4a03-4469-8bc3-be46ffa331e0",
+         "artist_credits": [
+          {
+           "artist_id": "260b6184-8828-48eb-945c-bc4cb6fc34ca",
+           "name": "Charli xcx",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 8,
+         "number": "8",
+         "title": "Rewind",
+         "duration": "168s",
+         "recording_id": "ff1b50b4-b05c-4d65-836d-8ae4685ece42",
+         "artist_credits": [
+          {
+           "artist_id": "260b6184-8828-48eb-945c-bc4cb6fc34ca",
+           "name": "Charli xcx",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 9,
+         "number": "9",
+         "title": "So I",
+         "duration": "211s",
+         "recording_id": "90962800-c819-47bc-b1df-97ed3ff2bd08",
+         "artist_credits": [
+          {
+           "artist_id": "260b6184-8828-48eb-945c-bc4cb6fc34ca",
+           "name": "Charli xcx",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 10,
+         "number": "10",
+         "title": "Girl, so confusing",
+         "duration": "175s",
+         "recording_id": "01a70574-fcf4-4292-a29b-bd5dc6892cfa",
+         "artist_credits": [
+          {
+           "artist_id": "260b6184-8828-48eb-945c-bc4cb6fc34ca",
+           "name": "Charli xcx",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 11,
+         "number": "11",
+         "title": "Apple",
+         "duration": "152s",
+         "recording_id": "85cc72aa-2e66-45fc-bc02-ce2ec036f82b",
+         "artist_credits": [
+          {
+           "artist_id": "260b6184-8828-48eb-945c-bc4cb6fc34ca",
+           "name": "Charli xcx",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 12,
+         "number": "12",
+         "title": "B2b",
+         "duration": "178s",
+         "recording_id": "316274e2-6043-41c3-97dd-0f570822b319",
+         "artist_credits": [
+          {
+           "artist_id": "260b6184-8828-48eb-945c-bc4cb6fc34ca",
+           "name": "Charli xcx",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 13,
+         "number": "13",
+         "title": "Mean girls",
+         "duration": "189s",
+         "recording_id": "058b79d3-1023-4c75-9bf4-96491ec8fdc1",
+         "artist_credits": [
+          {
+           "artist_id": "260b6184-8828-48eb-945c-bc4cb6fc34ca",
+           "name": "Charli xcx",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 14,
+         "number": "14",
+         "title": "I think about it all the time",
+         "duration": "136s",
+         "recording_id": "4d8939a9-a11e-464c-8816-4447472df358",
+         "artist_credits": [
+          {
+           "artist_id": "260b6184-8828-48eb-945c-bc4cb6fc34ca",
+           "name": "Charli xcx",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 15,
+         "number": "15",
+         "title": "365",
+         "duration": "204s",
+         "recording_id": "bd9fd6a1-d41b-4b82-9ead-a4f958749a77",
+         "artist_credits": [
+          {
+           "artist_id": "260b6184-8828-48eb-945c-bc4cb6fc34ca",
+           "name": "Charli xcx",
+           "join_phrase": ""
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "disambiguation": "signed"
+    }
+   }
+  },
+  {
+   "key": "ágætis-byrjun",
+   "edition_id": "",
+   "edition_note": "",
+   "release": {
+    "id": "62b427b8-1c52-34e7-b250-da2aa3e44860",
+    "title": "Ágætis byrjun",
+    "artist_credits": [
+     {
+      "artist_id": "f6f2326f-6b25-4170-b89d-e235b25508e8",
+      "name": "Sigur Rós",
+      "join_phrase": ""
+     }
+    ],
+    "primary_type": "RELEASE_TYPE_ALBUM",
+    "secondary_types": [],
+    "first_release_date": {
+     "year": 1999,
+     "month": 6,
+     "day": 0
+    },
+    "disambiguation": "",
+    "links": [
+     {
+      "type": "allmusic",
+      "url": "https://www.allmusic.com/album/mw0000623855"
+     },
+     {
+      "type": "discogs",
+      "url": "https://www.discogs.com/master/9621"
+     },
+     {
+      "type": "wikidata",
+      "url": "https://www.wikidata.org/wiki/Q249952"
+     }
+    ],
+    "edition": {
+     "id": "743f2ede-a911-4fc9-9d78-c88c2c2fb429",
+     "title": "Ágætis byrjun",
+     "date": {
+      "year": 1999,
+      "month": 6,
+      "day": 0
+     },
+     "country": "IS",
+     "barcode": "5560822993478",
+     "media": [
+      {
+       "position": 1,
+       "format": "CD",
+       "title": "",
+       "tracks": [
+        {
+         "position": 1,
+         "number": "1",
+         "title": "Intro",
+         "duration": "98.653s",
+         "recording_id": "80c8836e-5dff-4d00-a092-8094216921f3",
+         "artist_credits": [
+          {
+           "artist_id": "f6f2326f-6b25-4170-b89d-e235b25508e8",
+           "name": "Sigur Rós",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 2,
+         "number": "2",
+         "title": "Svefn‐g‐englar",
+         "duration": "606.133s",
+         "recording_id": "59e24cd5-5c11-4dd8-b6c2-99ed9885553c",
+         "artist_credits": [
+          {
+           "artist_id": "f6f2326f-6b25-4170-b89d-e235b25508e8",
+           "name": "Sigur Rós",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 3,
+         "number": "3",
+         "title": "Starálfur",
+         "duration": "408.360s",
+         "recording_id": "9c691c15-dba1-42c8-a99b-0aead1ec0bd4",
+         "artist_credits": [
+          {
+           "artist_id": "f6f2326f-6b25-4170-b89d-e235b25508e8",
+           "name": "Sigur Rós",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 4,
+         "number": "4",
+         "title": "Flugufrelsarinn",
+         "duration": "470.226s",
+         "recording_id": "53837546-8792-41e2-a0fa-2ee34dfcaec5",
+         "artist_credits": [
+          {
+           "artist_id": "f6f2326f-6b25-4170-b89d-e235b25508e8",
+           "name": "Sigur Rós",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 5,
+         "number": "5",
+         "title": "Ný batterí",
+         "duration": "492.653s",
+         "recording_id": "0003dd36-b4d2-4216-a37e-b110f6882ecb",
+         "artist_credits": [
+          {
+           "artist_id": "f6f2326f-6b25-4170-b89d-e235b25508e8",
+           "name": "Sigur Rós",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 6,
+         "number": "6",
+         "title": "Hjartað hamast (bamm bamm bamm)",
+         "duration": "432.226s",
+         "recording_id": "cd96be20-9dc2-409a-8faf-b6d938def0d9",
+         "artist_credits": [
+          {
+           "artist_id": "f6f2326f-6b25-4170-b89d-e235b25508e8",
+           "name": "Sigur Rós",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 7,
+         "number": "7",
+         "title": "Viðrar vel til loftárása",
+         "duration": "619.800s",
+         "recording_id": "8cf770ff-b93a-48b4-ba04-cb437bc52d36",
+         "artist_credits": [
+          {
+           "artist_id": "f6f2326f-6b25-4170-b89d-e235b25508e8",
+           "name": "Sigur Rós",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 8,
+         "number": "8",
+         "title": "Olsen Olsen",
+         "duration": "485.053s",
+         "recording_id": "9ca22b58-f9a8-43e3-9404-57cdef7b1f29",
+         "artist_credits": [
+          {
+           "artist_id": "f6f2326f-6b25-4170-b89d-e235b25508e8",
+           "name": "Sigur Rós",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 9,
+         "number": "9",
+         "title": "Ágætis byrjun",
+         "duration": "478.066s",
+         "recording_id": "482c80fc-9281-4d3c-b570-8bf053f01b7d",
+         "artist_credits": [
+          {
+           "artist_id": "f6f2326f-6b25-4170-b89d-e235b25508e8",
+           "name": "Sigur Rós",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 10,
+         "number": "10",
+         "title": "Avalon",
+         "duration": "241.586s",
+         "recording_id": "6bc9cd53-f0eb-4cea-b4c1-27a536bb13ba",
+         "artist_credits": [
+          {
+           "artist_id": "f6f2326f-6b25-4170-b89d-e235b25508e8",
+           "name": "Sigur Rós",
+           "join_phrase": ""
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "disambiguation": ""
+    }
+   }
+  },
+  {
+   "key": "burial",
+   "edition_id": "",
+   "edition_note": "",
+   "release": {
+    "id": "2c28f0ee-bab8-30e1-94bb-399e1916d039",
+    "title": "Burial",
+    "artist_credits": [
+     {
+      "artist_id": "9ddce51c-2b75-4b3e-ac8c-1db09e7c89c6",
+      "name": "Burial",
+      "join_phrase": ""
+     }
+    ],
+    "primary_type": "RELEASE_TYPE_ALBUM",
+    "secondary_types": [],
+    "first_release_date": {
+     "year": 2006,
+     "month": 5,
+     "day": 15
+    },
+    "disambiguation": "",
+    "links": [
+     {
+      "type": "allmusic",
+      "url": "https://www.allmusic.com/album/mw0000451070"
+     },
+     {
+      "type": "discogs",
+      "url": "https://www.discogs.com/master/11767"
+     },
+     {
+      "type": "wikidata",
+      "url": "https://www.wikidata.org/wiki/Q550551"
+     }
+    ],
+    "edition": {
+     "id": "0579c0bc-796a-48a6-99be-e1b0deb0647f",
+     "title": "Burial",
+     "date": {
+      "year": 2006,
+      "month": 5,
+      "day": 15
+     },
+     "country": "JP",
+     "barcode": "4523132118215",
+     "media": [
+      {
+       "position": 1,
+       "format": "Digital Media",
+       "title": "",
+       "tracks": [
+        {
+         "position": 1,
+         "number": "1",
+         "title": "[untitled]",
+         "duration": "36.200s",
+         "recording_id": "335dbf0d-e24b-463a-b0f3-d07ed47e3ce3",
+         "artist_credits": [
+          {
+           "artist_id": "9ddce51c-2b75-4b3e-ac8c-1db09e7c89c6",
+           "name": "Burial",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 2,
+         "number": "2",
+         "title": "Distant Lights",
+         "duration": "326.613s",
+         "recording_id": "c2bdae79-d8ff-496f-9a9b-3079be73e6de",
+         "artist_credits": [
+          {
+           "artist_id": "9ddce51c-2b75-4b3e-ac8c-1db09e7c89c6",
+           "name": "Burial",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 3,
+         "number": "3",
+         "title": "Spaceape",
+         "duration": "241.880s",
+         "recording_id": "79ea88e5-4bdd-49c8-8db5-c21d48e38dfa",
+         "artist_credits": [
+          {
+           "artist_id": "9ddce51c-2b75-4b3e-ac8c-1db09e7c89c6",
+           "name": "Burial",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 4,
+         "number": "4",
+         "title": "Wounder",
+         "duration": "291.706s",
+         "recording_id": "28752449-8981-4ae9-8a56-3fe48341bbb4",
+         "artist_credits": [
+          {
+           "artist_id": "9ddce51c-2b75-4b3e-ac8c-1db09e7c89c6",
+           "name": "Burial",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 5,
+         "number": "5",
+         "title": "Night Bus",
+         "duration": "140.440s",
+         "recording_id": "a4489e1e-3132-4bbd-a8ed-89e8d90e786d",
+         "artist_credits": [
+          {
+           "artist_id": "9ddce51c-2b75-4b3e-ac8c-1db09e7c89c6",
+           "name": "Burial",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 6,
+         "number": "6",
+         "title": "Southern Comfort",
+         "duration": "301.506s",
+         "recording_id": "0006fc51-adb4-4417-b8fb-7b954b853923",
+         "artist_credits": [
+          {
+           "artist_id": "9ddce51c-2b75-4b3e-ac8c-1db09e7c89c6",
+           "name": "Burial",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 7,
+         "number": "7",
+         "title": "U Hurt Me",
+         "duration": "322.720s",
+         "recording_id": "b8b69c04-6c93-496a-85dd-939d615a765b",
+         "artist_credits": [
+          {
+           "artist_id": "9ddce51c-2b75-4b3e-ac8c-1db09e7c89c6",
+           "name": "Burial",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 8,
+         "number": "8",
+         "title": "Gutted",
+         "duration": "283.120s",
+         "recording_id": "e9793483-058e-4329-b340-4f6a5282e0e6",
+         "artist_credits": [
+          {
+           "artist_id": "9ddce51c-2b75-4b3e-ac8c-1db09e7c89c6",
+           "name": "Burial",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 9,
+         "number": "9",
+         "title": "Forgive",
+         "duration": "187.773s",
+         "recording_id": "5b09f435-0306-4087-99ac-73a398ab8008",
+         "artist_credits": [
+          {
+           "artist_id": "9ddce51c-2b75-4b3e-ac8c-1db09e7c89c6",
+           "name": "Burial",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 10,
+         "number": "10",
+         "title": "Broken Home",
+         "duration": "304.640s",
+         "recording_id": "31322aff-62ca-46b5-82a0-a14cb6fb7d66",
+         "artist_credits": [
+          {
+           "artist_id": "9ddce51c-2b75-4b3e-ac8c-1db09e7c89c6",
+           "name": "Burial",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 11,
+         "number": "11",
+         "title": "Prayer",
+         "duration": "225.453s",
+         "recording_id": "e122bc45-5a84-4a4b-b27c-18c8fed55080",
+         "artist_credits": [
+          {
+           "artist_id": "9ddce51c-2b75-4b3e-ac8c-1db09e7c89c6",
+           "name": "Burial",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 12,
+         "number": "12",
+         "title": "Pirates",
+         "duration": "370.933s",
+         "recording_id": "f2e98074-63f0-4f05-839f-fb26890eaca7",
+         "artist_credits": [
+          {
+           "artist_id": "9ddce51c-2b75-4b3e-ac8c-1db09e7c89c6",
+           "name": "Burial",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 13,
+         "number": "13",
+         "title": "[untitled]",
+         "duration": "59.613s",
+         "recording_id": "9a5a8b9a-8240-4d48-92d6-84631c81fbe3",
+         "artist_credits": [
+          {
+           "artist_id": "9ddce51c-2b75-4b3e-ac8c-1db09e7c89c6",
+           "name": "Burial",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 14,
+         "number": "14",
+         "title": "South London Boroughs",
+         "duration": "308.946s",
+         "recording_id": "f355c727-af13-4dbf-ad6f-bafce6e20e56",
+         "artist_credits": [
+          {
+           "artist_id": "9ddce51c-2b75-4b3e-ac8c-1db09e7c89c6",
+           "name": "Burial",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 15,
+         "number": "15",
+         "title": "Nite Train",
+         "duration": "258.693s",
+         "recording_id": "45b99116-b16e-4148-a2bf-98b1657c7d7a",
+         "artist_credits": [
+          {
+           "artist_id": "9ddce51c-2b75-4b3e-ac8c-1db09e7c89c6",
+           "name": "Burial",
+           "join_phrase": ""
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "disambiguation": "bonus tracks version"
+    }
+   }
+  },
+  {
+   "key": "kind-of-blue",
+   "edition_id": "",
+   "edition_note": "",
+   "release": {
+    "id": "8e8a594f-2175-38c7-a871-abb68ec363e7",
+    "title": "Kind of Blue",
+    "artist_credits": [
+     {
+      "artist_id": "561d854a-6a28-4aa7-8c99-323e6ce46c2a",
+      "name": "Miles Davis",
+      "join_phrase": ""
+     }
+    ],
+    "primary_type": "RELEASE_TYPE_ALBUM",
+    "secondary_types": [],
+    "first_release_date": {
+     "year": 1959,
+     "month": 8,
+     "day": 17
+    },
+    "disambiguation": "",
+    "links": [
+     {
+      "type": "allmusic",
+      "url": "https://www.allmusic.com/album/mw0000191710"
+     },
+     {
+      "type": "discogs",
+      "url": "https://www.discogs.com/master/5460"
+     },
+     {
+      "type": "wikidata",
+      "url": "https://www.wikidata.org/wiki/Q283221"
+     }
+    ],
+    "edition": {
+     "id": "79ed3ff2-1b33-3245-8755-947554bc8b3d",
+     "title": "Kind of Blue",
+     "date": {
+      "year": 1959,
+      "month": 8,
+      "day": 17
+     },
+     "country": "US",
+     "barcode": "",
+     "media": [
+      {
+       "position": 1,
+       "format": "12\" Vinyl",
+       "title": "",
+       "tracks": [
+        {
+         "position": 1,
+         "number": "A1",
+         "title": "So What",
+         "duration": "545.426s",
+         "recording_id": "60f750f4-d222-46b7-ad5c-905334c9a48a",
+         "artist_credits": [
+          {
+           "artist_id": "561d854a-6a28-4aa7-8c99-323e6ce46c2a",
+           "name": "Miles Davis",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 2,
+         "number": "A2",
+         "title": "Freddie Freeloader",
+         "duration": "575.800s",
+         "recording_id": "852bf62a-29f9-4026-abc5-86d6e973196f",
+         "artist_credits": [
+          {
+           "artist_id": "561d854a-6a28-4aa7-8c99-323e6ce46c2a",
+           "name": "Miles Davis",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 3,
+         "number": "A3",
+         "title": "Blue in Green",
+         "duration": "328.666s",
+         "recording_id": "67a9794c-153a-4a24-82ec-9eace7e208f2",
+         "artist_credits": [
+          {
+           "artist_id": "561d854a-6a28-4aa7-8c99-323e6ce46c2a",
+           "name": "Miles Davis",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 4,
+         "number": "B1",
+         "title": "All Blues",
+         "duration": "693.800s",
+         "recording_id": "b7ebe185-21e9-4400-a17a-3d0cee232925",
+         "artist_credits": [
+          {
+           "artist_id": "561d854a-6a28-4aa7-8c99-323e6ce46c2a",
+           "name": "Miles Davis",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 5,
+         "number": "B2",
+         "title": "Flamenco Sketches",
+         "duration": "564.800s",
+         "recording_id": "250b3f1d-7620-42a9-87b3-5d1a166e0f2f",
+         "artist_credits": [
+          {
+           "artist_id": "561d854a-6a28-4aa7-8c99-323e6ce46c2a",
+           "name": "Miles Davis",
+           "join_phrase": ""
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "disambiguation": "mono"
+    }
+   }
+  },
+  {
+   "key": "madvillainy",
+   "edition_id": "",
+   "edition_note": "",
+   "release": {
+    "id": "ab570ccb-b06b-3746-8147-4903163ba895",
+    "title": "Madvillainy",
+    "artist_credits": [
+     {
+      "artist_id": "4e024037-14b7-4aea-99ad-c6ace63b9620",
+      "name": "Madvillain",
+      "join_phrase": ""
+     }
+    ],
+    "primary_type": "RELEASE_TYPE_ALBUM",
+    "secondary_types": [],
+    "first_release_date": {
+     "year": 2004,
+     "month": 3,
+     "day": 19
+    },
+    "disambiguation": "",
+    "links": [
+     {
+      "type": "allmusic",
+      "url": "https://www.allmusic.com/album/mw0000335176"
+     },
+     {
+      "type": "discogs",
+      "url": "https://www.discogs.com/master/8554"
+     },
+     {
+      "type": "wikidata",
+      "url": "https://www.wikidata.org/wiki/Q2333298"
+     }
+    ],
+    "edition": {
+     "id": "94c77483-c110-42d5-8d70-db496dc3deef",
+     "title": "Madvillainy",
+     "date": {
+      "year": 2004,
+      "month": 3,
+      "day": 19
+     },
+     "country": "US",
+     "barcode": "",
+     "media": [
+      {
+       "position": 1,
+       "format": "Digital Media",
+       "title": "",
+       "tracks": [
+        {
+         "position": 1,
+         "number": "1",
+         "title": "The Illest Villains",
+         "duration": "116.426s",
+         "recording_id": "b81b7238-eb98-45d4-b0c5-61cbbec82231",
+         "artist_credits": [
+          {
+           "artist_id": "4e024037-14b7-4aea-99ad-c6ace63b9620",
+           "name": "Madvillain",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 2,
+         "number": "2",
+         "title": "Accordion",
+         "duration": "118.880s",
+         "recording_id": "9ef2742a-4210-43d8-8879-7b1b99ba3536",
+         "artist_credits": [
+          {
+           "artist_id": "ea9078ef-20ca-4506-81ea-2ae5fe3a42e8",
+           "name": "Madlib",
+           "join_phrase": " & "
+          },
+          {
+           "artist_id": "188711ed-c99b-439c-844a-ca831f63a727",
+           "name": "MF DOOM",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 3,
+         "number": "3",
+         "title": "Meat Grinder",
+         "duration": "131.840s",
+         "recording_id": "be4c5c86-ea9d-46ec-8934-092bd4b0f587",
+         "artist_credits": [
+          {
+           "artist_id": "ea9078ef-20ca-4506-81ea-2ae5fe3a42e8",
+           "name": "Madlib",
+           "join_phrase": " & "
+          },
+          {
+           "artist_id": "188711ed-c99b-439c-844a-ca831f63a727",
+           "name": "MF DOOM",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 4,
+         "number": "4",
+         "title": "Bistro",
+         "duration": "67.266s",
+         "recording_id": "795800f9-fbd1-4d74-b54d-47d7901cedc2",
+         "artist_credits": [
+          {
+           "artist_id": "ea9078ef-20ca-4506-81ea-2ae5fe3a42e8",
+           "name": "Madlib",
+           "join_phrase": " & "
+          },
+          {
+           "artist_id": "188711ed-c99b-439c-844a-ca831f63a727",
+           "name": "MF DOOM",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 5,
+         "number": "5",
+         "title": "Raid",
+         "duration": "150.600s",
+         "recording_id": "7e893fdb-f135-4e25-b5e5-63483b60d054",
+         "artist_credits": [
+          {
+           "artist_id": "4e024037-14b7-4aea-99ad-c6ace63b9620",
+           "name": "Madvillain",
+           "join_phrase": " feat. "
+          },
+          {
+           "artist_id": "e864aa1b-5dc6-4f76-9425-c5d98e289d3e",
+           "name": "Medaphoar",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 6,
+         "number": "6",
+         "title": "America's Most Blunted",
+         "duration": "234.106s",
+         "recording_id": "c0928832-31fc-415a-a69a-473a1dafb89b",
+         "artist_credits": [
+          {
+           "artist_id": "4e024037-14b7-4aea-99ad-c6ace63b9620",
+           "name": "Madvillain",
+           "join_phrase": " feat. "
+          },
+          {
+           "artist_id": "b614843c-bec3-421f-9af1-03169cdd4b63",
+           "name": "Quasimoto",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 7,
+         "number": "7",
+         "title": "Sickfit",
+         "duration": "82.280s",
+         "recording_id": "6de7a7b4-425d-43b0-a167-46e1366f8896",
+         "artist_credits": [
+          {
+           "artist_id": "4e024037-14b7-4aea-99ad-c6ace63b9620",
+           "name": "Madvillain",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 8,
+         "number": "8",
+         "title": "Rainbows",
+         "duration": "171.480s",
+         "recording_id": "3a72e071-18f0-456a-90a8-74d6fab5e6ba",
+         "artist_credits": [
+          {
+           "artist_id": "4e024037-14b7-4aea-99ad-c6ace63b9620",
+           "name": "Madvillain",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 9,
+         "number": "9",
+         "title": "Curls",
+         "duration": "95.560s",
+         "recording_id": "da4c6d5a-bc51-42be-9a2c-c0d5d8885120",
+         "artist_credits": [
+          {
+           "artist_id": "4e024037-14b7-4aea-99ad-c6ace63b9620",
+           "name": "Madvillain",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 10,
+         "number": "10",
+         "title": "Money Folder",
+         "duration": "182s",
+         "recording_id": "c014c64f-a786-4190-b19d-cdf5a40c665c",
+         "artist_credits": [
+          {
+           "artist_id": "4e024037-14b7-4aea-99ad-c6ace63b9620",
+           "name": "Madvillain",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 11,
+         "number": "11",
+         "title": "Shadows of Tomorrow",
+         "duration": "156.213s",
+         "recording_id": "a4982175-4260-4f00-a0c9-3af1d71aa061",
+         "artist_credits": [
+          {
+           "artist_id": "4e024037-14b7-4aea-99ad-c6ace63b9620",
+           "name": "Madvillain",
+           "join_phrase": " feat. "
+          },
+          {
+           "artist_id": "b614843c-bec3-421f-9af1-03169cdd4b63",
+           "name": "Quasimoto",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 12,
+         "number": "12",
+         "title": "Operation Lifesaver A.K.A. Mint Test",
+         "duration": "90.440s",
+         "recording_id": "a844e477-a037-4926-babf-644052a705f5",
+         "artist_credits": [
+          {
+           "artist_id": "4e024037-14b7-4aea-99ad-c6ace63b9620",
+           "name": "Madvillain",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 13,
+         "number": "13",
+         "title": "Figaro",
+         "duration": "145.386s",
+         "recording_id": "886d471c-c5a9-4a03-a018-b69e7c919c07",
+         "artist_credits": [
+          {
+           "artist_id": "4e024037-14b7-4aea-99ad-c6ace63b9620",
+           "name": "Madvillain",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 14,
+         "number": "14",
+         "title": "Hardcore Hustle",
+         "duration": "81s",
+         "recording_id": "ae6fafed-ae54-4d42-83e6-21d5bd1a2dce",
+         "artist_credits": [
+          {
+           "artist_id": "4e024037-14b7-4aea-99ad-c6ace63b9620",
+           "name": "Madvillain",
+           "join_phrase": " feat. "
+          },
+          {
+           "artist_id": "ab990391-1d37-4db8-826e-12c1073506c6",
+           "name": "Wild Child",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 15,
+         "number": "15",
+         "title": "Strange Ways",
+         "duration": "111s",
+         "recording_id": "1636e7a9-229d-446d-aa81-e33071b42d7a",
+         "artist_credits": [
+          {
+           "artist_id": "4e024037-14b7-4aea-99ad-c6ace63b9620",
+           "name": "Madvillain",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 16,
+         "number": "16",
+         "title": "Fancy Clown",
+         "duration": "115s",
+         "recording_id": "2fe6df42-9d3f-4860-b1ea-d62877dbd3f5",
+         "artist_credits": [
+          {
+           "artist_id": "4e024037-14b7-4aea-99ad-c6ace63b9620",
+           "name": "Madvillain",
+           "join_phrase": " feat. "
+          },
+          {
+           "artist_id": "2aa5bd46-43ba-4a09-9c7e-20b07036db51",
+           "name": "Viktor Vaughn",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 17,
+         "number": "17",
+         "title": "Eye / Supervillain Theme",
+         "duration": "117s",
+         "recording_id": "1514db27-8ac8-43cf-bea6-e1242f99cbab",
+         "artist_credits": [
+          {
+           "artist_id": "4e024037-14b7-4aea-99ad-c6ace63b9620",
+           "name": "Madvillain",
+           "join_phrase": " feat. "
+          },
+          {
+           "artist_id": "19a69a8c-5875-4e2b-877c-8d3943dfdc0d",
+           "name": "Stacy Epps",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 18,
+         "number": "18",
+         "title": "All Caps",
+         "duration": "130.426s",
+         "recording_id": "70e4863b-796f-44f2-8dd3-6d835ea3734f",
+         "artist_credits": [
+          {
+           "artist_id": "4e024037-14b7-4aea-99ad-c6ace63b9620",
+           "name": "Madvillain",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 19,
+         "number": "19",
+         "title": "Great Day",
+         "duration": "136s",
+         "recording_id": "4429d31b-a4d2-487a-b0ed-9ac7ae68489f",
+         "artist_credits": [
+          {
+           "artist_id": "4e024037-14b7-4aea-99ad-c6ace63b9620",
+           "name": "Madvillain",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 20,
+         "number": "20",
+         "title": "Rhinestone Cowboy",
+         "duration": "239s",
+         "recording_id": "4e4b613b-76a9-44fb-84d3-b95933348b1e",
+         "artist_credits": [
+          {
+           "artist_id": "4e024037-14b7-4aea-99ad-c6ace63b9620",
+           "name": "Madvillain",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 21,
+         "number": "21",
+         "title": "Money Folder (Remix)",
+         "duration": "117s",
+         "recording_id": "0f09737d-4d3c-423b-a7ce-b2be5d9f13b8",
+         "artist_credits": [
+          {
+           "artist_id": "4e024037-14b7-4aea-99ad-c6ace63b9620",
+           "name": "Madvillain",
+           "join_phrase": ""
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "disambiguation": "iTunes"
+    }
+   }
+  },
+  {
+   "key": "vespertine",
+   "edition_id": "",
+   "edition_note": "",
+   "release": {
+    "id": "271faeb3-fdd1-3ebb-80aa-97b3116e9341",
+    "title": "Vespertine",
+    "artist_credits": [
+     {
+      "artist_id": "87c5dedd-371d-4a53-9f7f-80522fb7f3cb",
+      "name": "Björk",
+      "join_phrase": ""
+     }
+    ],
+    "primary_type": "RELEASE_TYPE_ALBUM",
+    "secondary_types": [],
+    "first_release_date": {
+     "year": 2001,
+     "month": 8,
+     "day": 18
+    },
+    "disambiguation": "",
+    "links": [
+     {
+      "type": "allmusic",
+      "url": "https://www.allmusic.com/album/mw0000586936"
+     },
+     {
+      "type": "discogs",
+      "url": "https://www.discogs.com/master/37082"
+     },
+     {
+      "type": "wikidata",
+      "url": "https://www.wikidata.org/wiki/Q375207"
+     }
+    ],
+    "edition": {
+     "id": "82c8a10f-381b-48d0-b688-c3a751b90351",
+     "title": "Vespertine",
+     "date": {
+      "year": 2001,
+      "month": 8,
+      "day": 18
+     },
+     "country": "JP",
+     "barcode": "4988005276315",
+     "media": [
+      {
+       "position": 1,
+       "format": "CD",
+       "title": "",
+       "tracks": [
+        {
+         "position": 1,
+         "number": "1",
+         "title": "Hidden Place",
+         "duration": "328.360s",
+         "recording_id": "b37ac7fc-4866-497b-b6cb-7fc643cf40fe",
+         "artist_credits": [
+          {
+           "artist_id": "87c5dedd-371d-4a53-9f7f-80522fb7f3cb",
+           "name": "Björk",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 2,
+         "number": "2",
+         "title": "Cocoon",
+         "duration": "268.240s",
+         "recording_id": "01737b34-e7de-46f1-91bb-8918efaf8efd",
+         "artist_credits": [
+          {
+           "artist_id": "87c5dedd-371d-4a53-9f7f-80522fb7f3cb",
+           "name": "Björk",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 3,
+         "number": "3",
+         "title": "It’s Not Up to You",
+         "duration": "308.826s",
+         "recording_id": "537893ef-12b5-4e53-9fda-e23bb0504184",
+         "artist_credits": [
+          {
+           "artist_id": "87c5dedd-371d-4a53-9f7f-80522fb7f3cb",
+           "name": "Björk",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 4,
+         "number": "4",
+         "title": "Undo",
+         "duration": "338.466s",
+         "recording_id": "94db0c98-33d8-4348-8a15-cdf299b25b25",
+         "artist_credits": [
+          {
+           "artist_id": "87c5dedd-371d-4a53-9f7f-80522fb7f3cb",
+           "name": "Björk",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 5,
+         "number": "5",
+         "title": "Pagan Poetry",
+         "duration": "314.840s",
+         "recording_id": "66dd332c-d163-4dd6-8b3d-7f5900112e99",
+         "artist_credits": [
+          {
+           "artist_id": "87c5dedd-371d-4a53-9f7f-80522fb7f3cb",
+           "name": "Björk",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 6,
+         "number": "6",
+         "title": "Frosti",
+         "duration": "101.626s",
+         "recording_id": "37ad1cd4-7750-43fe-9c21-d89421b8913e",
+         "artist_credits": [
+          {
+           "artist_id": "87c5dedd-371d-4a53-9f7f-80522fb7f3cb",
+           "name": "Björk",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 7,
+         "number": "7",
+         "title": "Aurora",
+         "duration": "279.240s",
+         "recording_id": "a8ecddff-32ff-4cb4-a711-982b4333eff6",
+         "artist_credits": [
+          {
+           "artist_id": "87c5dedd-371d-4a53-9f7f-80522fb7f3cb",
+           "name": "Björk",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 8,
+         "number": "8",
+         "title": "An Echo, a Stain",
+         "duration": "244.333s",
+         "recording_id": "a03c5af8-5a08-46ab-91bc-a0bbb971b464",
+         "artist_credits": [
+          {
+           "artist_id": "87c5dedd-371d-4a53-9f7f-80522fb7f3cb",
+           "name": "Björk",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 9,
+         "number": "9",
+         "title": "Sun in My Mouth",
+         "duration": "160.333s",
+         "recording_id": "3eae854c-1488-409c-a13e-275ea309753d",
+         "artist_credits": [
+          {
+           "artist_id": "87c5dedd-371d-4a53-9f7f-80522fb7f3cb",
+           "name": "Björk",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 10,
+         "number": "10",
+         "title": "Heirloom",
+         "duration": "311.893s",
+         "recording_id": "4fda7d40-e9fa-4721-93c3-0011b99c4e2b",
+         "artist_credits": [
+          {
+           "artist_id": "87c5dedd-371d-4a53-9f7f-80522fb7f3cb",
+           "name": "Björk",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 11,
+         "number": "11",
+         "title": "Harm of Will",
+         "duration": "276.973s",
+         "recording_id": "9d9b1536-28ba-46c5-b794-262abc32208b",
+         "artist_credits": [
+          {
+           "artist_id": "87c5dedd-371d-4a53-9f7f-80522fb7f3cb",
+           "name": "Björk",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 12,
+         "number": "12",
+         "title": "Unison",
+         "duration": "407.226s",
+         "recording_id": "cb4c54ad-91ea-4ea2-8d55-925d8406f7fe",
+         "artist_credits": [
+          {
+           "artist_id": "87c5dedd-371d-4a53-9f7f-80522fb7f3cb",
+           "name": "Björk",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 13,
+         "number": "13",
+         "title": "Generous Palmstroke",
+         "duration": "264.706s",
+         "recording_id": "e146b61b-40c7-4ff9-a564-b7739ad03933",
+         "artist_credits": [
+          {
+           "artist_id": "87c5dedd-371d-4a53-9f7f-80522fb7f3cb",
+           "name": "Björk",
+           "join_phrase": ""
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "disambiguation": ""
+    }
+   }
+  },
+  {
+   "key": "pink-moon",
+   "edition_id": "",
+   "edition_note": "",
+   "release": {
+    "id": "740ec10a-e887-38a6-a04d-fe2069c9e2a7",
+    "title": "Pink Moon",
+    "artist_credits": [
+     {
+      "artist_id": "99ea432a-e3d8-42cb-9d5e-db316a6a8458",
+      "name": "Nick Drake",
+      "join_phrase": ""
+     }
+    ],
+    "primary_type": "RELEASE_TYPE_ALBUM",
+    "secondary_types": [],
+    "first_release_date": {
+     "year": 1972,
+     "month": 2,
+     "day": 25
+    },
+    "disambiguation": "",
+    "links": [
+     {
+      "type": "allmusic",
+      "url": "https://www.allmusic.com/album/mw0000315191"
+     },
+     {
+      "type": "discogs",
+      "url": "https://www.discogs.com/master/13933"
+     },
+     {
+      "type": "wikidata",
+      "url": "https://www.wikidata.org/wiki/Q574910"
+     }
+    ],
+    "edition": {
+     "id": "c356465b-656b-4081-b474-dda0d08018a5",
+     "title": "Pink Moon",
+     "date": {
+      "year": 1972,
+      "month": 2,
+      "day": 25
+     },
+     "country": "GB",
+     "barcode": "",
+     "media": [
+      {
+       "position": 1,
+       "format": "12\" Vinyl",
+       "title": "",
+       "tracks": [
+        {
+         "position": 1,
+         "number": "1",
+         "title": "Pink Moon",
+         "duration": "120s",
+         "recording_id": "d840d505-c0e0-44fe-9c03-3a272cfff88e",
+         "artist_credits": [
+          {
+           "artist_id": "99ea432a-e3d8-42cb-9d5e-db316a6a8458",
+           "name": "Nick Drake",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 2,
+         "number": "2",
+         "title": "Place to Be",
+         "duration": "159s",
+         "recording_id": "1ad3672f-7584-4719-9fdf-a7aab6dfdc3e",
+         "artist_credits": [
+          {
+           "artist_id": "99ea432a-e3d8-42cb-9d5e-db316a6a8458",
+           "name": "Nick Drake",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 3,
+         "number": "3",
+         "title": "Road",
+         "duration": "118s",
+         "recording_id": "1b509236-71ef-446e-b89d-3926c092178e",
+         "artist_credits": [
+          {
+           "artist_id": "99ea432a-e3d8-42cb-9d5e-db316a6a8458",
+           "name": "Nick Drake",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 4,
+         "number": "4",
+         "title": "Which Will",
+         "duration": "176s",
+         "recording_id": "98ced1f7-9fc2-4ce1-af93-3f1bb04899e4",
+         "artist_credits": [
+          {
+           "artist_id": "99ea432a-e3d8-42cb-9d5e-db316a6a8458",
+           "name": "Nick Drake",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 5,
+         "number": "5",
+         "title": "Horn",
+         "duration": "79s",
+         "recording_id": "e2471abf-b272-431f-a030-48a958aa3694",
+         "artist_credits": [
+          {
+           "artist_id": "99ea432a-e3d8-42cb-9d5e-db316a6a8458",
+           "name": "Nick Drake",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 6,
+         "number": "6",
+         "title": "Things Behind the Sun",
+         "duration": "233s",
+         "recording_id": "9760a459-fd07-4931-ae89-b74b4df56e66",
+         "artist_credits": [
+          {
+           "artist_id": "99ea432a-e3d8-42cb-9d5e-db316a6a8458",
+           "name": "Nick Drake",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 7,
+         "number": "7",
+         "title": "Know",
+         "duration": "143s",
+         "recording_id": "87b03e0d-2d43-451e-80ab-ecb299405863",
+         "artist_credits": [
+          {
+           "artist_id": "99ea432a-e3d8-42cb-9d5e-db316a6a8458",
+           "name": "Nick Drake",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 8,
+         "number": "8",
+         "title": "Parasite",
+         "duration": "213s",
+         "recording_id": "b47e5611-009b-4c2d-9f71-03b19e5208c4",
+         "artist_credits": [
+          {
+           "artist_id": "99ea432a-e3d8-42cb-9d5e-db316a6a8458",
+           "name": "Nick Drake",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 9,
+         "number": "9",
+         "title": "Ride",
+         "duration": "183s",
+         "recording_id": "c3a7b1d5-5965-4df2-ab94-e8534629dddb",
+         "artist_credits": [
+          {
+           "artist_id": "99ea432a-e3d8-42cb-9d5e-db316a6a8458",
+           "name": "Nick Drake",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 10,
+         "number": "10",
+         "title": "Harvest Breed",
+         "duration": "94s",
+         "recording_id": "6da72adb-8df0-4d0c-a13d-16905981e67a",
+         "artist_credits": [
+          {
+           "artist_id": "99ea432a-e3d8-42cb-9d5e-db316a6a8458",
+           "name": "Nick Drake",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 11,
+         "number": "11",
+         "title": "From the Morning",
+         "duration": "149s",
+         "recording_id": "a40490cf-7e8d-444e-93f7-5b6507708031",
+         "artist_credits": [
+          {
+           "artist_id": "99ea432a-e3d8-42cb-9d5e-db316a6a8458",
+           "name": "Nick Drake",
+           "join_phrase": ""
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "disambiguation": ""
+    }
+   }
+  },
+  {
+   "key": "blue",
+   "edition_id": "",
+   "edition_note": "",
+   "release": {
+    "id": "42d725fb-a8b7-388c-8866-3b02789af326",
+    "title": "Blue",
+    "artist_credits": [
+     {
+      "artist_id": "a6de8ef9-b1a1-4756-97aa-481bbb8a4069",
+      "name": "Joni Mitchell",
+      "join_phrase": ""
+     }
+    ],
+    "primary_type": "RELEASE_TYPE_ALBUM",
+    "secondary_types": [],
+    "first_release_date": {
+     "year": 1971,
+     "month": 6,
+     "day": 22
+    },
+    "disambiguation": "",
+    "links": [
+     {
+      "type": "allmusic",
+      "url": "https://www.allmusic.com/album/mw0000193531"
+     },
+     {
+      "type": "discogs",
+      "url": "https://www.discogs.com/master/47744"
+     },
+     {
+      "type": "wikidata",
+      "url": "https://www.wikidata.org/wiki/Q804554"
+     }
+    ],
+    "edition": {
+     "id": "243fb7b0-e7f3-42e8-bdfc-a66fd9e23d0e",
+     "title": "Blue",
+     "date": {
+      "year": 1971,
+      "month": 6,
+      "day": 22
+     },
+     "country": "US",
+     "barcode": "",
+     "media": [
+      {
+       "position": 1,
+       "format": "12\" Vinyl",
+       "title": "",
+       "tracks": [
+        {
+         "position": 1,
+         "number": "A1",
+         "title": "All I Want",
+         "duration": "213.826s",
+         "recording_id": "f085a8df-24f6-4120-852a-5ad0d6ddb80d",
+         "artist_credits": [
+          {
+           "artist_id": "a6de8ef9-b1a1-4756-97aa-481bbb8a4069",
+           "name": "Joni Mitchell",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 2,
+         "number": "A2",
+         "title": "My Old Man",
+         "duration": "215.106s",
+         "recording_id": "6a118a5d-3bc6-4b09-a3e4-82004da61a13",
+         "artist_credits": [
+          {
+           "artist_id": "a6de8ef9-b1a1-4756-97aa-481bbb8a4069",
+           "name": "Joni Mitchell",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 3,
+         "number": "A3",
+         "title": "Little Green",
+         "duration": "208.026s",
+         "recording_id": "7eebd2f1-0d51-4ad8-9ddf-3f4b060624b6",
+         "artist_credits": [
+          {
+           "artist_id": "a6de8ef9-b1a1-4756-97aa-481bbb8a4069",
+           "name": "Joni Mitchell",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 4,
+         "number": "A4",
+         "title": "Carey",
+         "duration": "183.640s",
+         "recording_id": "0057038a-9095-4d22-ac84-006e10512c46",
+         "artist_credits": [
+          {
+           "artist_id": "a6de8ef9-b1a1-4756-97aa-481bbb8a4069",
+           "name": "Joni Mitchell",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 5,
+         "number": "A5",
+         "title": "Blue",
+         "duration": "184.160s",
+         "recording_id": "a7747fb6-457f-48d7-97d0-8e74523aa3f8",
+         "artist_credits": [
+          {
+           "artist_id": "a6de8ef9-b1a1-4756-97aa-481bbb8a4069",
+           "name": "Joni Mitchell",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 6,
+         "number": "B1",
+         "title": "California",
+         "duration": "231.400s",
+         "recording_id": "88e9996d-7303-4ead-8bd0-754e5796c7f6",
+         "artist_credits": [
+          {
+           "artist_id": "a6de8ef9-b1a1-4756-97aa-481bbb8a4069",
+           "name": "Joni Mitchell",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 7,
+         "number": "B2",
+         "title": "This Flight Tonight",
+         "duration": "172.866s",
+         "recording_id": "1665af60-472d-4df3-8939-468831df3761",
+         "artist_credits": [
+          {
+           "artist_id": "a6de8ef9-b1a1-4756-97aa-481bbb8a4069",
+           "name": "Joni Mitchell",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 8,
+         "number": "B3",
+         "title": "River",
+         "duration": "245.373s",
+         "recording_id": "760828c4-c062-4667-94c6-0d358c1c768c",
+         "artist_credits": [
+          {
+           "artist_id": "a6de8ef9-b1a1-4756-97aa-481bbb8a4069",
+           "name": "Joni Mitchell",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 9,
+         "number": "B4",
+         "title": "A Case of You",
+         "duration": "263.026s",
+         "recording_id": "f57d435b-d58c-4223-b99a-189e38c53923",
+         "artist_credits": [
+          {
+           "artist_id": "a6de8ef9-b1a1-4756-97aa-481bbb8a4069",
+           "name": "Joni Mitchell",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 10,
+         "number": "B5",
+         "title": "The Last Time I Saw Richard",
+         "duration": "256.200s",
+         "recording_id": "20a8cea9-4059-4eb8-833c-6c5f4180be33",
+         "artist_credits": [
+          {
+           "artist_id": "a6de8ef9-b1a1-4756-97aa-481bbb8a4069",
+           "name": "Joni Mitchell",
+           "join_phrase": ""
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "disambiguation": ""
+    }
+   }
+  },
+  {
+   "key": "weezer-blue-deluxe-edition",
+   "edition_id": "2279443f-991e-3f3e-9705-861d0aba339d",
+   "edition_note": "Deluxe Edition",
+   "release": {
+    "id": "c7b245c9-8099-32ea-af95-893acedde2cf",
+    "title": "Weezer",
+    "artist_credits": [
+     {
+      "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+      "name": "Weezer",
+      "join_phrase": ""
+     }
+    ],
+    "primary_type": "RELEASE_TYPE_ALBUM",
+    "secondary_types": [],
+    "first_release_date": {
+     "year": 1994,
+     "month": 5,
+     "day": 10
+    },
+    "disambiguation": "Blue Album",
+    "links": [
+     {
+      "type": "allmusic",
+      "url": "https://www.allmusic.com/album/mw0000329481"
+     },
+     {
+      "type": "discogs",
+      "url": "https://www.discogs.com/master/35266"
+     },
+     {
+      "type": "wikidata",
+      "url": "https://www.wikidata.org/wiki/Q1346351"
+     }
+    ],
+    "edition": {
+     "id": "2279443f-991e-3f3e-9705-861d0aba339d",
+     "title": "Weezer",
+     "date": {
+      "year": 2004,
+      "month": 3,
+      "day": 23
+     },
+     "country": "US",
+     "barcode": "602498619070",
+     "media": [
+      {
+       "position": 1,
+       "format": "CD",
+       "title": "",
+       "tracks": [
+        {
+         "position": 1,
+         "number": "1",
+         "title": "My Name Is Jonas",
+         "duration": "204.466s",
+         "recording_id": "392cea06-94c2-416b-80aa-f5b1e7d0fb1c",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 2,
+         "number": "2",
+         "title": "No One Else",
+         "duration": "184.666s",
+         "recording_id": "271a81af-6c2d-44cf-a0b8-a25ad74c82f9",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 3,
+         "number": "3",
+         "title": "The World Has Turned and Left Me Here",
+         "duration": "259.266s",
+         "recording_id": "5d7e41b2-ec4b-44dd-b25a-a576d7a08adb",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 4,
+         "number": "4",
+         "title": "Buddy Holly",
+         "duration": "159.400s",
+         "recording_id": "d615590b-1546-441d-9703-b3cf88487cbd",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 5,
+         "number": "5",
+         "title": "Undone – The Sweater Song",
+         "duration": "305.400s",
+         "recording_id": "48908d8b-3a40-46fa-bfee-3a88012c2689",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 6,
+         "number": "6",
+         "title": "Surf Wax America",
+         "duration": "186.506s",
+         "recording_id": "d8f04ba0-8f7e-4016-b818-5f07514d11e8",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 7,
+         "number": "7",
+         "title": "Say It Ain’t So",
+         "duration": "258.800s",
+         "recording_id": "2e9667e0-f973-45db-9a5c-251cd1edc414",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 8,
+         "number": "8",
+         "title": "In the Garage",
+         "duration": "235.760s",
+         "recording_id": "3761f313-1239-46e9-b720-9d24b06da5ab",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 9,
+         "number": "9",
+         "title": "Holiday",
+         "duration": "204.866s",
+         "recording_id": "e5b7a191-79d2-41ca-aa96-2d041c741aac",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 10,
+         "number": "10",
+         "title": "Only in Dreams",
+         "duration": "478.440s",
+         "recording_id": "e1b7cd2e-bdf9-45d5-b52e-cc8a94d5d1da",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "position": 2,
+       "format": "CD",
+       "title": "Dusty Gems and Raw Nuggets",
+       "tracks": [
+        {
+         "position": 1,
+         "number": "1",
+         "title": "Mykel and Carli",
+         "duration": "173.506s",
+         "recording_id": "f13b8bd5-133d-4fb9-8da9-9668191f2689",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 2,
+         "number": "2",
+         "title": "Susanne",
+         "duration": "167.426s",
+         "recording_id": "ede912a6-3c83-4156-b87a-9f59f0cbe9d7",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 3,
+         "number": "3",
+         "title": "My Evaline",
+         "duration": "44.226s",
+         "recording_id": "84446dd7-b4e3-4726-928e-10c7d63a0bfd",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 4,
+         "number": "4",
+         "title": "Jamie",
+         "duration": "259.680s",
+         "recording_id": "a5468508-80c9-4c70-a559-5d60f266c082",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 5,
+         "number": "5",
+         "title": "My Name Is Jonas (live)",
+         "duration": "219.906s",
+         "recording_id": "b550aca5-bda6-466d-b1dd-e3b01fbe6d33",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 6,
+         "number": "6",
+         "title": "Surf Wax America (live)",
+         "duration": "241.840s",
+         "recording_id": "8cd26512-7007-46b8-811a-539c9c639f82",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 7,
+         "number": "7",
+         "title": "Jamie (live acoustic)",
+         "duration": "243.893s",
+         "recording_id": "dad646a9-d58c-4e8c-960e-1433a2185f01",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 8,
+         "number": "8",
+         "title": "No One Else (live acoustic)",
+         "duration": "206.706s",
+         "recording_id": "018dc7e0-5846-4210-94c7-2d428370a377",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 9,
+         "number": "9",
+         "title": "Undone – The Sweater Song (Kitchen Tapes)",
+         "duration": "333.680s",
+         "recording_id": "2622c504-09b0-4376-ab85-5522cf22f228",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 10,
+         "number": "10",
+         "title": "Paperface (Kitchen Tapes)",
+         "duration": "181.853s",
+         "recording_id": "7708bee2-375e-48eb-a5a1-05437555ea7b",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 11,
+         "number": "11",
+         "title": "Only in Dreams (Kitchen Tapes)",
+         "duration": "347.693s",
+         "recording_id": "7a408099-5c69-4f53-8050-6b15837398d1",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 12,
+         "number": "12",
+         "title": "Lullaby for Wayne (pre‐production recording)",
+         "duration": "216.146s",
+         "recording_id": "6721070f-113a-49e7-80ad-42fde0f6c051",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 13,
+         "number": "13",
+         "title": "I Swear It’s True (pre‐production recording)",
+         "duration": "177.146s",
+         "recording_id": "8be434b9-46da-49c1-b39f-fa4d655c19f1",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 14,
+         "number": "14",
+         "title": "Say It Ain’t So (original album mix)",
+         "duration": "256.880s",
+         "recording_id": "e7ada1d0-0604-4ff2-9361-939ebf5b53af",
+         "artist_credits": [
+          {
+           "artist_id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+           "name": "Weezer",
+           "join_phrase": ""
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "disambiguation": "blue album, deluxe edition"
+    }
+   }
+  },
+  {
+   "key": "in-rainbows-disk-2",
+   "edition_id": "",
+   "edition_note": "",
+   "release": {
+    "id": "30eb21a4-b9df-435f-b779-590617fe9b44",
+    "title": "In Rainbows Disk 2",
+    "artist_credits": [
+     {
+      "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+      "name": "Radiohead",
+      "join_phrase": ""
+     }
+    ],
+    "primary_type": "RELEASE_TYPE_EP",
+    "secondary_types": [],
+    "first_release_date": {
+     "year": 2009,
+     "month": 6,
+     "day": 9
+    },
+    "disambiguation": "",
+    "links": [
+     {
+      "type": "discogs",
+      "url": "https://www.discogs.com/master/1425370"
+     }
+    ],
+    "edition": {
+     "id": "2f742e01-1a66-4592-bf8f-269e2b34f356",
+     "title": "In Rainbows Disk 2",
+     "date": {
+      "year": 2009,
+      "month": 6,
+      "day": 9
+     },
+     "country": "XW",
+     "barcode": "",
+     "media": [
+      {
+       "position": 1,
+       "format": "Digital Media",
+       "title": "",
+       "tracks": [
+        {
+         "position": 1,
+         "number": "1",
+         "title": "MK 1",
+         "duration": "64s",
+         "recording_id": "e8d91bc2-9f74-487b-8b6b-a1ddfce55d28",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 2,
+         "number": "2",
+         "title": "Down Is the New Up",
+         "duration": "299s",
+         "recording_id": "7b9e1b47-b1bd-4d82-951e-cb98692a7467",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 3,
+         "number": "3",
+         "title": "Go Slowly",
+         "duration": "228s",
+         "recording_id": "dd11af7e-46b0-4f53-996b-b00945d8f9a2",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 4,
+         "number": "4",
+         "title": "MK 2",
+         "duration": "53s",
+         "recording_id": "caaa855a-1b2f-4458-b441-151ff0e9f741",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 5,
+         "number": "5",
+         "title": "Last Flowers",
+         "duration": "267s",
+         "recording_id": "dbab4de5-7f70-44c6-8047-b4c03e4a8d7e",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 6,
+         "number": "6",
+         "title": "Up on the Ladder",
+         "duration": "257s",
+         "recording_id": "1bb739a3-5004-4f18-bb39-4d2053f66256",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 7,
+         "number": "7",
+         "title": "Bangers + Mash",
+         "duration": "200s",
+         "recording_id": "873d9d72-6d19-4dc4-bd91-695d6ebed037",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 8,
+         "number": "8",
+         "title": "4 Minute Warning",
+         "duration": "246s",
+         "recording_id": "9dd6fffb-14cc-43f3-993a-d83a39608ce8",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "disambiguation": ""
+    }
+   }
+  },
+  {
+   "key": "kid-a-mnesia",
+   "edition_id": "",
+   "edition_note": "",
+   "release": {
+    "id": "6f25f9fb-e9e3-4c0d-8904-ecb8b46cd8aa",
+    "title": "KID A MNESIA",
+    "artist_credits": [
+     {
+      "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+      "name": "Radiohead",
+      "join_phrase": ""
+     }
+    ],
+    "primary_type": "RELEASE_TYPE_ALBUM",
+    "secondary_types": [
+     "Compilation"
+    ],
+    "first_release_date": {
+     "year": 2021,
+     "month": 11,
+     "day": 5
+    },
+    "disambiguation": "",
+    "links": [
+     {
+      "type": "allmusic",
+      "url": "https://www.allmusic.com/album/mw0003617073"
+     },
+     {
+      "type": "discogs",
+      "url": "https://www.discogs.com/master/2363104"
+     },
+     {
+      "type": "official homepage",
+      "url": "https://kida-mnesia.com/"
+     },
+     {
+      "type": "wikidata",
+      "url": "https://www.wikidata.org/wiki/Q108449799"
+     }
+    ],
+    "edition": {
+     "id": "4393b20c-f635-491e-92c0-2a5519151e5d",
+     "title": "KID A MNESIA",
+     "date": {
+      "year": 2021,
+      "month": 11,
+      "day": 5
+     },
+     "country": "GB",
+     "barcode": "",
+     "media": [
+      {
+       "position": 1,
+       "format": "12\" Vinyl",
+       "title": "Kid A",
+       "tracks": [
+        {
+         "position": 1,
+         "number": "A1",
+         "title": "Everything in Its Right Place",
+         "recording_id": "60bd9d53-01ff-4562-8058-eb44b3940317",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 2,
+         "number": "A2",
+         "title": "Kid A",
+         "recording_id": "0852f01a-1832-453d-ae8e-345499ecc027",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 3,
+         "number": "A3",
+         "title": "The National Anthem",
+         "recording_id": "c7492f6e-adf3-4ff5-85dc-33d527dc81d8",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 4,
+         "number": "A4",
+         "title": "How to Disappear Completely",
+         "recording_id": "740d324e-4356-4116-812d-17ea76a190ce",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 5,
+         "number": "A5",
+         "title": "Treefingers",
+         "recording_id": "31c89fdc-afdb-4d84-bc61-2dbabf0b4f23",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 6,
+         "number": "B1",
+         "title": "Optimistic",
+         "recording_id": "4d7b8fcb-fafc-4416-9170-752f12e10a2e",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 7,
+         "number": "B2",
+         "title": "In Limbo",
+         "recording_id": "27f5b46c-f749-40e7-bc10-1524393168f0",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 8,
+         "number": "B3",
+         "title": "Idioteque",
+         "recording_id": "1c0377bb-c00b-4bbe-b4b2-615f13324adc",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 9,
+         "number": "B4",
+         "title": "Morning Bell",
+         "recording_id": "5616efb3-4c50-40ab-a792-e2e34faae75f",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 10,
+         "number": "B5",
+         "title": "Motion Picture Soundtrack",
+         "recording_id": "f8764ab0-996b-40c8-9645-10f47e8c43d0",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "position": 2,
+       "format": "12\" Vinyl",
+       "title": "Amnesiac",
+       "tracks": [
+        {
+         "position": 1,
+         "number": "C1",
+         "title": "Packt Like Sardines in a Crushd Tin Box",
+         "recording_id": "91960108-a251-48fb-a6b7-0587926a7549",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 2,
+         "number": "C2",
+         "title": "Pyramid Song",
+         "recording_id": "666879c8-2083-4f64-bd7a-9a15bac75962",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 3,
+         "number": "C3",
+         "title": "Pulk/Pull Revolving Doors",
+         "recording_id": "d585d71a-283d-4781-bdf2-0840a4b6ec66",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 4,
+         "number": "C4",
+         "title": "You and Whose Army?",
+         "recording_id": "ac776168-8d7c-42e3-a53e-6c1d12761e6d",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 5,
+         "number": "C5",
+         "title": "I Might Be Wrong",
+         "recording_id": "5fdd8cf0-ebd0-4259-a5f1-84130d5bd4ca",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 6,
+         "number": "D1",
+         "title": "Knives Out",
+         "recording_id": "18441305-0d00-4f4f-a932-2e3262e8f793",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 7,
+         "number": "D2",
+         "title": "Morning Bell/Amnesiac",
+         "recording_id": "50d5c3f8-03d6-4d9f-a38c-5421b1c5d348",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 8,
+         "number": "D3",
+         "title": "Dollars and Cents",
+         "recording_id": "872937f1-e201-4b71-8085-2a1b06050fa0",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 9,
+         "number": "D4",
+         "title": "Hunting Bears",
+         "recording_id": "b5dd28ac-0a1e-45cb-b4ad-a9aefe7ee167",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 10,
+         "number": "D5",
+         "title": "Like Spinning Plates",
+         "recording_id": "83dd8e3d-425b-44ca-a07f-e29bc24c1ac1",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 11,
+         "number": "D6",
+         "title": "Life in a Glasshouse",
+         "recording_id": "43e7eafd-ae66-4e0d-9e07-106e1cf10408",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "position": 3,
+       "format": "12\" Vinyl",
+       "title": "Kid Amnesiae",
+       "tracks": [
+        {
+         "position": 1,
+         "number": "E1",
+         "title": "Like Spinning Plates (‘Why Us?’ version)",
+         "recording_id": "e0794a59-9d3f-4e1b-aa45-e722ae363dc5",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 2,
+         "number": "E2",
+         "title": "Untitled V1",
+         "recording_id": "4e60d463-3755-4485-a6cb-6c1191230aec",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 3,
+         "number": "E3",
+         "title": "Fog (Again Again version)",
+         "recording_id": "f35a5a10-d897-4db0-8ee5-ff5464defca4",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 4,
+         "number": "E4",
+         "title": "If You Say the Word",
+         "recording_id": "8589f4e0-0483-4909-8d0c-64226988d4ed",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 5,
+         "number": "E5",
+         "title": "Follow Me Around",
+         "recording_id": "6e870383-65ca-4329-bf25-748fd70031b4",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 6,
+         "number": "F1",
+         "title": "Pulk/Pull (True Love Waits version)",
+         "recording_id": "132ceb95-ca15-415e-9f99-3ac4f8b1068c",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 7,
+         "number": "F2",
+         "title": "Untitled V2",
+         "recording_id": "1d9f94c8-b02f-464a-9c45-cb835f92e430",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 8,
+         "number": "F3",
+         "title": "The Morning Bell (In the Dark version)",
+         "recording_id": "fb22624e-1e07-49f6-8568-f089e00a04f9",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 9,
+         "number": "F4",
+         "title": "Pyramid Strings",
+         "recording_id": "557de4dc-2ce8-4032-9a5b-c3aaf89820c4",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 10,
+         "number": "F5",
+         "title": "Alt. Fast Track",
+         "recording_id": "2b50ccfd-126a-400f-80e5-ceb2b4bd62cd",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 11,
+         "number": "F6",
+         "title": "Untitled V3",
+         "recording_id": "c24cdf92-60c7-42e3-a806-83ca016ed4d7",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 12,
+         "number": "F7",
+         "title": "How to Disappear Into Strings",
+         "recording_id": "bf44b76a-726e-472a-8e39-c7a6c249dc47",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "disambiguation": ""
+    }
+   }
+  },
+  {
+   "key": "ok-computer-collectors-edition",
+   "edition_id": "d4635a34-caf5-3b35-9a5b-d805f1126633",
+   "edition_note": "Collectors Edition",
+   "release": {
+    "id": "b1392450-e666-3926-a536-22c65f834433",
+    "title": "OK Computer",
+    "artist_credits": [
+     {
+      "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+      "name": "Radiohead",
+      "join_phrase": ""
+     }
+    ],
+    "primary_type": "RELEASE_TYPE_ALBUM",
+    "secondary_types": [],
+    "first_release_date": {
+     "year": 1997,
+     "month": 5,
+     "day": 21
+    },
+    "disambiguation": "",
+    "links": [
+     {
+      "type": "allmusic",
+      "url": "https://www.allmusic.com/album/mw0000024289"
+     },
+     {
+      "type": "discogs",
+      "url": "https://www.discogs.com/master/21491"
+     },
+     {
+      "type": "wikidata",
+      "url": "https://www.wikidata.org/wiki/Q202996"
+     }
+    ],
+    "edition": {
+     "id": "d4635a34-caf5-3b35-9a5b-d805f1126633",
+     "title": "OK Computer",
+     "date": {
+      "year": 2009,
+      "month": 3,
+      "day": 24
+     },
+     "country": "US",
+     "barcode": "5099969362323",
+     "media": [
+      {
+       "position": 1,
+       "format": "CD",
+       "title": "",
+       "tracks": [
+        {
+         "position": 1,
+         "number": "1",
+         "title": "Airbag",
+         "duration": "284.400s",
+         "recording_id": "4a7fea2e-545b-4c63-bc9a-9943cc3a29d7",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 2,
+         "number": "2",
+         "title": "Paranoid Android",
+         "duration": "383.493s",
+         "recording_id": "9f9cf187-d6f9-437f-9d98-d59cdbd52757",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 3,
+         "number": "3",
+         "title": "Subterranean Homesick Alien",
+         "duration": "267.706s",
+         "recording_id": "bd82738d-163c-4b1a-bfaf-7acffe30e68a",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 4,
+         "number": "4",
+         "title": "Exit Music (for a Film)",
+         "duration": "264.800s",
+         "recording_id": "23c3c36b-9449-4484-9040-6ef2125999aa",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 5,
+         "number": "5",
+         "title": "Let Down",
+         "duration": "299.266s",
+         "recording_id": "47b02a82-c3bf-4647-b894-dd1c8f608e7f",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 6,
+         "number": "6",
+         "title": "Karma Police",
+         "duration": "261.626s",
+         "recording_id": "9e2ad5bc-c6f9-40d2-a36f-3122ee2072a3",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 7,
+         "number": "7",
+         "title": "Fitter Happier",
+         "duration": "117.333s",
+         "recording_id": "5838f978-0822-4e28-874f-e1511324ec3a",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 8,
+         "number": "8",
+         "title": "Electioneering",
+         "duration": "230.640s",
+         "recording_id": "ba0a796c-bd1f-4d4b-85a8-918f217a204a",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 9,
+         "number": "9",
+         "title": "Climbing Up the Walls",
+         "duration": "285.200s",
+         "recording_id": "c7225576-001e-423c-adc1-58f0985dcb27",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 10,
+         "number": "10",
+         "title": "No Surprises",
+         "duration": "228.533s",
+         "recording_id": "980a426e-623e-4ea5-98c7-008d037a0508",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 11,
+         "number": "11",
+         "title": "Lucky",
+         "duration": "259.626s",
+         "recording_id": "79047824-f821-4b1a-9893-e0cea1c947dd",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 12,
+         "number": "12",
+         "title": "The Tourist",
+         "duration": "324.533s",
+         "recording_id": "610c0012-6eb4-42a0-b759-3a2532ce0f15",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "position": 2,
+       "format": "CD",
+       "title": "",
+       "tracks": [
+        {
+         "position": 1,
+         "number": "1",
+         "title": "Polyethylene (Parts 1 & 2)",
+         "duration": "263.946s",
+         "recording_id": "785c6db0-ad42-492c-b786-6c60c85049ea",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 2,
+         "number": "2",
+         "title": "Pearly*",
+         "duration": "217.480s",
+         "recording_id": "d7d0da31-0eb9-4d19-9b82-efbab8089bb3",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 3,
+         "number": "3",
+         "title": "A Reminder",
+         "duration": "233.826s",
+         "recording_id": "72f541ac-0d82-44e1-9f12-e50a7d23cfcf",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 4,
+         "number": "4",
+         "title": "Melatonin",
+         "duration": "129.906s",
+         "recording_id": "08dcb5f9-a716-4a36-ac5e-b3740cf85cbb",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 5,
+         "number": "5",
+         "title": "Meeting in the Aisle",
+         "duration": "189.706s",
+         "recording_id": "27369abc-a525-47ac-9461-a4ab7598229a",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 6,
+         "number": "6",
+         "title": "Lull",
+         "duration": "149.026s",
+         "recording_id": "07d6c937-9bf1-4ff6-866d-99b3a23b5854",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 7,
+         "number": "7",
+         "title": "Climbing Up the Walls (Zero 7 mix)",
+         "duration": "319.186s",
+         "recording_id": "54e3665c-63c0-494a-ac43-8664469e1b2e",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 8,
+         "number": "8",
+         "title": "Climbing Up the Walls (Fila Brazillia mix)",
+         "duration": "385.680s",
+         "recording_id": "d6692dae-2fc7-4277-883e-29d3fd742d48",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 9,
+         "number": "9",
+         "title": "Palo Alto",
+         "duration": "224.426s",
+         "recording_id": "5b558519-0719-4e02-a753-0aef518b39f8",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 10,
+         "number": "10",
+         "title": "How I Made My Millions",
+         "duration": "189.146s",
+         "recording_id": "59c1ca98-8a33-466b-9a64-a20f1fee3167",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 11,
+         "number": "11",
+         "title": "Airbag (live in Berlin)",
+         "duration": "289.066s",
+         "recording_id": "5eff1315-5add-4e63-a293-ff6ceb03bf38",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 12,
+         "number": "12",
+         "title": "Lucky (live in Florence)",
+         "duration": "276.626s",
+         "recording_id": "23bb0277-a7ec-45df-b1be-e00ccdb89ef4",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 13,
+         "number": "13",
+         "title": "Climbing Up the Walls (BBC Radio One Evening Session_05.28.97)",
+         "duration": "260.933s",
+         "recording_id": "fe4bacf2-7a54-4145-bff7-5c6ab7b4a78e",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 14,
+         "number": "14",
+         "title": "Exit Music (for a Film) (BBC Radio One Evening Session_05.28.97)",
+         "duration": "275.053s",
+         "recording_id": "e9cbc241-4aa5-4d38-bbdb-f18b764ebc8a",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 15,
+         "number": "15",
+         "title": "No Surprises (BBC Radio One Evening Session_05.28.97)",
+         "duration": "238.053s",
+         "recording_id": "ddfa32a0-876b-46dd-845b-d54661a19d34",
+         "artist_credits": [
+          {
+           "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+           "name": "Radiohead",
+           "join_phrase": ""
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "disambiguation": "special collector’s edition"
+    }
+   }
+  },
+  {
+   "key": "rival-dealer",
+   "edition_id": "",
+   "edition_note": "",
+   "release": {
+    "id": "c93200c0-b1fa-4fd8-beff-036fad9509fa",
+    "title": "Rival Dealer",
+    "artist_credits": [
+     {
+      "artist_id": "9ddce51c-2b75-4b3e-ac8c-1db09e7c89c6",
+      "name": "Burial",
+      "join_phrase": ""
+     }
+    ],
+    "primary_type": "RELEASE_TYPE_EP",
+    "secondary_types": [],
+    "first_release_date": {
+     "year": 2013,
+     "month": 12,
+     "day": 11
+    },
+    "disambiguation": "",
+    "links": [
+     {
+      "type": "allmusic",
+      "url": "https://www.allmusic.com/album/mw0002603573"
+     },
+     {
+      "type": "discogs",
+      "url": "https://www.discogs.com/master/629681"
+     },
+     {
+      "type": "wikidata",
+      "url": "https://www.wikidata.org/wiki/Q17019003"
+     }
+    ],
+    "edition": {
+     "id": "09ac1d17-26d5-43b5-88a5-17d0edbad9d5",
+     "title": "Rival Dealer",
+     "date": {
+      "year": 2013,
+      "month": 12,
+      "day": 11
+     },
+     "country": "XW",
+     "barcode": "",
+     "media": [
+      {
+       "position": 1,
+       "format": "Digital Media",
+       "title": "",
+       "tracks": [
+        {
+         "position": 1,
+         "number": "1",
+         "title": "Rival Dealer",
+         "duration": "645s",
+         "recording_id": "82c99291-f07a-43f1-ad1b-b28b7d04a03e",
+         "artist_credits": [
+          {
+           "artist_id": "9ddce51c-2b75-4b3e-ac8c-1db09e7c89c6",
+           "name": "Burial",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 2,
+         "number": "2",
+         "title": "Hiders",
+         "duration": "282s",
+         "recording_id": "e1f5e441-64af-47fa-99a9-57a48d2fb87b",
+         "artist_credits": [
+          {
+           "artist_id": "9ddce51c-2b75-4b3e-ac8c-1db09e7c89c6",
+           "name": "Burial",
+           "join_phrase": ""
+          }
+         ]
+        },
+        {
+         "position": 3,
+         "number": "3",
+         "title": "Come Down to Us",
+         "duration": "786s",
+         "recording_id": "ea9fe431-2d2b-4150-a9f5-5120d2dbaa04",
+         "artist_credits": [
+          {
+           "artist_id": "9ddce51c-2b75-4b3e-ac8c-1db09e7c89c6",
+           "name": "Burial",
+           "join_phrase": ""
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "disambiguation": ""
+    }
+   }
+  }
+ ],
+ "tracks": [
+  {
+   "key": "paranoid-android",
+   "release_group_id": "b1392450-e666-3926-a536-22c65f834433",
+   "recording": {
+    "id": "9f9cf187-d6f9-437f-9d98-d59cdbd52757",
+    "title": "Paranoid Android",
+    "artist_credits": [
+     {
+      "artist_id": "a74b1b7f-71a5-4011-9441-d0b5e4122711",
+      "name": "Radiohead",
+      "join_phrase": ""
+     }
+    ],
+    "duration": "384s",
+    "disambiguation": "",
+    "first_release_date": {
+     "year": 1997,
+     "month": 5,
+     "day": 21
+    }
+   }
+  },
+  {
+   "key": "not-like-us",
+   "release_group_id": "564b9cea-cde5-46b5-bc66-2eb707920ee1",
+   "recording": {
+    "id": "167b0a18-8923-4f64-82dd-30fb57e6216f",
+    "title": "Not Like Us",
+    "artist_credits": [
+     {
+      "artist_id": "381086ea-f511-4aba-bdf9-71c753dc5077",
+      "name": "Kendrick Lamar",
+      "join_phrase": ""
+     }
+    ],
+    "duration": "274.192s",
+    "disambiguation": "",
+    "first_release_date": {
+     "year": 2024,
+     "month": 5,
+     "day": 4
+    }
+   }
+  },
+  {
+   "key": "archangel",
+   "release_group_id": "fddedc4f-7a2e-3d7d-9ec5-1705c416f3f4",
+   "recording": {
+    "id": "e66b1022-d2d4-4d92-8916-72970de6426e",
+    "title": "Archangel",
+    "artist_credits": [
+     {
+      "artist_id": "9ddce51c-2b75-4b3e-ac8c-1db09e7c89c6",
+      "name": "Burial",
+      "join_phrase": ""
+     }
+    ],
+    "duration": "238.426s",
+    "disambiguation": "",
+    "first_release_date": {
+     "year": 2007,
+     "month": 11,
+     "day": 5
+    }
+   }
+  }
+ ]
+}

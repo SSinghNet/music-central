@@ -1,0 +1,91 @@
+package database_test
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/SSinghNet/music-central/internal/database"
+	"github.com/SSinghNet/music-central/internal/database/databasetest"
+)
+
+func TestMigrationsGoUpDownAndUpAgain(t *testing.T) {
+	pool := databasetest.Open(t, "")
+	provider, err := database.Migrations(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer provider.Close()
+	if _, err := provider.Up(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.DownTo(t.Context(), 0); err != nil {
+		t.Fatal(err)
+	}
+	var tables int
+	if err := pool.QueryRow(t.Context(), `SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'goose_db_version'`).Scan(&tables); err != nil || tables != 0 {
+		t.Fatalf("tables left = %d, err = %v", tables, err)
+	}
+	if _, err := provider.Up(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestConcurrentStartsMigrateOnce(t *testing.T) {
+	pool := databasetest.Open(t, "")
+	results := make(chan error, 3)
+	for range 3 {
+		go func() { results <- database.Migrate(t.Context(), pool) }()
+	}
+	for range 3 {
+		if err := <-results; err != nil {
+			t.Error(err)
+		}
+	}
+}
+
+func TestSchemaRejectsBadData(t *testing.T) {
+	pool := databasetest.Open(t, "")
+	if err := database.Migrate(t.Context(), pool); err != nil {
+		t.Fatal(err)
+	}
+	const setUp = `
+		INSERT INTO releases (id, release_group_id, title, type) VALUES
+			('00000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'Original', 'album');
+		INSERT INTO releases (id, release_group_id, edition_id, title, type) VALUES
+			('00000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'Deluxe', 'album');
+		INSERT INTO releases (id, release_group_id, recording_id, title, type) VALUES
+			('00000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', 'Song', 'track');
+		INSERT INTO users (id, username, display_name, password_hash) VALUES ('40000000-0000-0000-0000-000000000001', 'sam', 'Sam', 'x');
+		INSERT INTO reviews (id, user_id, release_id, score) VALUES
+			(gen_random_uuid(), '40000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001', 100);
+		INSERT INTO tags (id, name) VALUES (gen_random_uuid(), 'Jazz');
+		INSERT INTO covers (id, release_id, source, object_key, shown) VALUES
+			(gen_random_uuid(), '00000000-0000-0000-0000-000000000001', 'admin', 'a', true),
+			(gen_random_uuid(), '00000000-0000-0000-0000-000000000001', 'admin', 'b', false);`
+	if _, err := pool.Exec(t.Context(), setUp, pgx.QueryExecModeSimpleProtocol); err != nil {
+		t.Fatal(err)
+	}
+	for name, test := range map[string]struct{ statement, constraint string }{
+		"same release group twice":             {`INSERT INTO releases (id, release_group_id, title, type) VALUES (gen_random_uuid(), '10000000-0000-0000-0000-000000000001', 'x', 'album')`, "releases_edition_key"},
+		"same edition twice":                   {`INSERT INTO releases (id, release_group_id, edition_id, title, type) VALUES (gen_random_uuid(), '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'x', 'album')`, "releases_edition_key"},
+		"same recording through another album": {`INSERT INTO releases (id, release_group_id, recording_id, title, type) VALUES (gen_random_uuid(), gen_random_uuid(), '30000000-0000-0000-0000-000000000001', 'x', 'track')`, "releases_recording_key"},
+		"track without a recording":            {`INSERT INTO releases (id, release_group_id, title, type) VALUES (gen_random_uuid(), gen_random_uuid(), 'x', 'track')`, "releases_check"},
+		"impossible date":                      {`UPDATE releases SET release_date = '1997-13'`, "partial_date_check"},
+		"second review of a release":           {`INSERT INTO reviews (id, user_id, release_id, score) VALUES (gen_random_uuid(), '40000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001', 5)`, "reviews_user_id_release_id_key"},
+		"score above 100":                      {`UPDATE reviews SET score = 101`, "reviews_score_check"},
+		"score below 0":                        {`UPDATE reviews SET score = -1`, "reviews_score_check"},
+		"tag differing only in case":           {`INSERT INTO tags (id, name) VALUES (gen_random_uuid(), 'jAZZ')`, "tags_name_key"},
+		"username differing only in case":      {`INSERT INTO users (id, username, display_name, password_hash) VALUES (gen_random_uuid(), 'SAM', 'x', 'x')`, "users_username_key"},
+		"second shown cover":                   {`UPDATE covers SET shown = true`, "covers_shown_key"},
+		"retrying without a retry time":        {`INSERT INTO pending_items (id, kind, status) VALUES (gen_random_uuid(), 'missing_cover', 'retrying')`, "pending_items_check"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := pool.Exec(t.Context(), test.statement)
+			if err == nil || !strings.Contains(err.Error(), test.constraint) {
+				t.Errorf("err = %v, want %s", err, test.constraint)
+			}
+		})
+	}
+}

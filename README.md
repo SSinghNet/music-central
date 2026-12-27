@@ -1,5 +1,32 @@
 # music-central
 
-Service that will own the music catalog, reviews and lists, and serve the REST API for the web and mobile apps. Nothing is built yet.
+Service that owns the music catalog, reviews and lists, and serves the REST API for the web and mobile apps.
 
 The API contract is in [music-contracts](https://github.com/SSinghNet/music-contracts). The design is in [music-platform](https://github.com/SSinghNet/music-platform/blob/main/docs/music-central.md).
+
+## Run
+
+```sh
+export DATABASE_URL='postgres://music:music@localhost:5432/music?sslmode=disable'
+export JWT_SECRET="$(openssl rand -hex 32)"
+go run ./cmd/server
+```
+
+HTTP listens on `PORT` (8082) and gRPC on `GRPC_PORT` (9091). Migrations run at startup. `GET /healthz` includes the database.
+
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | Postgres. Required |
+| `JWT_SECRET` | Signs access tokens. Required, at least 32 characters |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | Creates the admin account if there is none |
+| `METADATA_ADDRESS` | gRPC address of `music-metadata`. Defaults to `localhost:9090` |
+
+## Test data
+
+This adds 28 real releases, users, reviews and lists to an empty database. Every user gets the password in `SEED_PASSWORD`. The users are `admin`, `avery`, `blake`, `casey`, `drew` and `robin`, who is disabled.
+
+```sh
+SEED_PASSWORD='choose-a-password' go run ./cmd/seed
+```
+
+The release data comes from MusicBrainz and is CC0.

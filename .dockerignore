@@ -1,0 +1,9 @@
+.git
+.env
+**/.env
+.claude
+.DS_Store
+.agents
+docs
+*.md
+tools

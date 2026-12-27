@@ -1,0 +1,111 @@
+package server
+
+import (
+	"context"
+	"errors"
+	"log"
+	"net/http"
+	"time"
+
+	pb "github.com/SSinghNet/music-contracts/gen/go/music/central/v1"
+	metadatav1 "github.com/SSinghNet/music-contracts/gen/go/music/metadata/v1"
+	"github.com/grpc-ecosystem/grpc-gateway/v2/runtime"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/health/grpc_health_v1"
+	"google.golang.org/grpc/reflection"
+	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/encoding/protojson"
+
+	"github.com/SSinghNet/music-central/internal/account"
+	"github.com/SSinghNet/music-central/internal/admin"
+	"github.com/SSinghNet/music-central/internal/auth"
+	"github.com/SSinghNet/music-central/internal/catalog"
+	"github.com/SSinghNet/music-central/internal/database/db"
+	"github.com/SSinghNet/music-central/internal/ingest"
+	"github.com/SSinghNet/music-central/internal/library"
+	"github.com/SSinghNet/music-central/internal/resolve"
+)
+
+const (
+	defaultDeadline = 30 * time.Second
+	healthDeadline  = 2 * time.Second
+	maxRequestBytes = 1 << 20
+)
+
+type Dependencies struct {
+	Pool      *pgxpool.Pool
+	Signer    *auth.Signer
+	Metadata  metadatav1.MetadataServiceClient
+	Completer ingest.Completer
+}
+
+func NewGRPC(deps Dependencies) *grpc.Server {
+	pool, signer := deps.Pool, deps.Signer
+	srv := grpc.NewServer(grpc.MaxRecvMsgSize(maxRequestBytes), grpc.ChainUnaryInterceptor(translateErrors, auth.Intercept(signer, db.New(pool))))
+	pb.RegisterAccountServiceServer(srv, account.NewService(pool, signer))
+	pb.RegisterCatalogServiceServer(srv, catalog.NewService(db.New(pool)))
+	pb.RegisterLibraryServiceServer(srv, library.NewService(pool))
+	pb.RegisterAdminServiceServer(srv, admin.NewService(pool, resolve.New(deps.Metadata), deps.Metadata, deps.Completer))
+	grpc_health_v1.RegisterHealthServer(srv, &healthServer{pool: pool})
+	reflection.Register(srv)
+	return srv
+}
+
+func NewGateway(ctx context.Context, conn *grpc.ClientConn) (http.Handler, error) {
+	mux := runtime.NewServeMux(
+		runtime.WithMarshalerOption(runtime.MIMEWildcard, &runtime.JSONPb{
+			MarshalOptions:   protojson.MarshalOptions{UseProtoNames: true, EmitDefaultValues: true},
+			UnmarshalOptions: protojson.UnmarshalOptions{DiscardUnknown: true},
+		}),
+		runtime.WithHealthzEndpoint(grpc_health_v1.NewHealthClient(conn)),
+	)
+	for _, register := range []func(context.Context, *runtime.ServeMux, *grpc.ClientConn) error{
+		pb.RegisterAccountServiceHandler, pb.RegisterCatalogServiceHandler, pb.RegisterLibraryServiceHandler, pb.RegisterAdminServiceHandler,
+	} {
+		if err := register(ctx, mux, conn); err != nil {
+			return nil, err
+		}
+	}
+	return http.MaxBytesHandler(mux, maxRequestBytes), nil
+}
+
+type healthServer struct {
+	grpc_health_v1.UnimplementedHealthServer
+	pool *pgxpool.Pool
+}
+
+func (h *healthServer) Check(ctx context.Context, _ *grpc_health_v1.HealthCheckRequest) (*grpc_health_v1.HealthCheckResponse, error) {
+	ctx, cancel := context.WithTimeout(ctx, healthDeadline)
+	defer cancel()
+	if err := h.pool.Ping(ctx); err != nil {
+		log.Printf("health: %v", err)
+		return &grpc_health_v1.HealthCheckResponse{Status: grpc_health_v1.HealthCheckResponse_NOT_SERVING}, nil
+	}
+	return &grpc_health_v1.HealthCheckResponse{Status: grpc_health_v1.HealthCheckResponse_SERVING}, nil
+}
+
+func translateErrors(ctx context.Context, req any, info *grpc.UnaryServerInfo, next grpc.UnaryHandler) (any, error) {
+	if _, ok := ctx.Deadline(); !ok {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, defaultDeadline)
+		defer cancel()
+	}
+	resp, err := next(ctx, req)
+	if err == nil {
+		return resp, nil
+	}
+	if _, ok := status.FromError(err); ok {
+		return nil, err
+	}
+	switch {
+	case errors.Is(err, context.Canceled):
+		return nil, status.Error(codes.Canceled, "canceled")
+	case errors.Is(err, context.DeadlineExceeded):
+		return nil, status.Error(codes.DeadlineExceeded, "deadline exceeded")
+	default:
+		log.Printf("%s: %v", info.FullMethod, err)
+		return nil, status.Error(codes.Internal, "internal error")
+	}
+}

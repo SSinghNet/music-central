@@ -1,0 +1,34 @@
+-- name: PutReview :one
+INSERT INTO reviews (id, user_id, release_id, score, text_markdown)
+VALUES (@id, @user_id, @release_id, @score, @text_markdown)
+ON CONFLICT (user_id, release_id) DO UPDATE
+SET score = excluded.score, text_markdown = excluded.text_markdown, updated_at = now()
+RETURNING id, user_id, release_id, score, text_markdown, created_at, updated_at;
+
+-- name: DeleteUserReleaseReview :execrows
+DELETE FROM reviews WHERE user_id = @user_id AND release_id = @release_id;
+
+-- name: DeleteReview :execrows
+DELETE FROM reviews WHERE id = @id;
+
+-- name: ListReleaseReviews :many
+SELECT id, user_id, release_id, score, text_markdown, created_at, updated_at
+FROM reviews
+WHERE release_id = @release_id
+ORDER BY created_at DESC, id DESC
+LIMIT @row_limit OFFSET @row_offset;
+
+-- name: ListUserReviews :many
+SELECT id, user_id, release_id, score, text_markdown, created_at, updated_at
+FROM reviews
+WHERE user_id = @user_id
+ORDER BY created_at DESC, id DESC
+LIMIT @row_limit OFFSET @row_offset;
+
+-- name: UserChart :many
+SELECT releases.id, reviews.score, (rank() OVER (ORDER BY reviews.score DESC))::integer AS rank
+FROM reviews
+JOIN releases ON releases.id = reviews.release_id
+WHERE reviews.user_id = @user_id AND left(releases.release_date::text, 4) = @year::text
+ORDER BY reviews.score DESC, search_text(releases.title), releases.id
+LIMIT @row_limit OFFSET @row_offset;

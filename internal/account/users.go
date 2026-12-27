@@ -1,0 +1,139 @@
+package account
+
+import (
+	"cmp"
+	"context"
+
+	pb "github.com/SSinghNet/music-contracts/gen/go/music/central/v1"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"github.com/SSinghNet/music-central/internal/api"
+	"github.com/SSinghNet/music-central/internal/auth"
+	"github.com/SSinghNet/music-central/internal/database"
+	"github.com/SSinghNet/music-central/internal/database/db"
+)
+
+type NewUser struct {
+	Username    string
+	Password    string
+	DisplayName string
+	Bio         string
+	Admin       bool
+}
+
+func CreateUser(ctx context.Context, q *db.Queries, user NewUser) (uuid.UUID, error) {
+	username, err := checkUsername(user.Username)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if err := checkPassword("password", user.Password); err != nil {
+		return uuid.Nil, err
+	}
+	displayName, err := api.Text("display_name", cmp.Or(user.DisplayName, username), 1, longestName)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	id := uuid.Must(uuid.NewV7())
+	err = q.InsertUser(ctx, db.InsertUserParams{
+		ID: id, Username: username, DisplayName: displayName, Bio: user.Bio, PasswordHash: auth.HashPassword(user.Password), Admin: user.Admin,
+	})
+	if api.IsUniqueViolation(err) {
+		return uuid.Nil, status.Error(codes.AlreadyExists, "username is taken")
+	}
+	return id, err
+}
+
+func EnsureAdmin(ctx context.Context, pool *pgxpool.Pool, username, password string) (bool, error) {
+	created := false
+	err := database.InTransaction(ctx, pool, func(q *db.Queries) error {
+		if err := q.LockUsers(ctx); err != nil {
+			return err
+		}
+		exists, err := q.AdminExists(ctx)
+		if err != nil || exists {
+			return err
+		}
+		created = true
+		_, err = CreateUser(ctx, q, NewUser{Username: username, Password: password, Admin: true})
+		return err
+	})
+	return created && err == nil, err
+}
+
+type UserChange struct {
+	Username    *string
+	DisplayName *string
+	Password    *string
+	Disabled    *bool
+}
+
+func UpdateUser(ctx context.Context, pool *pgxpool.Pool, id uuid.UUID, change UserChange) error {
+	var err error
+	if change.Username != nil {
+		if *change.Username, err = checkUsername(*change.Username); err != nil {
+			return err
+		}
+	}
+	if change.DisplayName != nil {
+		if *change.DisplayName, err = api.Text("display_name", *change.DisplayName, 1, longestName); err != nil {
+			return err
+		}
+	}
+	if change.Password != nil {
+		if err := checkPassword("password", *change.Password); err != nil {
+			return err
+		}
+	}
+	err = database.InTransaction(ctx, pool, func(q *db.Queries) error {
+		updated, err := q.UpdateUser(ctx, db.UpdateUserParams{ID: id, Username: change.Username, DisplayName: change.DisplayName, Disabled: change.Disabled})
+		if err != nil {
+			return err
+		}
+		if updated == 0 {
+			return api.NotFound("user")
+		}
+		if change.Password != nil {
+			return setPassword(ctx, q, id, *change.Password)
+		}
+		if change.Disabled != nil && *change.Disabled {
+			return q.DeleteUserSessions(ctx, id)
+		}
+		return nil
+	})
+	if api.IsUniqueViolation(err) {
+		return status.Error(codes.AlreadyExists, "username is taken")
+	}
+	return err
+}
+
+func Users(ctx context.Context, q *db.Queries, page api.Page) ([]*pb.User, string, error) {
+	rows, err := q.ListUsers(ctx, db.ListUsersParams{RowLimit: page.LimitWithNext(), RowOffset: page.Offset})
+	if err != nil {
+		return nil, "", err
+	}
+	rows, next := api.Cut(rows, page)
+	var users []*pb.User
+	for _, row := range rows {
+		users = append(users, userMessage(db.GetUserRow(row)))
+	}
+	return users, next, nil
+}
+
+func User(ctx context.Context, q *db.Queries, id uuid.UUID) (*pb.User, error) {
+	row, err := q.GetUser(ctx, id)
+	if err != nil {
+		return nil, api.OrNotFound(err, "user")
+	}
+	return userMessage(row), nil
+}
+
+func userMessage(row db.GetUserRow) *pb.User {
+	return &pb.User{
+		Profile: &pb.Profile{Id: row.ID.String(), Username: row.Username, DisplayName: row.DisplayName, Bio: row.Bio},
+		Admin:   row.Admin, Disabled: row.Disabled, CreatedAt: timestamppb.New(row.CreatedAt),
+	}
+}

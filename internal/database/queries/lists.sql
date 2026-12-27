@@ -1,0 +1,55 @@
+-- name: InsertList :exec
+INSERT INTO lists (id, user_id, name, description) VALUES (@id, @user_id, @name, @description);
+
+-- name: ListExists :one
+SELECT EXISTS (SELECT 1 FROM lists WHERE id = @id);
+
+-- name: LockListOwner :one
+SELECT user_id FROM lists WHERE id = @id FOR UPDATE;
+
+-- name: UpdateList :exec
+UPDATE lists
+SET name = coalesce(sqlc.narg(name), name),
+    description = coalesce(sqlc.narg(description), description)
+WHERE id = @id;
+
+-- name: TouchList :exec
+UPDATE lists SET updated_at = now() WHERE id = @id;
+
+-- name: DeleteList :exec
+DELETE FROM lists WHERE id = @id;
+
+-- name: ListUserListIDs :many
+SELECT id FROM lists WHERE user_id = @user_id ORDER BY updated_at DESC, id DESC LIMIT @row_limit OFFSET @row_offset;
+
+-- name: ListsByID :many
+SELECT lists.id, lists.user_id, lists.name, lists.description, lists.created_at, lists.updated_at,
+       (SELECT count(*) FROM list_items WHERE list_items.list_id = lists.id)::integer AS item_count
+FROM lists
+WHERE lists.id = ANY(@ids::uuid[]);
+
+-- name: ListItems :many
+SELECT id, release_id, position FROM list_items WHERE list_id = @list_id ORDER BY position LIMIT @row_limit OFFSET @row_offset;
+
+-- name: GetListItem :one
+SELECT id, release_id, position FROM list_items WHERE id = @id AND list_id = @list_id;
+
+-- name: CountListItems :one
+SELECT count(*)::integer FROM list_items WHERE list_id = @list_id;
+
+-- name: InsertListItem :exec
+INSERT INTO list_items (id, list_id, release_id, position) VALUES (@id, @list_id, @release_id, @position);
+
+-- name: DeleteListItem :exec
+DELETE FROM list_items WHERE id = @id;
+
+-- name: SetListItemPosition :exec
+UPDATE list_items SET position = @position WHERE id = @id;
+
+-- name: ShiftListItems :exec
+UPDATE list_items
+SET position = position + @shift_by::integer
+WHERE list_id = @list_id AND position BETWEEN @first_position::integer AND @last_position::integer;
+
+-- name: DeferConstraints :exec
+SET CONSTRAINTS ALL DEFERRED;
