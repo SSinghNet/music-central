@@ -3,6 +3,7 @@ package images
 import (
 	"cmp"
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"net"
@@ -15,15 +16,19 @@ import (
 )
 
 const (
-	userAgent    = "music-central/0.1 ( https://github.com/SSinghNet/music-central )"
-	fetchTimeout = 25 * time.Second
-	dialTimeout  = 5 * time.Second
-	defaultPause = time.Minute
-	longestPause = 10 * time.Minute
+	userAgent     = "music-central/0.1 ( https://github.com/SSinghNet/music-central )"
+	fetchTimeout  = 25 * time.Second
+	dialTimeout   = 5 * time.Second
+	defaultPause  = time.Minute
+	mostRedirects = 10
+	longestPause  = 10 * time.Minute
 )
 
 var (
 	errPrivateAddress = errors.New("the address is not on the public internet")
+	errRedirects      = errors.New("the address redirects too many times or to an address that is not http or https")
+	errNoHost         = errors.New("there is no such host")
+	errNotHTTPS       = errors.New("the server does not speak https at this address")
 	reserved          = prefixes("0.0.0.0/8", "100.64.0.0/10", "192.0.0.0/24", "192.0.2.0/24", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "240.0.0.0/4",
 		"64:ff9b::/96", "64:ff9b:1::/48", "100::/64", "2001::/23", "2001:db8::/32", "2002::/16", "fec0::/10")
 )
@@ -45,7 +50,7 @@ func NewFetcher(allowed func(netip.AddrPort) bool) *Fetcher {
 		}
 		return nil
 	}}
-	return &Fetcher{http: &http.Client{Timeout: fetchTimeout, Transport: &http.Transport{
+	return &Fetcher{http: &http.Client{Timeout: fetchTimeout, CheckRedirect: checkRedirect, Transport: &http.Transport{
 		DialContext: dialer.DialContext, TLSHandshakeTimeout: dialTimeout, ForceAttemptHTTP2: true, MaxIdleConnsPerHost: 2, IdleConnTimeout: time.Minute,
 	}}}
 }
@@ -82,11 +87,8 @@ func (f *Fetcher) fetch(ctx context.Context, address string) ([]byte, error) {
 	req.Header.Set("User-Agent", userAgent)
 	req.Header.Set("Accept", "image/jpeg, image/png, image/webp, image/gif")
 	resp, err := f.http.Do(req)
-	if errors.Is(err, errPrivateAddress) {
-		return nil, errPrivateAddress
-	}
 	if err != nil {
-		return nil, &TemporaryError{Cause: err}
+		return nil, connectionError(err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
@@ -97,6 +99,30 @@ func (f *Fetcher) fetch(ctx context.Context, address string) ([]byte, error) {
 		return nil, &TemporaryError{Cause: err}
 	}
 	return data, err
+}
+
+func checkRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) >= mostRedirects || CheckURL(req.URL.String()) != nil {
+		return errRedirects
+	}
+	return nil
+}
+
+func connectionError(err error) error {
+	for _, permanent := range []error{errPrivateAddress, errRedirects} {
+		if errors.Is(err, permanent) {
+			return permanent
+		}
+	}
+	var lookup *net.DNSError
+	if errors.As(err, &lookup) && lookup.IsNotFound {
+		return errNoHost
+	}
+	var record tls.RecordHeaderError
+	if errors.As(err, &record) || errors.Is(err, http.ErrSchemeMismatch) {
+		return errNotHTTPS
+	}
+	return &TemporaryError{Cause: err}
 }
 
 func statusError(resp *http.Response) error {

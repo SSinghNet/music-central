@@ -13,6 +13,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/SSinghNet/music-central/internal/api"
 	"github.com/SSinghNet/music-central/internal/database"
 	"github.com/SSinghNet/music-central/internal/database/db"
 )
@@ -42,6 +43,7 @@ func NewWorker(library *Library, metadata metadatav1.MetadataServiceClient, timi
 }
 
 func (w *Worker) Run(ctx context.Context) {
+	pausedUntil := map[string]time.Time{}
 	for ctx.Err() == nil {
 		busy := false
 		for _, step := range []struct {
@@ -50,6 +52,9 @@ func (w *Worker) Run(ctx context.Context) {
 		}{
 			{"cover", w.FetchOneCover}, {"cover retry", w.RetryOneCover}, {"artist photo", w.FetchOneArtistImage}, {"cleanup", w.library.deleteOneUnused},
 		} {
+			if time.Now().Before(pausedUntil[step.name]) {
+				continue
+			}
 			worked, err := step.work(ctx)
 			if err != nil && ctx.Err() == nil {
 				log.Printf("images: %s: %v", step.name, err)
@@ -57,7 +62,7 @@ func (w *Worker) Run(ctx context.Context) {
 			busy = busy || (worked && err == nil)
 			var temporary *TemporaryError
 			if errors.As(err, &temporary) {
-				wait(ctx, temporary.Pause)
+				pausedUntil[step.name] = time.Now().Add(temporary.Pause)
 			}
 		}
 		if !busy {
@@ -88,6 +93,9 @@ func (w *Worker) FetchOneCover(ctx context.Context) (bool, error) {
 			return err
 		}
 		if covered, err := q.HasCover(ctx, id); err != nil || covered {
+			return err
+		}
+		if parked, err := q.HasMissingCoverItem(ctx, &id); err != nil || parked {
 			return err
 		}
 		item := uuid.Must(uuid.NewV7())
@@ -137,8 +145,14 @@ func (w *Worker) copyCover(ctx context.Context, releaseID uuid.UUID) error {
 		if _, err := q.LockRelease(ctx, releaseID); err != nil {
 			return err
 		}
-		if _, err := AddCover(ctx, q, releaseID, fromCoverArchive, key, false); err != nil {
+		copied, err := q.HasCoverFrom(ctx, db.HasCoverFromParams{ReleaseID: releaseID, Source: fromCoverArchive})
+		if err != nil {
 			return err
+		}
+		if !copied {
+			if _, err := AddCover(ctx, q, releaseID, fromCoverArchive, key, false); err != nil {
+				return err
+			}
 		}
 		return q.CoverHandled(ctx, releaseID)
 	})
@@ -222,7 +236,7 @@ func SetArtistImageSource(ctx context.Context, q *db.Queries, id uuid.UUID, arti
 }
 
 func recordAttempt(ctx context.Context, q *db.Queries, itemID uuid.UUID, cause error) error {
-	return q.InsertPendingAttempt(ctx, db.InsertPendingAttemptParams{PendingItemID: itemID, AttemptedAt: time.Now(), Error: cause.Error()})
+	return q.InsertPendingAttempt(ctx, db.InsertPendingAttemptParams{PendingItemID: itemID, AttemptedAt: time.Now(), Error: api.Printable(cause.Error())})
 }
 
 func isTemporary(ctx context.Context, err error) bool {

@@ -114,6 +114,7 @@ func TestAdminCovers(t *testing.T) {
 	second := api.Expect(200, "POST", covers, admin, object{"upload_id": api.upload(admin, imagestest.PNG(t, 9, 9, color.White))})
 	equal(t, "second is shown", second.Get("cover.shown"), false)
 	third := api.Expect(200, "POST", covers, admin, object{"url": source.URL + "/cover", "shown": true})
+	equal(t, "third is shown", third.Get("cover.shown"), true)
 	shown := func(want Response) {
 		t.Helper()
 		equal(t, "release cover", api.Expect(200, "GET", "/v1/releases/"+release, "", nil).Text("release.cover_url"), want.Text("cover.url"))

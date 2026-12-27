@@ -68,11 +68,7 @@ func (l *Library) SaveUpload(ctx context.Context, kind Kind, userID, uploadID uu
 	case err != nil:
 		return "", &TemporaryError{Cause: err}
 	}
-	saved, err := l.save(ctx, kind, data)
-	if err != nil {
-		return "", err
-	}
-	return saved, Discard(ctx, l.queries, key)
+	return l.save(ctx, kind, data)
 }
 
 func (l *Library) SaveURL(ctx context.Context, kind Kind, address string) (string, error) {
@@ -93,9 +89,13 @@ func (e *RejectedError) Error() string { return e.Cause.Error() }
 func (e *RejectedError) Unwrap() error { return e.Cause }
 
 func (l *Library) save(ctx context.Context, kind Kind, data []byte) (string, error) {
-	converted, err := convert(data)
+	converted, err := convert(ctx, data)
+	var rejected *RejectedError
+	if errors.As(err, &rejected) {
+		return "", err
+	}
 	if err != nil {
-		return "", &RejectedError{err}
+		return "", &TemporaryError{Cause: err}
 	}
 	key := publicPrefix + string(kind) + "/" + uuid.NewString() + ".jpg"
 	if err := l.queries.PutUnusedImage(ctx, db.PutUnusedImageParams{ObjectKey: key, DelaySeconds: unusedLifetime.Seconds()}); err != nil {
@@ -132,6 +132,9 @@ func AddCover(ctx context.Context, q *db.Queries, releaseID uuid.UUID, source, k
 	}
 	if show {
 		if err := q.HideCovers(ctx, releaseID); err != nil {
+			return id, err
+		}
+		if _, err := q.ShowCover(ctx, db.ShowCoverParams{ID: id, ReleaseID: releaseID}); err != nil {
 			return id, err
 		}
 	}

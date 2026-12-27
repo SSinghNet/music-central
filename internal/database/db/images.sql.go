@@ -194,6 +194,33 @@ func (q *Queries) HasCover(ctx context.Context, releaseID uuid.UUID) (bool, erro
 	return exists, err
 }
 
+const hasCoverFrom = `-- name: HasCoverFrom :one
+SELECT EXISTS (SELECT 1 FROM covers WHERE release_id = $1 AND source = $2)
+`
+
+type HasCoverFromParams struct {
+	ReleaseID uuid.UUID
+	Source    string
+}
+
+func (q *Queries) HasCoverFrom(ctx context.Context, arg HasCoverFromParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasCoverFrom, arg.ReleaseID, arg.Source)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const hasMissingCoverItem = `-- name: HasMissingCoverItem :one
+SELECT EXISTS (SELECT 1 FROM pending_items WHERE release_id = $1 AND kind = 'missing_cover')
+`
+
+func (q *Queries) HasMissingCoverItem(ctx context.Context, releaseID *uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, hasMissingCoverItem, releaseID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const hideCovers = `-- name: HideCovers :exec
 UPDATE covers SET shown = false WHERE release_id = $1 AND shown
 `
@@ -395,7 +422,7 @@ func (q *Queries) ResolveMissingCover(ctx context.Context, releaseID *uuid.UUID)
 }
 
 const setArtistImage = `-- name: SetArtistImage :execrows
-UPDATE artists SET image_key = $1, image_due_at = NULL WHERE id = $2 AND image_source_url = $3
+UPDATE artists SET image_key = $1, image_due_at = NULL WHERE id = $2 AND image_source_url = $3 AND image_key = ''
 `
 
 type SetArtistImageParams struct {

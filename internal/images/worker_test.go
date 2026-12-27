@@ -5,6 +5,7 @@ import (
 	"image/color"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -255,5 +256,58 @@ func TestArtistPhotoIsReplacedWithItsCredit(t *testing.T) {
 	h.Run(ctx)
 	if code, _, _ := imagestest.Get(t, first.GetImageUrl()); code == 200 {
 		t.Error("the replaced photo is still served")
+	}
+}
+
+func (h *harness) together(work func(context.Context) (bool, error)) {
+	h.t.Helper()
+	var group sync.WaitGroup
+	for range 2 {
+		group.Go(func() {
+			if _, err := work(h.t.Context()); err != nil {
+				h.t.Error(err)
+			}
+		})
+	}
+	group.Wait()
+}
+
+func TestTwoWorkersOnOneReleaseLeaveOneResult(t *testing.T) {
+	h := start(t)
+	h.album(h.coverURL)
+	h.together(h.FetchOneCover)
+	if got := databasetest.Count(t, h.pool, "covers"); got != 1 {
+		t.Errorf("covers = %d", got)
+	}
+	h.album(h.coverURL)
+	h.answer.Store(http.StatusNotFound)
+	h.together(h.FetchOneCover)
+	if got := databasetest.Count(t, h.pool, "pending_items"); got != 1 {
+		t.Errorf("pending items = %d", got)
+	}
+}
+
+func TestTwoWorkersOnOneArtistLoseNoImage(t *testing.T) {
+	h := start(t)
+	h.change(func(ctx context.Context, q *db.Queries) error {
+		id, err := q.UpsertArtist(ctx, db.UpsertArtistParams{ID: uuid.New(), MusicbrainzID: uuid.New(), Name: "Artist"})
+		if err != nil {
+			return err
+		}
+		return images.SetArtistImageSource(ctx, q, id, &metadatav1.Artist{ImageUrl: h.coverURL})
+	})
+	h.together(h.FetchOneArtistImage)
+	if saved, unused := int(h.requested.Load()), databasetest.Count(t, h.pool, "unused_images"); unused != saved-1 {
+		t.Errorf("saved %d images, and %d are listed as unused", saved, unused)
+	}
+}
+
+func TestUnprintableErrorsAreStillRecorded(t *testing.T) {
+	h := start(t)
+	h.album("")
+	h.metadata.err = status.Error(codes.NotFound, "a\x00b\xff")
+	h.step(h.FetchOneCover, true)
+	if item := databasetest.PendingItems(t, h.pool)[0]; len(item.Attempts) != 1 {
+		t.Errorf("pending = %+v", item)
 	}
 }

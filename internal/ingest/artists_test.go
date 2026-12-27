@@ -100,3 +100,30 @@ func TestArtistPhotoSurvivesAGap(t *testing.T) {
 		t.Errorf("after the photo was removed = %q", got)
 	}
 }
+
+func TestArtistBioSurvivesAGap(t *testing.T) {
+	h := start(t)
+	h.timing.ArtistRetry = 0
+	h.consume(TopicReleases, "event-1", scraped(nil))
+	credits, err := h.queries.ReleaseCredits(t.Context(), []uuid.UUID{h.releaseID()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	save := func(artist *metadatav1.Artist) string {
+		if err := saveArtistDetails(t.Context(), h.queries, credits[0].ArtistID, "Artist", artist); err != nil {
+			t.Fatal(err)
+		}
+		saved, err := h.queries.GetArtist(t.Context(), credits[0].ArtistID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return saved.BioText + "|" + saved.BioLicense
+	}
+	save(&metadatav1.Artist{Bio: &metadatav1.SourcedText{Text: "A band.", License: "CC"}})
+	if got := save(&metadatav1.Artist{UnavailableSources: []metadatav1.Source{metadatav1.Source_SOURCE_WIKIPEDIA}}); got != "A band.|CC" {
+		t.Errorf("after a gap = %q", got)
+	}
+	if got := save(&metadatav1.Artist{}); got != "|" {
+		t.Errorf("after the bio was removed = %q", got)
+	}
+}

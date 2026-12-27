@@ -2,6 +2,7 @@ package images
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"image"
@@ -9,6 +10,8 @@ import (
 	_ "image/gif"
 	"image/jpeg"
 	_ "image/png"
+	"io"
+	"time"
 
 	"golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
@@ -16,22 +19,53 @@ import (
 
 const (
 	MaxBytes      = 20 << 20
-	maxPixels     = 50_000_000
+	maxPixels     = 25_000_000
 	longestSide   = 1200
 	storedQuality = 92
 	storedType    = "image/jpeg"
-	atOnce        = 2
+	convertTime   = 15 * time.Second
 )
 
 var (
 	ErrNotAnImage = errors.New("the file is not a JPEG, PNG, WebP or GIF image")
-	converting    = make(chan struct{}, atOnce)
+	errTooSlow    = errors.New("the image takes too long to read")
+	converting    = make(chan struct{}, 1)
 )
 
-func convert(data []byte) ([]byte, error) {
-	converting <- struct{}{}
-	defer func() { <-converting }()
+type cancellableReader struct {
+	ctx  context.Context
+	data io.Reader
+}
 
+func (r cancellableReader) Read(into []byte) (int, error) {
+	if err := r.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return r.data.Read(into)
+}
+
+func convert(ctx context.Context, data []byte) ([]byte, error) {
+	select {
+	case converting <- struct{}{}:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	defer func() { <-converting }()
+	limited, cancel := context.WithTimeout(ctx, convertTime)
+	defer cancel()
+	converted, err := convertWithin(limited, data)
+	switch {
+	case ctx.Err() != nil:
+		return nil, ctx.Err()
+	case err != nil && limited.Err() != nil:
+		return nil, &RejectedError{errTooSlow}
+	case err != nil:
+		return nil, &RejectedError{err}
+	}
+	return converted, nil
+}
+
+func convertWithin(ctx context.Context, data []byte) ([]byte, error) {
 	config, format, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil || config.Width < 1 || config.Height < 1 {
 		return nil, ErrNotAnImage
@@ -39,7 +73,7 @@ func convert(data []byte) ([]byte, error) {
 	if int64(config.Width)*int64(config.Height) > maxPixels {
 		return nil, fmt.Errorf("the image has over %d million pixels", maxPixels/1_000_000)
 	}
-	source, _, err := image.Decode(bytes.NewReader(data))
+	source, _, err := image.Decode(cancellableReader{ctx, bytes.NewReader(data)})
 	if err != nil {
 		return nil, ErrNotAnImage
 	}

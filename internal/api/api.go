@@ -162,3 +162,7 @@ func Duration(milliseconds *int64) *durationpb.Duration {
 	}
 	return durationpb.New(time.Duration(*milliseconds) * time.Millisecond)
 }
+
+func Printable(text string) string {
+	return strings.ToValidUTF8(strings.ReplaceAll(text, "\x00", ""), "?")
+}

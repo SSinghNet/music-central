@@ -2,12 +2,15 @@ package images
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
+	"errors"
 	"image"
 	"image/color"
 	"image/jpeg"
 	"image/png"
 	"testing"
+	"time"
 )
 
 func encodePNG(t *testing.T, picture image.Image) []byte {
@@ -32,7 +35,7 @@ func TestConvertLimitsTheLongestSide(t *testing.T) {
 	for _, test := range []struct{ width, height, wantWidth, wantHeight int }{
 		{2400, 2400, 1200, 1200}, {2400, 1200, 1200, 600}, {600, 2400, 300, 1200}, {500, 400, 500, 400}, {5000, 1, 1200, 1},
 	} {
-		got, err := convert(encodePNG(t, image.NewGray(image.Rect(0, 0, test.width, test.height))))
+		got, err := convert(t.Context(), encodePNG(t, image.NewGray(image.Rect(0, 0, test.width, test.height))))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -43,7 +46,7 @@ func TestConvertLimitsTheLongestSide(t *testing.T) {
 }
 
 func TestConvertPutsTransparentImagesOnWhite(t *testing.T) {
-	got, err := convert(encodePNG(t, image.NewNRGBA(image.Rect(0, 0, 8, 8))))
+	got, err := convert(t.Context(), encodePNG(t, image.NewNRGBA(image.Rect(0, 0, 8, 8))))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +61,7 @@ func TestConvertRejectsWhatItCannotShow(t *testing.T) {
 	binary.BigEndian.PutUint32(huge[20:], 100_000)
 	whole := encodePNG(t, image.NewGray(image.Rect(0, 0, 100, 100)))
 	for name, data := range map[string][]byte{"nothing": nil, "text": []byte("<html></html>"), "huge": huge, "cut off": whole[:len(whole)/2]} {
-		if _, err := convert(data); err == nil {
+		if _, err := convert(t.Context(), data); err == nil {
 			t.Errorf("%s was accepted", name)
 		}
 	}
@@ -85,7 +88,7 @@ func TestConvertTurnsPhotosUprightAndDropsTheirMetadata(t *testing.T) {
 	for orientation, corner := range map[byte]image.Point{
 		1: {4, 4}, 2: {60, 4}, 3: {60, 28}, 4: {4, 28}, 5: {4, 4}, 6: {28, 4}, 7: {28, 60}, 8: {4, 60},
 	} {
-		got, err := convert(withOrientation(t, picture, orientation))
+		got, err := convert(t.Context(), withOrientation(t, picture, orientation))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -109,4 +112,39 @@ func FuzzOrientation(f *testing.F) {
 			t.Errorf("orientation = %d", got)
 		}
 	})
+}
+
+func manyScans(scans int) []byte {
+	out := []byte{0xFF, 0xD8, 0xFF, 0xC2, 0, 11, 8, 0x13, 0x88, 0x13, 0x88, 1, 1, 0x11, 0}
+	table := make([]byte, 17)
+	table[0], table[1] = 0x10, 1
+	out = append(append(out, 0xFF, 0xC4, 0, 20), append(table, 0xE0)...)
+	for range scans {
+		out = append(out, 0xFF, 0xDA, 0, 8, 1, 1, 0, 1, 63, 0)
+		out = append(out, make([]byte, 60)...)
+	}
+	return append(out, 0xFF, 0xD9)
+}
+
+func TestConvertStopsWhenItsCallerDoes(t *testing.T) {
+	if _, err := convert(t.Context(), manyScans(1)); err != nil {
+		t.Fatalf("one scan = %v", err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+	defer cancel()
+	started := time.Now()
+	if _, err := convert(ctx, manyScans(100_000)); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("many scans = %v", err)
+	}
+	if took := time.Since(started); took > 10*time.Second {
+		t.Errorf("stopped after %v", took)
+	}
+
+	converting <- struct{}{}
+	defer func() { <-converting }()
+	waiting, stop := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer stop()
+	if _, err := convert(waiting, nil); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("waiting for a turn = %v", err)
+	}
 }

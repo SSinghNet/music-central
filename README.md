@@ -31,7 +31,9 @@ After 10 failed logins, a username is blocked from logging in until 15 minutes a
 | `IMAGES_URL` | Public address of the bucket, or of a CDN in front of it. Required with `S3_BUCKET` |
 | `S3_SET_UP_BUCKET` | `true` creates the bucket at startup, makes `images/` public and allows uploads from any site. For local use |
 
-A bucket set up by hand must let anyone read `images/`, but not `uploads/`, and its CORS rules must allow `PUT` from the web app.
+A bucket set up by hand must let anyone read `images/`, but not `uploads/`, and its CORS rules must allow `PUT` with the `Content-Type` header from the web app. The key needs to read, write and delete objects and to list the bucket. Without listing, AWS reports a missing upload as an outage.
+
+Images are converted one at a time. A hostile file can use several hundred MB of memory, so leave room for that.
 
 ## Upload an image
 

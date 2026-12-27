@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/SSinghNet/music-central/internal/api"
 	"github.com/SSinghNet/music-central/internal/database"
 	"github.com/SSinghNet/music-central/internal/database/db"
 	"github.com/SSinghNet/music-central/internal/resolve"
@@ -175,7 +176,7 @@ func (w *Worker) parkMalformed(ctx context.Context, topic, key string, value []b
 	var err error
 	for _, payload := range storablePayloads(value) {
 		err = database.InTransaction(ctx, w.pool, func(q *db.Queries) error {
-			created, err := q.ParkMalformed(ctx, db.ParkMalformedParams{ID: id, Topic: topic, MessageKey: printable(key), Payload: payload})
+			created, err := q.ParkMalformed(ctx, db.ParkMalformedParams{ID: id, Topic: topic, MessageKey: api.Printable(key), Payload: payload})
 			if err != nil || created == 0 {
 				return err
 			}
@@ -201,7 +202,7 @@ func parkWithoutScore(ctx context.Context, q *db.Queries, m *message, releaseID 
 }
 
 func recordAttempt(ctx context.Context, q *db.Queries, itemID uuid.UUID, cause error) error {
-	return q.InsertPendingAttempt(ctx, db.InsertPendingAttemptParams{PendingItemID: itemID, AttemptedAt: time.Now(), Error: printable(cause.Error())})
+	return q.InsertPendingAttempt(ctx, db.InsertPendingAttemptParams{PendingItemID: itemID, AttemptedAt: time.Now(), Error: api.Printable(cause.Error())})
 }
 
 func isDataException(err error) bool {

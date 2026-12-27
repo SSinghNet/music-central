@@ -76,6 +76,12 @@ WHERE release_id = @release_id AND kind = 'missing_cover' AND status IN ('retryi
 -- name: HasCover :one
 SELECT EXISTS (SELECT 1 FROM covers WHERE release_id = @release_id);
 
+-- name: HasCoverFrom :one
+SELECT EXISTS (SELECT 1 FROM covers WHERE release_id = @release_id AND source = @source);
+
+-- name: HasMissingCoverItem :one
+SELECT EXISTS (SELECT 1 FROM pending_items WHERE release_id = @release_id AND kind = 'missing_cover');
+
 -- name: InsertCover :exec
 INSERT INTO covers (id, release_id, source, object_key) VALUES (@id, @release_id, @source, @object_key);
 
@@ -127,7 +133,7 @@ WHERE id = (
 RETURNING id, name, image_source_url;
 
 -- name: SetArtistImage :execrows
-UPDATE artists SET image_key = @image_key, image_due_at = NULL WHERE id = @id AND image_source_url = @image_source_url;
+UPDATE artists SET image_key = @image_key, image_due_at = NULL WHERE id = @id AND image_source_url = @image_source_url AND image_key = '';
 
 -- name: ArtistImageHandled :exec
 UPDATE artists SET image_due_at = NULL WHERE id = @id AND image_source_url = @image_source_url;

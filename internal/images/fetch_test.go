@@ -2,6 +2,7 @@ package images
 
 import (
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -66,5 +67,28 @@ func TestFetchTellsOutagesFromMissingImages(t *testing.T) {
 		if err == nil || errors.As(err, &temporary) != want.temporary || (temporary != nil && temporary.Pause != want.pause) {
 			t.Errorf("%s = %v", path, err)
 		}
+	}
+}
+
+func TestAddressesThatCannotWorkAreNotTemporary(t *testing.T) {
+	var server *httptest.Server
+	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		target := server.URL + "/loop"
+		if r.URL.Path == "/scheme" {
+			target = "ftp://example.com/a"
+		}
+		http.Redirect(w, r, target, http.StatusFound)
+	}))
+	defer server.Close()
+	fetcher := NewFetcher(func(netip.AddrPort) bool { return true })
+	for address, want := range map[string]error{
+		server.URL + "/loop": errRedirects, server.URL + "/scheme": errRedirects, "https://" + server.Listener.Addr().String(): errNotHTTPS,
+	} {
+		if _, err := fetcher.fetch(t.Context(), address); !errors.Is(err, want) {
+			t.Errorf("%s = %v, want %v", address, err, want)
+		}
+	}
+	if err := connectionError(&net.DNSError{IsNotFound: true}); !errors.Is(err, errNoHost) {
+		t.Errorf("missing host = %v", err)
 	}
 }
