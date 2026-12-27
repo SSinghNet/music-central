@@ -70,10 +70,19 @@ func (s *Service) Login(ctx context.Context, req *pb.LoginRequest) (*pb.LoginRes
 	if !ok {
 		return nil, errLogin
 	}
-	if err := s.queries.DeleteExpiredRefreshTokens(ctx, user.ID); err != nil {
-		return nil, err
-	}
-	tokens, err := s.issue(ctx, s.queries, user.ID, uuid.Must(uuid.NewV7()))
+	var tokens *pb.Tokens
+	err = database.InTransaction(ctx, s.pool, func(q *db.Queries) error {
+		if _, err := q.LockUserWithPassword(ctx, db.LockUserWithPasswordParams(user)); errors.Is(err, pgx.ErrNoRows) {
+			return errLogin
+		} else if err != nil {
+			return err
+		}
+		if err := q.DeleteExpiredRefreshTokens(ctx, user.ID); err != nil {
+			return err
+		}
+		tokens, err = s.issue(ctx, q, user.ID, uuid.Must(uuid.NewV7()))
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -88,6 +97,11 @@ func (s *Service) RefreshToken(ctx context.Context, req *pb.RefreshTokenRequest)
 	var tokens *pb.Tokens
 	reused := false
 	err := database.InTransaction(ctx, s.pool, func(q *db.Queries) error {
+		if _, err := q.LockTokenOwner(ctx, hash); errors.Is(err, pgx.ErrNoRows) {
+			return errRefresh
+		} else if err != nil {
+			return err
+		}
 		found, err := q.LockValidRefreshToken(ctx, hash)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return errRefresh
@@ -118,7 +132,13 @@ func (s *Service) Logout(ctx context.Context, req *pb.LogoutRequest) (*pb.Logout
 	if req.GetRefreshToken() == "" {
 		return nil, api.Invalid("refresh_token", "is required")
 	}
-	return &pb.LogoutResponse{}, s.queries.DeleteSessionByToken(ctx, auth.HashRefreshToken(req.GetRefreshToken()))
+	hash := auth.HashRefreshToken(req.GetRefreshToken())
+	return &pb.LogoutResponse{}, database.InTransaction(ctx, s.pool, func(q *db.Queries) error {
+		if _, err := q.LockTokenOwner(ctx, hash); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		return q.DeleteSessionByToken(ctx, hash)
+	})
 }
 
 func (s *Service) GetMe(ctx context.Context, _ *pb.GetMeRequest) (*pb.GetMeResponse, error) {
@@ -178,6 +198,11 @@ func (s *Service) ChangePassword(ctx context.Context, req *pb.ChangePasswordRequ
 		return nil, api.Invalid("current_password", "is wrong")
 	}
 	return &pb.ChangePasswordResponse{}, database.InTransaction(ctx, s.pool, func(q *db.Queries) error {
+		if _, err := q.LockUserWithPassword(ctx, db.LockUserWithPasswordParams{ID: user.ID, PasswordHash: hash}); errors.Is(err, pgx.ErrNoRows) {
+			return api.Invalid("current_password", "is wrong")
+		} else if err != nil {
+			return err
+		}
 		return setPassword(ctx, q, user.ID, req.GetNewPassword())
 	})
 }

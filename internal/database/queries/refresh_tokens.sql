@@ -2,6 +2,12 @@
 INSERT INTO refresh_tokens (token_hash, user_id, session_id, expires_at)
 VALUES (@token_hash, @user_id, @session_id, @expires_at);
 
+-- name: LockTokenOwner :one
+SELECT id
+FROM users
+WHERE id = (SELECT refresh_tokens.user_id FROM refresh_tokens WHERE refresh_tokens.token_hash = @token_hash)
+FOR NO KEY UPDATE;
+
 -- name: LockValidRefreshToken :one
 SELECT refresh_tokens.user_id, refresh_tokens.session_id, (refresh_tokens.used_at IS NOT NULL)::boolean AS used
 FROM refresh_tokens

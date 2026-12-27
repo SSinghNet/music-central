@@ -17,6 +17,9 @@ SELECT admin FROM users WHERE id = @id AND NOT disabled;
 -- name: ActiveUserCredentials :one
 SELECT id, password_hash FROM users WHERE lower(username) = lower(@username) AND NOT disabled;
 
+-- name: LockUserWithPassword :one
+SELECT id FROM users WHERE id = @id AND password_hash = @password_hash AND NOT disabled FOR NO KEY UPDATE;
+
 -- name: PasswordHash :one
 SELECT password_hash FROM users WHERE id = @id;
 

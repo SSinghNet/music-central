@@ -155,6 +155,22 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUse
 	return items, nil
 }
 
+const lockUserWithPassword = `-- name: LockUserWithPassword :one
+SELECT id FROM users WHERE id = $1 AND password_hash = $2 AND NOT disabled FOR NO KEY UPDATE
+`
+
+type LockUserWithPasswordParams struct {
+	ID           uuid.UUID
+	PasswordHash string
+}
+
+func (q *Queries) LockUserWithPassword(ctx context.Context, arg LockUserWithPasswordParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockUserWithPassword, arg.ID, arg.PasswordHash)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const lockUsers = `-- name: LockUsers :exec
 LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE
 `

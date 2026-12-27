@@ -71,6 +71,20 @@ func (q *Queries) InsertRefreshToken(ctx context.Context, arg InsertRefreshToken
 	return err
 }
 
+const lockTokenOwner = `-- name: LockTokenOwner :one
+SELECT id
+FROM users
+WHERE id = (SELECT refresh_tokens.user_id FROM refresh_tokens WHERE refresh_tokens.token_hash = $1)
+FOR NO KEY UPDATE
+`
+
+func (q *Queries) LockTokenOwner(ctx context.Context, tokenHash []byte) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockTokenOwner, tokenHash)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const lockValidRefreshToken = `-- name: LockValidRefreshToken :one
 SELECT refresh_tokens.user_id, refresh_tokens.session_id, (refresh_tokens.used_at IS NOT NULL)::boolean AS used
 FROM refresh_tokens
