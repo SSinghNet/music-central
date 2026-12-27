@@ -1,5 +1,5 @@
 -- name: AdminListPendingItems :many
-SELECT id, kind, status, topic, message_key, payload, release_id, retry_count, next_retry_at, created_at
+SELECT id, kind, status, topic, message_key, payload, malformed, release_id, retry_count, next_retry_at, created_at
 FROM pending_items
 WHERE (cardinality(@kinds::text[]) = 0 OR kind = ANY(@kinds::text[]))
   AND (cardinality(@statuses::text[]) = 0 OR status = ANY(@statuses::text[]))
@@ -12,12 +12,12 @@ ORDER BY created_at DESC, id DESC
 LIMIT @row_limit OFFSET @row_offset;
 
 -- name: AdminGetPendingItem :one
-SELECT id, kind, status, topic, message_key, payload, release_id, retry_count, next_retry_at, created_at
+SELECT id, kind, status, topic, message_key, payload, malformed, release_id, retry_count, next_retry_at, created_at
 FROM pending_items
 WHERE id = @id;
 
 -- name: AdminLockPendingItem :one
-SELECT id, kind, status, topic, message_key, payload, release_id, retry_count, next_retry_at, created_at
+SELECT id, kind, status, topic, message_key, payload, malformed, release_id, retry_count, next_retry_at, created_at
 FROM pending_items
 WHERE id = @id
 FOR UPDATE;

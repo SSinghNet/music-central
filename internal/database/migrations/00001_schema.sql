@@ -24,8 +24,11 @@ CREATE TABLE artists (
     bio_source_url text NOT NULL DEFAULT '',
     bio_license text NOT NULL DEFAULT '',
     image_key text NOT NULL DEFAULT '',
+    details_due_at timestamptz DEFAULT now(),
     created_at timestamptz NOT NULL DEFAULT now()
 );
+
+CREATE INDEX artists_details_due_idx ON artists (details_due_at) WHERE details_due_at IS NOT NULL;
 
 CREATE TABLE artist_links (
     artist_id uuid NOT NULL REFERENCES artists ON DELETE CASCADE,
@@ -225,6 +228,7 @@ CREATE TABLE pending_items (
     topic text NOT NULL DEFAULT '',
     message_key text NOT NULL DEFAULT '',
     payload jsonb,
+    malformed boolean NOT NULL DEFAULT false,
     release_id uuid REFERENCES releases ON DELETE CASCADE,
     retry_count integer NOT NULL DEFAULT 0,
     next_retry_at timestamptz,
@@ -232,6 +236,7 @@ CREATE TABLE pending_items (
     CHECK ((status = 'retrying') = (next_retry_at IS NOT NULL))
 );
 
+CREATE UNIQUE INDEX pending_items_message_key ON pending_items (topic, message_key) WHERE topic <> '' AND NOT malformed;
 CREATE INDEX pending_items_retry_idx ON pending_items (next_retry_at) WHERE status = 'retrying';
 CREATE INDEX pending_items_release_idx ON pending_items (release_id);
 

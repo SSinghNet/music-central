@@ -17,6 +17,7 @@ type PendingItem struct {
 	Topic       string
 	MessageKey  string
 	Payload     []byte
+	Malformed   bool
 	ReleaseID   *uuid.UUID
 	RetryCount  int32
 	NextRetryAt *time.Time

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -65,10 +66,20 @@ func run() error {
 		return err
 	}
 	defer metadataConn.Close()
-	grpcSrv := server.NewGRPC(server.Dependencies{
-		Pool: db, Signer: signer, Metadata: metadatav1.NewMetadataServiceClient(metadataConn),
-		Completer: ingest.Completer{LegacyReviewer: os.Getenv("LEGACY_REVIEWER")},
-	})
+	metadata := metadatav1.NewMetadataServiceClient(metadataConn)
+	completer := ingest.Completer{LegacyReviewer: os.Getenv("LEGACY_REVIEWER")}
+	deps := server.Dependencies{Pool: db, Signer: signer, Metadata: metadata, Completer: completer}
+	var brokers []string
+	if list := os.Getenv("KAFKA_BROKERS"); list != "" {
+		brokers = strings.Split(list, ",")
+		lag, err := ingest.NewLag(brokers)
+		if err != nil {
+			return err
+		}
+		defer lag.Close()
+		deps.Lag = lag
+	}
+	grpcSrv := server.NewGRPC(deps)
 	conn, err := server.Connect("localhost:" + grpcPort)
 	if err != nil {
 		return err
@@ -84,7 +95,7 @@ func run() error {
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
-	failed := make(chan error, 2)
+	failed := make(chan error, 3)
 	go func() {
 		log.Printf("grpc listening on %s", listener.Addr())
 		failed <- grpcSrv.Serve(listener)
@@ -95,12 +106,27 @@ func run() error {
 			failed <- err
 		}
 	}()
+	ingestCtx, stopIngest := context.WithCancel(ctx)
+	defer stopIngest()
+	ingestStopped := make(chan struct{})
+	go func() {
+		defer close(ingestStopped)
+		if len(brokers) == 0 {
+			log.Print("KAFKA_BROKERS is not set, so ingestion is off")
+			return
+		}
+		log.Printf("ingesting from %s", brokers)
+		if err := ingest.NewWorker(db, metadata, completer, ingest.DefaultTiming).Run(ingestCtx, brokers); err != nil {
+			failed <- err
+		}
+	}()
 
 	select {
 	case err = <-failed:
 	case <-ctx.Done():
 		log.Print("shutting down")
 	}
+	stopIngest()
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
 	defer cancel()
 	if err := httpSrv.Shutdown(shutdownCtx); err != nil {
@@ -109,5 +135,10 @@ func run() error {
 	stopForced := context.AfterFunc(shutdownCtx, grpcSrv.Stop)
 	defer stopForced()
 	grpcSrv.GracefulStop()
+	select {
+	case <-ingestStopped:
+	case <-shutdownCtx.Done():
+		log.Print("shutdown: ingestion did not stop in time")
+	}
 	return err
 }

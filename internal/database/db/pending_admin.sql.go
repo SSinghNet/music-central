@@ -22,7 +22,7 @@ func (q *Queries) AdminDismissPendingItem(ctx context.Context, id uuid.UUID) err
 }
 
 const adminGetPendingItem = `-- name: AdminGetPendingItem :one
-SELECT id, kind, status, topic, message_key, payload, release_id, retry_count, next_retry_at, created_at
+SELECT id, kind, status, topic, message_key, payload, malformed, release_id, retry_count, next_retry_at, created_at
 FROM pending_items
 WHERE id = $1
 `
@@ -37,6 +37,7 @@ func (q *Queries) AdminGetPendingItem(ctx context.Context, id uuid.UUID) (Pendin
 		&i.Topic,
 		&i.MessageKey,
 		&i.Payload,
+		&i.Malformed,
 		&i.ReleaseID,
 		&i.RetryCount,
 		&i.NextRetryAt,
@@ -46,7 +47,7 @@ func (q *Queries) AdminGetPendingItem(ctx context.Context, id uuid.UUID) (Pendin
 }
 
 const adminListPendingItems = `-- name: AdminListPendingItems :many
-SELECT id, kind, status, topic, message_key, payload, release_id, retry_count, next_retry_at, created_at
+SELECT id, kind, status, topic, message_key, payload, malformed, release_id, retry_count, next_retry_at, created_at
 FROM pending_items
 WHERE (cardinality($1::text[]) = 0 OR kind = ANY($1::text[]))
   AND (cardinality($2::text[]) = 0 OR status = ANY($2::text[]))
@@ -93,6 +94,7 @@ func (q *Queries) AdminListPendingItems(ctx context.Context, arg AdminListPendin
 			&i.Topic,
 			&i.MessageKey,
 			&i.Payload,
+			&i.Malformed,
 			&i.ReleaseID,
 			&i.RetryCount,
 			&i.NextRetryAt,
@@ -109,7 +111,7 @@ func (q *Queries) AdminListPendingItems(ctx context.Context, arg AdminListPendin
 }
 
 const adminLockPendingItem = `-- name: AdminLockPendingItem :one
-SELECT id, kind, status, topic, message_key, payload, release_id, retry_count, next_retry_at, created_at
+SELECT id, kind, status, topic, message_key, payload, malformed, release_id, retry_count, next_retry_at, created_at
 FROM pending_items
 WHERE id = $1
 FOR UPDATE
@@ -125,6 +127,7 @@ func (q *Queries) AdminLockPendingItem(ctx context.Context, id uuid.UUID) (Pendi
 		&i.Topic,
 		&i.MessageKey,
 		&i.Payload,
+		&i.Malformed,
 		&i.ReleaseID,
 		&i.RetryCount,
 		&i.NextRetryAt,

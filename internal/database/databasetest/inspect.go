@@ -1,0 +1,60 @@
+package databasetest
+
+import (
+	"testing"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+type PendingItem struct {
+	ID         uuid.UUID
+	Kind       string
+	Status     string
+	Topic      string
+	MessageKey string
+	Payload    string
+	Malformed  bool
+	ReleaseID  *uuid.UUID
+	RetryCount int32
+	Attempts   []string
+}
+
+func PendingItems(t testing.TB, pool *pgxpool.Pool) []PendingItem {
+	t.Helper()
+	rows, err := pool.Query(t.Context(), `
+		SELECT id, kind, status, topic, message_key, coalesce(payload::text, ''), malformed, release_id, retry_count,
+		       ARRAY(SELECT error FROM pending_attempts WHERE pending_item_id = pending_items.id ORDER BY attempted_at)
+		FROM pending_items ORDER BY created_at, id`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, err := pgx.CollectRows(rows, pgx.RowToStructByPos[PendingItem])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return items
+}
+
+func Snapshot(t testing.TB, pool *pgxpool.Pool, tables ...string) map[string]string {
+	t.Helper()
+	contents := map[string]string{}
+	for _, table := range tables {
+		var rows string
+		if err := pool.QueryRow(t.Context(), "SELECT coalesce(string_agg(to_jsonb(r)::text, E'\n' ORDER BY to_jsonb(r)::text), '') FROM "+pgx.Identifier{table}.Sanitize()+" r").Scan(&rows); err != nil {
+			t.Fatal(err)
+		}
+		contents[table] = rows
+	}
+	return contents
+}
+
+func Count(t testing.TB, pool *pgxpool.Pool, table string) int {
+	t.Helper()
+	var count int
+	if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM "+pgx.Identifier{table}.Sanitize()).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	return count
+}

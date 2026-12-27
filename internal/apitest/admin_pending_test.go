@@ -1,6 +1,7 @@
 package apitest
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -86,8 +87,8 @@ func TestAdminReadsOriginalItems(t *testing.T) {
 func TestAdminSurvivesMalformedPayloads(t *testing.T) {
 	a := startAdmin(t, nil)
 	for _, topic := range []string{"releases", "legacy-albums", "unknown"} {
-		for _, payload := range []string{"", "null", "[]", `"text"`, "7", `{"name": 5, "artists": [1, "x"], "publish_date": "soon", "release_date": 3, "score": "high", "tags": {}, "source": [], "link": null}`} {
-			item := db.InsertPendingItemParams{Kind: "unmatched_release", Status: "escalated", Topic: topic}
+		for i, payload := range []string{"", "null", "[]", `"text"`, "7", `{"name": 5, "artists": [1, "x"], "publish_date": "soon", "release_date": 3, "score": "high", "tags": {}, "source": [], "link": null}`} {
+			item := db.InsertPendingItemParams{Kind: "unmatched_release", Status: "escalated", Topic: topic, MessageKey: strconv.Itoa(i)}
 			if payload != "" {
 				item.Payload = []byte(payload)
 			}
