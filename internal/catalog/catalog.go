@@ -230,6 +230,13 @@ func (s *Service) ListNewMusic(ctx context.Context, req *pb.ListNewMusicRequest)
 	if filter.Types, err = store.ReleaseTypeNames("types", req.GetTypes()); err != nil {
 		return nil, err
 	}
+	for field, values := range map[string][]string{"sources": filter.Sources, "special_labels": filter.SpecialLabels} {
+		for _, value := range values {
+			if _, err := api.Text(field, value, 0, maxQueryLength); err != nil {
+				return nil, err
+			}
+		}
+	}
 	if filter.PublishedFrom, err = api.DateText("published_from", req.GetPublishedFrom()); err != nil {
 		return nil, err
 	}
