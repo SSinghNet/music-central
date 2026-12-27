@@ -39,6 +39,7 @@ type adminMetadata struct {
 	releases   map[string]*metadatav1.Release
 	recordings map[string]*metadatav1.Recording
 	matches    []*metadatav1.ReleaseMatch
+	match      *metadatav1.ReleaseMatch
 	found      *metadatav1.SearchResponse
 	err        error
 	lookups    int
@@ -134,7 +135,7 @@ func (m *adminMetadata) MatchRelease(_ context.Context, req *metadatav1.MatchRel
 	if err := m.lookup(); err != nil {
 		return nil, err
 	}
-	return &metadatav1.MatchReleaseResponse{Candidates: m.matches}, nil
+	return &metadatav1.MatchReleaseResponse{Match: m.match, Candidates: m.matches}, nil
 }
 
 func (m *adminMetadata) Search(_ context.Context, req *metadatav1.SearchRequest, _ ...grpc.CallOption) (*metadatav1.SearchResponse, error) {

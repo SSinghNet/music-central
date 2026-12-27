@@ -3,7 +3,6 @@ package admin
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	pb "github.com/SSinghNet/music-contracts/gen/go/music/central/v1"
 	metadatav1 "github.com/SSinghNet/music-contracts/gen/go/music/metadata/v1"
@@ -34,7 +33,7 @@ func (s *Service) SearchMetadata(ctx context.Context, req *pb.SearchMetadataRequ
 	}
 	found, err := s.metadata.Search(ctx, &metadatav1.SearchRequest{Query: query, PageSize: page.Limit, PageToken: req.GetPageToken()})
 	if err != nil {
-		return nil, metadataError(err)
+		return nil, resolve.PublicError(err)
 	}
 	resp := &pb.SearchMetadataResponse{NextPageToken: found.GetNextPageToken()}
 	var matches []*metadatav1.ReleaseMatch
@@ -97,7 +96,7 @@ func (s *Service) fetch(ctx context.Context, reference *pb.MusicBrainzReference)
 	if errors.Is(err, resolve.ErrIncomplete) {
 		return nil, api.Invalid("musicbrainz", "needs a release group ID or the recording ID of a released track")
 	}
-	return save, metadataError(err)
+	return save, resolve.PublicError(err)
 }
 
 func saveRelease(ctx context.Context, q *db.Queries, save resolve.Save) (uuid.UUID, error) {
@@ -143,22 +142,4 @@ func (s *Service) candidates(ctx context.Context, matches []*metadatav1.ReleaseM
 		})
 	}
 	return candidates, nil
-}
-
-func metadataError(err error) error {
-	if err == nil {
-		return nil
-	}
-	switch status.Code(err) {
-	case codes.NotFound:
-		return status.Error(codes.NotFound, "music-metadata found nothing with that MusicBrainz ID")
-	case codes.InvalidArgument:
-		return status.Errorf(codes.InvalidArgument, "music-metadata rejected the request: %s", status.Convert(err).Message())
-	case codes.Unavailable, codes.DeadlineExceeded:
-		return status.Error(codes.Unavailable, "music-metadata is not available, try again later")
-	case codes.Canceled:
-		return err
-	default:
-		return fmt.Errorf("music-metadata: %v", err)
-	}
 }

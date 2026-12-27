@@ -87,6 +87,8 @@ func TestAdminRematchMovesEverything(t *testing.T) {
 	a.do(200, "POST", "releases/"+wrong+"/tags", map[string]any{"name": "new genre"})
 	a.do(200, "POST", "releases/"+wrong+"/tags", map[string]any{"name": "by hand"})
 	reviews := a.Expect(200, "GET", "/v1/releases/"+wrong+"/reviews", "", nil)
+	listener := a.Login("casey")
+	a.Expect(200, "PUT", "/v1/releases/"+wrong+"/listened", listener, nil)
 
 	got := a.do(200, "POST", "releases/"+wrong+"/rematch", adminGroup(adminNewGroup))
 	right := got.Text("release.id")
@@ -103,6 +105,9 @@ func TestAdminRematchMovesEverything(t *testing.T) {
 	}
 	if mentions := a.Expect(200, "GET", "/v1/new-music?sources=Bandcamp", "", nil); mentions.Text("items.0.release.id") != right {
 		t.Errorf("mentions = %s", mentions.Raw)
+	}
+	if listened := a.Expect(200, "GET", "/v1/me/listened", listener, nil); listened.Len("releases") != 1 || listened.Text("releases.0.release.id") != right {
+		t.Errorf("listened = %s", listened.Raw)
 	}
 	if item := a.do(200, "GET", "pending/"+pending, nil); item.Text("item.release_id") != right {
 		t.Errorf("pending = %s", item.Raw)

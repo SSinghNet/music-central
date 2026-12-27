@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"crypto/hkdf"
 	"crypto/rand"
 	"crypto/sha256"
 	"errors"
@@ -27,6 +28,10 @@ func NewSigner(secret string) (*Signer, error) {
 		return nil, errors.New("JWT_SECRET must have at least 32 characters")
 	}
 	return &Signer{secret: []byte(secret)}, nil
+}
+
+func (s *Signer) DeriveKey(purpose string) ([]byte, error) {
+	return hkdf.Key(sha256.New, s.secret, nil, issuer+" "+purpose, sha256.Size)
 }
 
 func (s *Signer) Sign(userID uuid.UUID, now time.Time) (string, time.Time, error) {

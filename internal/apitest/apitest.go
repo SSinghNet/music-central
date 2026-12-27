@@ -94,7 +94,10 @@ func StartWith(t testing.TB, deps server.Dependencies) *API {
 	}
 	listener := bufconn.Listen(1 << 20)
 	deps.Pool, deps.Signer = pool, signer
-	grpcSrv := server.NewGRPC(deps)
+	grpcSrv, err := server.NewGRPC(deps)
+	if err != nil {
+		t.Fatal(err)
+	}
 	go grpcSrv.Serve(listener)
 	t.Cleanup(grpcSrv.Stop)
 	conn, err := server.Connect("passthrough:///test",

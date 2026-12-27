@@ -27,7 +27,7 @@ func (o operation) access() auth.Access {
 	switch {
 	case strings.HasPrefix(o.path, "/v1/admin/"):
 		return auth.AdminOnly
-	case strings.HasPrefix(o.path, "/v1/auth/"), o.method == "GET" && o.path != "/v1/me":
+	case strings.HasPrefix(o.path, "/v1/auth/"), o.method == "GET" && !strings.HasPrefix(o.path, "/v1/me"):
 		return auth.Public
 	default:
 		return auth.SignedIn
@@ -47,6 +47,7 @@ func operations(t testing.TB) []operation {
 	for _, file := range []protoreflect.FileDescriptor{
 		centralv1.File_music_central_v1_account_proto, centralv1.File_music_central_v1_catalog_proto,
 		centralv1.File_music_central_v1_library_proto, centralv1.File_music_central_v1_admin_proto,
+		centralv1.File_music_central_v1_spotify_proto,
 	} {
 		for i := range file.Services().Len() {
 			service := file.Services().Get(i)

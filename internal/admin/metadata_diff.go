@@ -17,6 +17,7 @@ import (
 	"github.com/SSinghNet/music-central/internal/api"
 	"github.com/SSinghNet/music-central/internal/database"
 	"github.com/SSinghNet/music-central/internal/database/db"
+	"github.com/SSinghNet/music-central/internal/resolve"
 	"github.com/SSinghNet/music-central/internal/store"
 )
 
@@ -98,13 +99,13 @@ func (s *Service) currentMetadata(ctx context.Context, reference *pb.MusicBrainz
 	if reference.GetRecordingId() != "" {
 		track, err := s.metadata.GetTrack(ctx, &metadatav1.GetTrackRequest{Id: reference.GetRecordingId()})
 		if err != nil {
-			return nil, metadataError(err)
+			return nil, resolve.PublicError(err)
 		}
 		return store.TrackMetadata(track.GetRecording())
 	}
 	album, err := s.metadata.GetRelease(ctx, &metadatav1.GetReleaseRequest{Id: reference.GetReleaseGroupId(), EditionId: reference.GetEditionId()})
 	if err != nil {
-		return nil, metadataError(err)
+		return nil, resolve.PublicError(err)
 	}
 	return store.AlbumMetadata(album.GetRelease(), reference.GetEditionId())
 }

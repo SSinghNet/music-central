@@ -29,6 +29,7 @@ import (
 	"github.com/SSinghNet/music-central/internal/database/db"
 	"github.com/SSinghNet/music-central/internal/library"
 	"github.com/SSinghNet/music-central/internal/resolve"
+	"github.com/SSinghNet/music-central/internal/spotify"
 )
 
 const (
@@ -43,18 +44,25 @@ type Dependencies struct {
 	Metadata  metadatav1.MetadataServiceClient
 	Completer admin.Completer
 	Lag       admin.LagReader
+	Spotify   *spotify.App
 }
 
-func NewGRPC(deps Dependencies) *grpc.Server {
+func NewGRPC(deps Dependencies) (*grpc.Server, error) {
 	pool, signer := deps.Pool, deps.Signer
+	resolver := resolve.New(deps.Metadata)
+	spotifyService, err := spotify.NewService(pool, signer, resolver, deps.Spotify)
+	if err != nil {
+		return nil, err
+	}
 	srv := grpc.NewServer(grpc.MaxRecvMsgSize(maxRequestBytes), grpc.ChainUnaryInterceptor(translateErrors, auth.Intercept(signer, db.New(pool))))
 	pb.RegisterAccountServiceServer(srv, account.NewService(pool, signer))
 	pb.RegisterCatalogServiceServer(srv, catalog.NewService(db.New(pool)))
 	pb.RegisterLibraryServiceServer(srv, library.NewService(pool))
-	pb.RegisterAdminServiceServer(srv, admin.NewService(pool, resolve.New(deps.Metadata), deps.Metadata, deps.Completer, deps.Lag))
+	pb.RegisterAdminServiceServer(srv, admin.NewService(pool, resolver, deps.Metadata, deps.Completer, deps.Lag))
+	pb.RegisterSpotifyServiceServer(srv, spotifyService)
 	grpc_health_v1.RegisterHealthServer(srv, &healthServer{pool: pool})
 	reflection.Register(srv)
-	return srv
+	return srv, nil
 }
 
 func Connect(address string, options ...grpc.DialOption) (*grpc.ClientConn, error) {
@@ -72,7 +80,7 @@ func NewGateway(ctx context.Context, conn *grpc.ClientConn) (http.Handler, error
 		runtime.WithHealthzEndpoint(grpc_health_v1.NewHealthClient(conn)),
 	)
 	for _, register := range []func(context.Context, *runtime.ServeMux, *grpc.ClientConn) error{
-		pb.RegisterAccountServiceHandler, pb.RegisterCatalogServiceHandler, pb.RegisterLibraryServiceHandler, pb.RegisterAdminServiceHandler,
+		pb.RegisterAccountServiceHandler, pb.RegisterCatalogServiceHandler, pb.RegisterLibraryServiceHandler, pb.RegisterAdminServiceHandler, pb.RegisterSpotifyServiceHandler,
 	} {
 		if err := register(ctx, mux, conn); err != nil {
 			return nil, err

@@ -7,8 +7,6 @@ import (
 	"strings"
 	"time"
 
-	centralv1 "github.com/SSinghNet/music-contracts/gen/go/music/central/v1"
-	metadatav1 "github.com/SSinghNet/music-contracts/gen/go/music/metadata/v1"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -25,9 +23,7 @@ const (
 )
 
 var (
-	errNoMatch     = errors.New("no match")
-	errNoRecording = errors.New("the track match has no recording ID")
-	errClaimLost   = errors.New("the item changed while it was being retried")
+	errClaimLost = errors.New("the item changed while it was being retried")
 )
 
 func (w *Worker) Consume(ctx context.Context, topic string, key, value []byte) error {
@@ -146,19 +142,9 @@ func (w *Worker) resolve(ctx context.Context, m *message) (resolve.Save, error) 
 	if err != nil {
 		return nil, err
 	}
-	match := resp.GetMatch()
-	if match == nil {
-		return nil, errNoMatch
-	}
-	reference := &centralv1.MusicBrainzReference{ReleaseGroupId: match.GetRelease().GetId()}
-	var editionNote string
-	if m.match.GetKind() == metadatav1.ReleaseKind_RELEASE_KIND_TRACK {
-		if match.GetRecordingId() == "" {
-			return nil, errNoRecording
-		}
-		reference.RecordingId = match.GetRecordingId()
-	} else if match.GetEditionId() != "" {
-		reference.EditionId, editionNote = match.GetEditionId(), match.GetEditionNote()
+	reference, editionNote, err := resolve.Reference(resp.GetMatch(), m.match.GetKind())
+	if err != nil {
+		return nil, err
 	}
 	fetchCtx, cancelFetch := context.WithTimeout(ctx, w.timing.Call)
 	defer cancelFetch()

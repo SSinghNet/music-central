@@ -22,6 +22,7 @@ import (
 	"github.com/SSinghNet/music-central/internal/database"
 	"github.com/SSinghNet/music-central/internal/ingest"
 	"github.com/SSinghNet/music-central/internal/server"
+	"github.com/SSinghNet/music-central/internal/spotify"
 )
 
 func main() {
@@ -79,7 +80,16 @@ func run() error {
 		defer lag.Close()
 		deps.Lag = lag
 	}
-	grpcSrv := server.NewGRPC(deps)
+	if id, secret := os.Getenv("SPOTIFY_CLIENT_ID"), os.Getenv("SPOTIFY_CLIENT_SECRET"); id != "" || secret != "" {
+		deps.Spotify = &spotify.App{
+			ClientID: id, ClientSecret: secret, RedirectURI: os.Getenv("SPOTIFY_REDIRECT_URI"),
+			AccountsURL: "https://accounts.spotify.com", APIURL: "https://api.spotify.com",
+		}
+	}
+	grpcSrv, err := server.NewGRPC(deps)
+	if err != nil {
+		return err
+	}
 	conn, err := server.Connect("localhost:" + grpcPort)
 	if err != nil {
 		return err

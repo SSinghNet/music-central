@@ -24,6 +24,7 @@ After 10 failed logins, a username is blocked from logging in until 15 minutes a
 | `METADATA_ADDRESS` | gRPC address of `music-metadata`. Defaults to `localhost:9090` |
 | `KAFKA_BROKERS` | Comma-separated brokers to consume `releases` and `legacy-albums` from. If unset, ingestion is off |
 | `LEGACY_REVIEWER` | Username that owns the reviews in `legacy-albums`. Without it, albums with a score stay pending |
+| `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_REDIRECT_URI` | A Spotify developer app, to show users their plays. If the ID and secret are unset, Spotify is off. The redirect address is a page of the web app that sends `code` and `state` to `/v1/me/spotify/link/complete` |
 
 ## Test data
 

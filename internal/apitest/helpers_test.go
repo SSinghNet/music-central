@@ -32,11 +32,12 @@ const (
 	invalidArgument  = 3
 	notFound         = 5
 	alreadyExists    = 6
+	failedCondition  = 9
 	permissionDenied = 7
 	unauthenticated  = 16
 )
 
-var statusOfCode = map[int]int{invalidArgument: 400, notFound: 404, alreadyExists: 409, permissionDenied: 403, unauthenticated: 401}
+var statusOfCode = map[int]int{invalidArgument: 400, notFound: 404, alreadyExists: 409, failedCondition: 400, permissionDenied: 403, unauthenticated: 401}
 
 func (a *API) in(t testing.TB) *API {
 	copied := *a
