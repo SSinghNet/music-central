@@ -2,6 +2,8 @@ module github.com/SSinghNet/music-central
 
 go 1.26.0
 
+toolchain go1.27.5
+
 require (
 	github.com/SSinghNet/music-contracts v0.8.0
 	github.com/aws/aws-sdk-go-v2 v1.51.2
