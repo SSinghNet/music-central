@@ -21,7 +21,7 @@ After 10 failed logins, a username is blocked from logging in until 15 minutes a
 | `DATABASE_URL` | Postgres. Required |
 | `JWT_SECRET` | Signs access tokens. Required, at least 32 characters |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | Creates the admin account if there is none |
-| `METADATA_ADDRESS` | gRPC address of `music-metadata`. Defaults to `localhost:9090` |
+| `METADATA_ADDRESS` | gRPC `host:port` of `music-metadata`. Defaults to `localhost:9090` |
 | `KAFKA_BROKERS` | Comma-separated brokers to consume `releases`, `legacy-albums` and `scrape-jobs` from. If unset, ingestion is off |
 | `LEGACY_REVIEWER` | Username that owns the reviews in `legacy-albums`. Without it, albums with a score stay pending |
 | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_REDIRECT_URI` | A Spotify developer app, to show users their plays. If the ID and secret are unset, Spotify is off. The redirect address is a page of the web app that sends `code` and `state` to `/v1/me/spotify/link/complete` |
