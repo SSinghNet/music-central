@@ -4,8 +4,11 @@ import (
 	"context"
 	"errors"
 	"log"
+	"math"
 	"net/http"
+	"net/url"
 	"time"
+	"unicode/utf8"
 
 	pb "github.com/SSinghNet/music-contracts/gen/go/music/central/v1"
 	metadatav1 "github.com/SSinghNet/music-contracts/gen/go/music/metadata/v1"
@@ -13,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/reflection"
 	"google.golang.org/grpc/status"
@@ -53,12 +57,18 @@ func NewGRPC(deps Dependencies) *grpc.Server {
 	return srv
 }
 
+func Connect(address string, options ...grpc.DialOption) (*grpc.ClientConn, error) {
+	return grpc.NewClient(address, append(options, grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(math.MaxInt32)))...)
+}
+
 func NewGateway(ctx context.Context, conn *grpc.ClientConn) (http.Handler, error) {
 	mux := runtime.NewServeMux(
 		runtime.WithMarshalerOption(runtime.MIMEWildcard, &runtime.JSONPb{
 			MarshalOptions:   protojson.MarshalOptions{UseProtoNames: true, EmitDefaultValues: true},
 			UnmarshalOptions: protojson.UnmarshalOptions{DiscardUnknown: true},
 		}),
+		runtime.WithMiddlewares(rejectInvalidUTF8),
 		runtime.WithHealthzEndpoint(grpc_health_v1.NewHealthClient(conn)),
 	)
 	for _, register := range []func(context.Context, *runtime.ServeMux, *grpc.ClientConn) error{
@@ -69,6 +79,19 @@ func NewGateway(ctx context.Context, conn *grpc.ClientConn) (http.Handler, error
 		}
 	}
 	return http.MaxBytesHandler(mux, maxRequestBytes), nil
+}
+
+func rejectInvalidUTF8(next runtime.HandlerFunc) runtime.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request, params map[string]string) {
+		query, err := url.QueryUnescape(r.URL.RawQuery)
+		if err == nil && utf8.ValidString(query) && utf8.ValidString(r.URL.Path) {
+			next(w, r, params)
+			return
+		}
+		mux := runtime.NewServeMux()
+		_, marshaler := runtime.MarshalerForRequest(mux, r)
+		runtime.HTTPError(r.Context(), mux, marshaler, w, r, status.Error(codes.InvalidArgument, "the URL must be valid UTF-8 with valid percent-encoding"))
+	}
 }
 
 type healthServer struct {

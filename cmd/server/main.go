@@ -69,7 +69,7 @@ func run() error {
 		Pool: db, Signer: signer, Metadata: metadatav1.NewMetadataServiceClient(metadataConn),
 		Completer: ingest.Completer{LegacyReviewer: os.Getenv("LEGACY_REVIEWER")},
 	})
-	conn, err := grpc.NewClient("localhost:"+grpcPort, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	conn, err := server.Connect("localhost:" + grpcPort)
 	if err != nil {
 		return err
 	}

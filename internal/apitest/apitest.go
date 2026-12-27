@@ -16,7 +16,6 @@ import (
 	metadatav1 "github.com/SSinghNet/music-contracts/gen/go/music/metadata/v1"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/test/bufconn"
 
 	"github.com/SSinghNet/music-central/internal/auth"
@@ -92,7 +91,7 @@ func Start(t testing.TB, metadata metadatav1.MetadataServiceClient) *API {
 	grpcSrv := server.NewGRPC(server.Dependencies{Pool: pool, Signer: signer, Metadata: metadata, Completer: ingest.Completer{LegacyReviewer: "avery"}})
 	go grpcSrv.Serve(listener)
 	t.Cleanup(grpcSrv.Stop)
-	conn, err := grpc.NewClient("passthrough:///test", grpc.WithTransportCredentials(insecure.NewCredentials()),
+	conn, err := server.Connect("passthrough:///test",
 		grpc.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) { return listener.DialContext(ctx) }))
 	if err != nil {
 		t.Fatal(err)
