@@ -35,7 +35,7 @@ func TestPagingVisitsEveryRowOnce(t *testing.T) {
 		{"/v1/new-music", "items", "id", 7},
 		{"/v1/releases/" + api.Release("ok-computer") + "/reviews", "reviews", "id", 3},
 		{"/v1/users/" + avery + "/reviews", "reviews", "id", 12},
-		{"/v1/users/" + avery + "/charts?year=1997", "entries", "release.id", 3},
+		{"/v1/users/" + avery + "/charts?year=1997", "entries", "release.id", 2},
 		{"/v1/users/" + avery + "/lists", "lists", "id", 2},
 		{"/v1/lists/" + api.List("radiohead") + "/items", "items", "id", 4},
 		{"/v1/admin/users", "users", "profile.id", 6},

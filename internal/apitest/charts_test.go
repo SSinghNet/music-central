@@ -1,10 +1,16 @@
 package apitest
 
 import (
+	"context"
 	"fmt"
 	"testing"
 
+	metadatav1 "github.com/SSinghNet/music-contracts/gen/go/music/metadata/v1"
+	"github.com/google/uuid"
 	"google.golang.org/genproto/googleapis/type/date"
+
+	"github.com/SSinghNet/music-central/internal/database/db"
+	"github.com/SSinghNet/music-central/internal/store"
 )
 
 func TestCharts(t *testing.T) {
@@ -40,5 +46,45 @@ func TestCharts(t *testing.T) {
 	api.ExpectError(invalidArgument, "", "GET", path, "", nil)
 	for _, year := range []string{"1", "9999"} {
 		api.Expect(200, "GET", path+year, "", nil)
+	}
+}
+
+func TestChartsKeepAlbumsAndTracksApart(t *testing.T) {
+	t.Parallel()
+	api := Start(t, nil)
+	token := api.Login("drew")
+	path := "/v1/users/" + api.User("drew") + "/charts?year=1980"
+	added := api.AddAlbums(newAlbum{"album", "Charts", &date.Date{Year: 1980}}, newAlbum{"ep", "Charts", &date.Date{Year: 1980}})
+	api.Expect(200, "PATCH", "/v1/admin/releases/"+added[1], api.Login("admin"), object{"type": "RELEASE_TYPE_EP"})
+	api.Change(func(ctx context.Context, q *db.Queries) error {
+		for _, title := range []string{"best track", "other track"} {
+			id, err := store.SaveTrack(ctx, q, &metadatav1.Recording{
+				Id: uuid.NewString(), Title: title, FirstReleaseDate: &date.Date{Year: 1980},
+				ArtistCredits: []*metadatav1.ArtistCredit{{ArtistId: uuid.NewString(), Name: "Charts"}},
+			}, uuid.NewString())
+			if err != nil {
+				return err
+			}
+			added = append(added, id.String())
+		}
+		return nil
+	})
+	for i, score := range []int{60, 50, 100, 60} {
+		api.Expect(200, "PUT", "/v1/releases/"+added[i]+"/review", token, object{"score": score})
+	}
+	albums, tracks := []string{"1 album", "2 ep"}, []string{"1 best track", "2 other track"}
+	for query, want := range map[string][]string{
+		"": albums, "&kind=CHART_KIND_UNSPECIFIED": albums, "&kind=CHART_KIND_ALBUM": albums, "&kind=CHART_KIND_TRACK": tracks,
+	} {
+		for _, entries := range [][]Response{api.Items(path+query, "entries", ""), api.Walk(path+query, "entries", "", 1)} {
+			got := []string{}
+			for _, entry := range entries {
+				got = append(got, fmt.Sprintf("%v %s", entry.Get("rank"), entry.Text("release.title")))
+			}
+			equal(t, "chart"+query, got, want)
+		}
+	}
+	for _, kind := range []string{"9", "album"} {
+		api.ExpectError(invalidArgument, "", "GET", path+"&kind="+kind, "", nil)
 	}
 }

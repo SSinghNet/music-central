@@ -51,7 +51,7 @@ func TestReissuesChartInTheirOwnYear(t *testing.T) {
 	if got := ids("2009"); !slices.Equal(got, []string{api.Release("ok-computer-collectors-edition"), api.Release("in-rainbows-disk-2")}) {
 		t.Errorf("2009 = %v", got)
 	}
-	if got := ids("1997"); len(got) != 3 || got[0] != api.Release("ok-computer") {
+	if got := ids("1997"); len(got) != 2 || got[0] != api.Release("ok-computer") {
 		t.Errorf("1997 = %v", got)
 	}
 }

@@ -166,13 +166,15 @@ SELECT releases.id, reviews.score, (rank() OVER (ORDER BY reviews.score DESC))::
 FROM reviews
 JOIN releases ON releases.id = reviews.release_id
 WHERE reviews.user_id = $1 AND left(releases.release_date::text, 4) = $2::text
+  AND (releases.type = 'track') = $3::boolean
 ORDER BY reviews.score DESC, search_text(releases.title), releases.id
-LIMIT $4 OFFSET $3
+LIMIT $5 OFFSET $4
 `
 
 type UserChartParams struct {
 	UserID    uuid.UUID
 	Year      string
+	Tracks    bool
 	RowOffset int32
 	RowLimit  int32
 }
@@ -187,6 +189,7 @@ func (q *Queries) UserChart(ctx context.Context, arg UserChartParams) ([]UserCha
 	rows, err := q.db.Query(ctx, userChart,
 		arg.UserID,
 		arg.Year,
+		arg.Tracks,
 		arg.RowOffset,
 		arg.RowLimit,
 	)

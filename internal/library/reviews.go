@@ -140,12 +140,16 @@ func (s *Service) ListUserCharts(ctx context.Context, req *pb.ListUserChartsRequ
 	if req.GetYear() < 1 || req.GetYear() > 9999 {
 		return nil, api.Invalid("year", "is required and must be from 1 to 9999")
 	}
+	if _, known := pb.ChartKind_name[int32(req.GetKind())]; !known {
+		return nil, api.Invalid("kind", "must be album or track")
+	}
 	id, page, err := s.userPage(ctx, req.GetUserId(), req.GetPageSize(), req.GetPageToken())
 	if err != nil {
 		return nil, err
 	}
 	rows, err := s.queries.UserChart(ctx, db.UserChartParams{
-		UserID: id, Year: fmt.Sprintf("%04d", req.GetYear()), RowLimit: page.LimitWithNext(), RowOffset: page.Offset,
+		UserID: id, Year: fmt.Sprintf("%04d", req.GetYear()), Tracks: req.GetKind() == pb.ChartKind_CHART_KIND_TRACK,
+		RowLimit: page.LimitWithNext(), RowOffset: page.Offset,
 	})
 	if err != nil {
 		return nil, err
