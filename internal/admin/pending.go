@@ -1,0 +1,306 @@
+package admin
+
+import (
+	"context"
+	"encoding/json"
+	"log"
+	"strings"
+	"time"
+
+	pb "github.com/SSinghNet/music-contracts/gen/go/music/central/v1"
+	metadatav1 "github.com/SSinghNet/music-contracts/gen/go/music/metadata/v1"
+	"github.com/google/uuid"
+	"google.golang.org/genproto/googleapis/type/date"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"github.com/SSinghNet/music-central/internal/api"
+	"github.com/SSinghNet/music-central/internal/database"
+	"github.com/SSinghNet/music-central/internal/database/db"
+	"github.com/SSinghNet/music-central/internal/resolve"
+	"github.com/SSinghNet/music-central/internal/store"
+)
+
+const (
+	topicReleases          = "releases"
+	topicLegacyAlbums      = "legacy-albums"
+	kindMissingCover       = "missing_cover"
+	kindReviewWithoutScore = "review_without_score"
+	kindPrefix             = "PENDING_KIND_"
+	statusPrefix           = "PENDING_STATUS_"
+	matchTimeout           = 20 * time.Second
+)
+
+func (s *Service) ListPendingItems(ctx context.Context, req *pb.ListPendingItemsRequest) (*pb.ListPendingItemsResponse, error) {
+	filter := db.AdminListPendingItemsParams{Sources: append([]string{}, req.GetSources()...)}
+	var err error
+	if filter.Kinds, err = enumNames("kinds", kindPrefix, pb.PendingKind_name, req.GetKinds()); err != nil {
+		return nil, err
+	}
+	if filter.Statuses, err = enumNames("statuses", statusPrefix, pb.PendingStatus_name, req.GetStatuses()); err != nil {
+		return nil, err
+	}
+	if filter.CreatedFrom, err = api.DateText("created_from", req.GetCreatedFrom()); err != nil {
+		return nil, err
+	}
+	if filter.CreatedTo, err = api.DateText("created_to", req.GetCreatedTo()); err != nil {
+		return nil, err
+	}
+	page, err := api.ParsePage(req.GetPageSize(), req.GetPageToken())
+	if err != nil {
+		return nil, err
+	}
+	filter.RowLimit, filter.RowOffset = page.LimitWithNext(), page.Offset
+	rows, err := s.queries.AdminListPendingItems(ctx, filter)
+	if err != nil {
+		return nil, err
+	}
+	rows, next := api.Cut(rows, page)
+	resp := &pb.ListPendingItemsResponse{NextPageToken: next}
+	for _, row := range rows {
+		resp.Items = append(resp.Items, pendingMessage(row))
+	}
+	return resp, nil
+}
+
+func (s *Service) GetPendingItem(ctx context.Context, req *pb.GetPendingItemRequest) (*pb.GetPendingItemResponse, error) {
+	id, err := api.ParseID("id", req.GetId())
+	if err != nil {
+		return nil, err
+	}
+	row, err := s.queries.AdminGetPendingItem(ctx, id)
+	if err != nil {
+		return nil, api.OrNotFound(err, "pending item")
+	}
+	attempts, err := s.queries.AdminPendingAttempts(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	item := pendingMessage(row)
+	resp := &pb.GetPendingItemResponse{Item: item}
+	for _, attempt := range attempts {
+		resp.Attempts = append(resp.Attempts, &pb.RetryAttempt{AttemptedAt: timestamppb.New(attempt.AttemptedAt), Error: attempt.Error})
+	}
+	original := item.GetOriginal()
+	if checkOpen(row) != nil || row.ReleaseID != nil || original.GetTitle() == "" || len(original.GetArtists()) == 0 {
+		return resp, nil
+	}
+	if resp.Candidates, err = s.match(ctx, original); err != nil {
+		log.Printf("candidates for pending item %s: %v", id, err)
+	}
+	return resp, nil
+}
+
+func (s *Service) match(ctx context.Context, original *pb.OriginalItem) ([]*pb.MetadataCandidate, error) {
+	ctx, cancel := context.WithTimeout(ctx, matchTimeout)
+	defer cancel()
+	kind := metadatav1.ReleaseKind_RELEASE_KIND_ALBUM
+	if original.GetType() == pb.ReleaseType_RELEASE_TYPE_TRACK {
+		kind = metadatav1.ReleaseKind_RELEASE_KIND_TRACK
+	}
+	found, err := s.metadata.MatchRelease(ctx, &metadatav1.MatchReleaseRequest{
+		Title: original.GetTitle(), Artists: original.GetArtists(), Kind: kind, ReferenceDate: original.GetReferenceDate(),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.candidates(ctx, found.GetCandidates())
+}
+
+func (s *Service) ResolvePendingItem(ctx context.Context, req *pb.ResolvePendingItemRequest) (*pb.ResolvePendingItemResponse, error) {
+	id, err := api.ParseID("id", req.GetId())
+	if err != nil {
+		return nil, err
+	}
+	if req.Score != nil && (*req.Score < 0 || *req.Score > 100) {
+		return nil, api.Invalid("score", "must be from 0 to 100")
+	}
+	item, err := s.queries.AdminGetPendingItem(ctx, id)
+	if err != nil {
+		return nil, api.OrNotFound(err, "pending item")
+	}
+	if err := checkResolvable(item, req); err != nil {
+		return nil, err
+	}
+	var save resolve.Save
+	if req.GetMusicbrainz() != nil {
+		if save, err = s.fetch(ctx, req.GetMusicbrainz()); err != nil {
+			return nil, err
+		}
+	}
+	var release *pb.Release
+	err = s.changeOpenItem(ctx, id, func(q *db.Queries, item db.PendingItem) error {
+		if err := checkResolvable(item, req); err != nil {
+			return err
+		}
+		releaseID, err := resolvedRelease(ctx, q, item, save)
+		if err != nil {
+			return err
+		}
+		if err := s.completer.Complete(ctx, q, id, releaseID, req.Score); err != nil {
+			return err
+		}
+		if err := q.AdminResolvePendingItem(ctx, db.AdminResolvePendingItemParams{ID: id, ReleaseID: &releaseID}); err != nil {
+			return err
+		}
+		release, err = store.Release(ctx, q, releaseID)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &pb.ResolvePendingItemResponse{Release: release}, nil
+}
+
+func checkResolvable(item db.PendingItem, req *pb.ResolvePendingItemRequest) error {
+	if err := checkOpen(item); err != nil {
+		return err
+	}
+	if item.Kind == kindMissingCover {
+		return status.Error(codes.FailedPrecondition, "a missing cover is resolved by adding a cover to the release")
+	}
+	if item.ReleaseID == nil && req.GetMusicbrainz() == nil {
+		return api.Invalid("musicbrainz", "is required, because this item is not matched to a release yet")
+	}
+	if req.Score == nil && needsScore(item) {
+		return api.Invalid("score", "is required, because this item has a review without a score")
+	}
+	if req.Score != nil && item.Topic != topicLegacyAlbums && item.Kind != kindReviewWithoutScore {
+		return api.Invalid("score", "is only for albums from the old site")
+	}
+	return nil
+}
+
+func needsScore(item db.PendingItem) bool {
+	original := pendingMessage(item).GetOriginal()
+	return item.Kind == kindReviewWithoutScore || (original.GetReviewMarkdown() != "" && original.Score == nil)
+}
+
+func resolvedRelease(ctx context.Context, q *db.Queries, item db.PendingItem, save resolve.Save) (uuid.UUID, error) {
+	if save == nil {
+		return *item.ReleaseID, nil
+	}
+	id, err := saveAndLock(ctx, q, save)
+	if err == nil && item.ReleaseID != nil && *item.ReleaseID != id {
+		return uuid.Nil, status.Error(codes.FailedPrecondition, "this item already belongs to another release, rematch that release instead")
+	}
+	return id, err
+}
+
+func (s *Service) RetryPendingItem(ctx context.Context, req *pb.RetryPendingItemRequest) (*pb.RetryPendingItemResponse, error) {
+	id, err := api.ParseID("id", req.GetId())
+	if err != nil {
+		return nil, err
+	}
+	var item *pb.PendingItem
+	err = s.changeOpenItem(ctx, id, func(q *db.Queries, _ db.PendingItem) error {
+		if err := q.AdminRetryPendingItem(ctx, id); err != nil {
+			return err
+		}
+		row, err := q.AdminGetPendingItem(ctx, id)
+		item = pendingMessage(row)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &pb.RetryPendingItemResponse{Item: item}, nil
+}
+
+func (s *Service) DismissPendingItem(ctx context.Context, req *pb.DismissPendingItemRequest) (*pb.DismissPendingItemResponse, error) {
+	id, err := api.ParseID("id", req.GetId())
+	if err != nil {
+		return nil, err
+	}
+	if err := s.changeOpenItem(ctx, id, func(q *db.Queries, _ db.PendingItem) error { return q.AdminDismissPendingItem(ctx, id) }); err != nil {
+		return nil, err
+	}
+	return &pb.DismissPendingItemResponse{}, nil
+}
+
+func (s *Service) changeOpenItem(ctx context.Context, id uuid.UUID, change func(*db.Queries, db.PendingItem) error) error {
+	return database.InTransaction(ctx, s.pool, func(q *db.Queries) error {
+		item, err := q.AdminLockPendingItem(ctx, id)
+		if err != nil {
+			return api.OrNotFound(err, "pending item")
+		}
+		if err := checkOpen(item); err != nil {
+			return err
+		}
+		return change(q, item)
+	})
+}
+
+func checkOpen(item db.PendingItem) error {
+	if item.Status == "resolved" || item.Status == "dismissed" {
+		return status.Errorf(codes.FailedPrecondition, "pending item is already %s", item.Status)
+	}
+	return nil
+}
+
+func pendingMessage(row db.PendingItem) *pb.PendingItem {
+	item := &pb.PendingItem{
+		Id: row.ID.String(), Kind: pb.PendingKind(pb.PendingKind_value[kindPrefix+strings.ToUpper(row.Kind)]),
+		Status: pb.PendingStatus(pb.PendingStatus_value[statusPrefix+strings.ToUpper(row.Status)]), RetryCount: row.RetryCount, CreatedAt: timestamppb.New(row.CreatedAt),
+	}
+	if row.ReleaseID != nil {
+		item.ReleaseId = row.ReleaseID.String()
+	}
+	if row.NextRetryAt != nil {
+		item.NextRetryAt = timestamppb.New(*row.NextRetryAt)
+	}
+	var payload map[string]json.RawMessage
+	json.Unmarshal(row.Payload, &payload)
+	switch row.Topic {
+	case topicReleases:
+		item.Source, item.Link = readField[string](payload, "source"), readField[string](payload, "link")
+		item.Original = &pb.OriginalItem{
+			Title: readField[string](payload, "name"), Artists: readField[[]string](payload, "artists"),
+			ReferenceDate: dateOf(readField[time.Time](payload, "publish_date").UTC()),
+		}
+		switch readField[string](payload, "release_type") {
+		case "album":
+			item.Original.Type = pb.ReleaseType_RELEASE_TYPE_ALBUM
+		case "track":
+			item.Original.Type = pb.ReleaseType_RELEASE_TYPE_TRACK
+		}
+	case topicLegacyAlbums:
+		released, _ := time.Parse(time.DateOnly, readField[string](payload, "release_date"))
+		item.Original = &pb.OriginalItem{
+			Title: readField[string](payload, "name"), Artists: readField[[]string](payload, "artists"), Type: pb.ReleaseType_RELEASE_TYPE_ALBUM,
+			ReferenceDate: dateOf(released), Score: readField[*int32](payload, "score"),
+			ReviewMarkdown: readField[string](payload, "review"), Tags: readField[[]string](payload, "tags"),
+		}
+	}
+	return item
+}
+
+func readField[T any](payload map[string]json.RawMessage, name string) T {
+	var value, zero T
+	if json.Unmarshal(payload[name], &value) != nil {
+		return zero
+	}
+	return value
+}
+
+func dateOf(t time.Time) *date.Date {
+	if t.IsZero() {
+		return nil
+	}
+	return &date.Date{Year: int32(t.Year()), Month: int32(t.Month()), Day: int32(t.Day())}
+}
+
+func enumNames[E interface {
+	~int32
+	String() string
+}](field, prefix string, known map[int32]string, values []E) ([]string, error) {
+	names := []string{}
+	for _, value := range values {
+		if _, ok := known[int32(value)]; !ok || value == 0 {
+			return nil, api.Invalid(field, "has an unknown value")
+		}
+		names = append(names, strings.ToLower(strings.TrimPrefix(value.String(), prefix)))
+	}
+	return names, nil
+}

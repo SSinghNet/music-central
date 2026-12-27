@@ -5,6 +5,7 @@ import (
 
 	pb "github.com/SSinghNet/music-contracts/gen/go/music/central/v1"
 	metadatav1 "github.com/SSinghNet/music-contracts/gen/go/music/metadata/v1"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -13,7 +14,6 @@ import (
 	"github.com/SSinghNet/music-central/internal/api"
 	"github.com/SSinghNet/music-central/internal/auth"
 	"github.com/SSinghNet/music-central/internal/database/db"
-	"github.com/SSinghNet/music-central/internal/ingest"
 	"github.com/SSinghNet/music-central/internal/resolve"
 )
 
@@ -23,11 +23,16 @@ type Service struct {
 	queries   *db.Queries
 	resolver  *resolve.Resolver
 	metadata  metadatav1.MetadataServiceClient
-	completer ingest.Completer
+	completer Completer
+	lag       LagReader
 }
 
-func NewService(pool *pgxpool.Pool, resolver *resolve.Resolver, metadata metadatav1.MetadataServiceClient, completer ingest.Completer) *Service {
-	return &Service{pool: pool, queries: db.New(pool), resolver: resolver, metadata: metadata, completer: completer}
+type Completer interface {
+	Complete(ctx context.Context, q *db.Queries, pendingItemID, releaseID uuid.UUID, score *int32) error
+}
+
+func NewService(pool *pgxpool.Pool, resolver *resolve.Resolver, metadata metadatav1.MetadataServiceClient, completer Completer, lag LagReader) *Service {
+	return &Service{pool: pool, queries: db.New(pool), resolver: resolver, metadata: metadata, completer: completer, lag: lag}
 }
 
 func (s *Service) ListUsers(ctx context.Context, req *pb.ListUsersRequest) (*pb.ListUsersResponse, error) {

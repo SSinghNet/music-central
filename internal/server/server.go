@@ -27,7 +27,6 @@ import (
 	"github.com/SSinghNet/music-central/internal/auth"
 	"github.com/SSinghNet/music-central/internal/catalog"
 	"github.com/SSinghNet/music-central/internal/database/db"
-	"github.com/SSinghNet/music-central/internal/ingest"
 	"github.com/SSinghNet/music-central/internal/library"
 	"github.com/SSinghNet/music-central/internal/resolve"
 )
@@ -42,7 +41,8 @@ type Dependencies struct {
 	Pool      *pgxpool.Pool
 	Signer    *auth.Signer
 	Metadata  metadatav1.MetadataServiceClient
-	Completer ingest.Completer
+	Completer admin.Completer
+	Lag       admin.LagReader
 }
 
 func NewGRPC(deps Dependencies) *grpc.Server {
@@ -51,7 +51,7 @@ func NewGRPC(deps Dependencies) *grpc.Server {
 	pb.RegisterAccountServiceServer(srv, account.NewService(pool, signer))
 	pb.RegisterCatalogServiceServer(srv, catalog.NewService(db.New(pool)))
 	pb.RegisterLibraryServiceServer(srv, library.NewService(pool))
-	pb.RegisterAdminServiceServer(srv, admin.NewService(pool, resolve.New(deps.Metadata), deps.Metadata, deps.Completer))
+	pb.RegisterAdminServiceServer(srv, admin.NewService(pool, resolve.New(deps.Metadata), deps.Metadata, deps.Completer, deps.Lag))
 	grpc_health_v1.RegisterHealthServer(srv, &healthServer{pool: pool})
 	reflection.Register(srv)
 	return srv

@@ -4,10 +4,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/SSinghNet/music-central/internal/database"
 	"github.com/SSinghNet/music-central/internal/database/databasetest"
+	"github.com/SSinghNet/music-central/internal/database/db"
 )
 
 func TestMigrationsGoUpDownAndUpAgain(t *testing.T) {
@@ -87,5 +89,42 @@ func TestSchemaRejectsBadData(t *testing.T) {
 				t.Errorf("err = %v, want %s", err, test.constraint)
 			}
 		})
+	}
+}
+
+func TestRematchQueriesKeepLegacyRowsAndAdminCovers(t *testing.T) {
+	pool := databasetest.Open(t, "")
+	if err := database.Migrate(t.Context(), pool); err != nil {
+		t.Fatal(err)
+	}
+	var wrong, covered, right uuid.UUID
+	for _, id := range []*uuid.UUID{&wrong, &covered, &right} {
+		*id = uuid.New()
+		if _, err := pool.Exec(t.Context(), `INSERT INTO releases (id, release_group_id, title, type) VALUES ($1, gen_random_uuid(), 'x', 'album')`, *id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := pool.Exec(t.Context(), `INSERT INTO legacy_albums (legacy_id, release_id) VALUES (412, $1)`, wrong); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(t.Context(), `INSERT INTO covers (id, release_id, source, object_key) VALUES
+		(gen_random_uuid(), $1, 'cover_art_archive', 'a'), (gen_random_uuid(), $2, 'admin', 'b')`, wrong, covered); err != nil {
+		t.Fatal(err)
+	}
+	queries := db.New(pool)
+	if err := queries.MoveLegacyAlbums(t.Context(), db.MoveLegacyAlbumsParams{FromReleaseID: &wrong, ToReleaseID: &right}); err != nil {
+		t.Fatal(err)
+	}
+	for id, kept := range map[uuid.UUID]bool{wrong: false, covered: true} {
+		if err := queries.DeleteReleaseWithoutAdminCovers(t.Context(), id); err != nil {
+			t.Fatal(err)
+		}
+		if exists, err := queries.ReleaseExists(t.Context(), id); err != nil || exists != kept {
+			t.Errorf("exists = %v, want %v, err = %v", exists, kept, err)
+		}
+	}
+	var legacy uuid.UUID
+	if err := pool.QueryRow(t.Context(), `SELECT release_id FROM legacy_albums WHERE legacy_id = 412`).Scan(&legacy); err != nil || legacy != right {
+		t.Errorf("legacy album is on %v, err = %v", legacy, err)
 	}
 }

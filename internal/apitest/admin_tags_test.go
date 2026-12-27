@@ -1,0 +1,137 @@
+package apitest
+
+import (
+	"errors"
+	"maps"
+	"testing"
+
+	centralv1 "github.com/SSinghNet/music-contracts/gen/go/music/central/v1"
+)
+
+func (a *adminAPI) tagID(name string) string {
+	a.t.Helper()
+	tags, _ := a.Expect(200, "GET", "/v1/tags?page_size=100", "", nil).Get("tags").([]any)
+	for _, tag := range tags {
+		if tag.(map[string]any)["name"] == name {
+			return tag.(map[string]any)["id"].(string)
+		}
+	}
+	return ""
+}
+
+func TestAdminAddsAndRemovesReleaseTags(t *testing.T) {
+	a := startAdmin(t, nil)
+	loveless := a.Release("loveless")
+	path := "releases/" + loveless + "/tags"
+	added := a.do(200, "POST", path, map[string]any{"name": "  dreamy  "})
+	if added.Text("tag.name") != "dreamy" || added.Text("tag.source") != "TAG_SOURCE_MANUAL" {
+		t.Errorf("added = %s", added.Raw)
+	}
+	if again := a.do(200, "POST", path, map[string]any{"name": "DREAMY"}); again.Text("tag.id") != added.Text("tag.id") {
+		t.Errorf("again = %s", again.Raw)
+	}
+	a.do(200, "POST", path, map[string]any{"name": "Shoegaze"})
+	want := map[string]string{"dreamy": "TAG_SOURCE_MANUAL", "shoegaze": "TAG_SOURCE_MANUAL", "all-time favourites": "TAG_SOURCE_MANUAL"}
+	if got := adminTags(a.release(loveless)); !maps.Equal(got, want) {
+		t.Errorf("tags = %v", got)
+	}
+	a.do(200, "DELETE", path+"/"+added.Text("tag.id"), nil)
+	a.do(404, "DELETE", path+"/"+added.Text("tag.id"), nil)
+	a.do(400, "POST", path, map[string]any{"name": " "})
+	a.do(404, "POST", "releases/"+adminMissing+"/tags", map[string]any{"name": "orphan"})
+	if a.tagID("orphan") != "" {
+		t.Error("a tag was created for a missing release")
+	}
+}
+
+func TestAdminRenamesAndDeletesTags(t *testing.T) {
+	a := startAdmin(t, nil)
+	jazz := a.tagID("jazz")
+	if got := a.do(200, "PATCH", "tags/"+jazz, map[string]any{"name": "Jazz"}); got.Text("tag.name") != "Jazz" || got.Get("tag.release_count") != 2.0 {
+		t.Errorf("renamed = %s", got.Raw)
+	}
+	a.do(409, "PATCH", "tags/"+jazz, map[string]any{"name": "SHOEGAZE"})
+	a.do(400, "PATCH", "tags/"+jazz, map[string]any{"name": ""})
+	if got := a.do(200, "PATCH", "tags/"+jazz, map[string]any{}); got.Text("tag.name") != "Jazz" {
+		t.Errorf("unchanged = %s", got.Raw)
+	}
+	a.do(404, "PATCH", "tags/"+adminMissing, map[string]any{"name": "x"})
+	a.do(404, "PATCH", "tags/"+adminMissing, map[string]any{})
+	a.do(200, "DELETE", "tags/"+jazz, nil)
+	a.do(404, "DELETE", "tags/"+jazz, nil)
+	if got := adminTags(a.release(a.Release("kind-of-blue"))); len(got) != 0 {
+		t.Errorf("tags = %v", got)
+	}
+}
+
+func TestAdminMergesTags(t *testing.T) {
+	a := startAdmin(t, nil)
+	from, into := a.tagID("100% headphones"), a.tagID("electronic")
+	a.do(400, "POST", "tags/"+from+"/merge", map[string]any{"into_tag_id": from})
+	a.do(400, "POST", "tags/"+from+"/merge", map[string]any{})
+	a.do(404, "POST", "tags/"+from+"/merge", map[string]any{"into_tag_id": adminMissing})
+	a.do(404, "POST", "tags/"+adminMissing+"/merge", map[string]any{"into_tag_id": into})
+	if got := a.do(200, "POST", "tags/"+from+"/merge", map[string]any{"into_tag_id": into}); got.Text("tag.id") != into || got.Get("tag.release_count") != 5.0 {
+		t.Errorf("merged = %s", got.Raw)
+	}
+	if a.tagID("100% headphones") != "" {
+		t.Error("the merged tag still exists")
+	}
+	for release, source := range map[string]string{"burial": "TAG_SOURCE_MANUAL", "homogenic": "TAG_SOURCE_MUSICBRAINZ"} {
+		if got := adminTags(a.release(a.Release(release)))["electronic"]; got != source {
+			t.Errorf("%s is tagged by %q", release, got)
+		}
+	}
+	a.do(200, "POST", "tags/"+a.tagID("shoegaze")+"/merge", map[string]any{"into_tag_id": a.tagID("all-time favourites")})
+	if got := adminTags(a.release(a.Release("loveless"))); !maps.Equal(got, map[string]string{"all-time favourites": "TAG_SOURCE_MANUAL"}) {
+		t.Errorf("manual tag became %v", got)
+	}
+}
+
+func TestAdminOppositeMergesKeepOneTag(t *testing.T) {
+	a := startAdmin(t, nil)
+	jazz, dubstep := a.tagID("jazz"), a.tagID("dubstep")
+	responses := a.race("POST", []string{"tags/" + jazz + "/merge", "tags/" + dubstep + "/merge"}, func(i int) any {
+		return map[string]any{"into_tag_id": []string{dubstep, jazz}[i]}
+	})
+	if adminCountStatus(responses, 200) != 1 || adminCountStatus(responses, 404) != 1 {
+		t.Errorf("responses = %v", responses)
+	}
+	if (a.tagID("jazz") == "") == (a.tagID("dubstep") == "") {
+		t.Error("expected exactly one tag to remain")
+	}
+}
+
+func TestAdminIngestStatus(t *testing.T) {
+	a := startAdmin(t, nil)
+	got := a.do(200, "GET", "ingest", nil)
+	if got.Len("lag") != 0 || got.Len("sources") != 5 || got.Get("retrying_count") != 1.0 || got.Get("escalated_count") != 3.0 ||
+		got.Text("sources.2.source") != "Pitchfork" || got.Text("sources.2.releases") != "3" {
+		t.Errorf("status = %s", got.Raw)
+	}
+	a = startAdmin(t, adminLag{topics: []*centralv1.TopicLag{{Topic: "releases", Messages: 7}}})
+	if got := a.do(200, "GET", "ingest", nil); got.Text("lag.0.topic") != "releases" || got.Text("lag.0.messages") != "7" {
+		t.Errorf("lag = %s", got.Raw)
+	}
+	a = startAdmin(t, adminLag{err: errors.New("no broker")})
+	a.do(503, "GET", "ingest", nil)
+}
+
+func TestAdminEndpointsNeedAnAdmin(t *testing.T) {
+	a := startAdmin(t, nil)
+	user, release, tag := a.Login("avery"), a.Release("loveless"), a.tagID("jazz")
+	for _, endpoint := range []struct{ method, path string }{
+		{"GET", "pending"}, {"GET", "pending/" + adminMissing}, {"POST", "pending/" + adminMissing + "/resolve"},
+		{"POST", "pending/" + adminMissing + "/retry"}, {"POST", "pending/" + adminMissing + "/dismiss"},
+		{"GET", "metadata/search?q=x"}, {"POST", "releases"}, {"GET", "releases/" + release + "/metadata-diff"},
+		{"POST", "releases/" + release + "/metadata-diff/apply"}, {"PATCH", "releases/" + release}, {"POST", "releases/" + release + "/rematch"},
+		{"POST", "releases/" + release + "/tags"}, {"DELETE", "releases/" + release + "/tags/" + tag},
+		{"PATCH", "tags/" + tag}, {"DELETE", "tags/" + tag}, {"POST", "tags/" + tag + "/merge"}, {"GET", "ingest"},
+	} {
+		a.Expect(401, endpoint.method, "/v1/admin/"+endpoint.path, "", nil)
+		a.Expect(403, endpoint.method, "/v1/admin/"+endpoint.path, user, nil)
+	}
+	if a.metadata.lookups != 0 {
+		t.Errorf("music-metadata was called %d times", a.metadata.lookups)
+	}
+}
