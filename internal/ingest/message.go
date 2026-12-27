@@ -12,6 +12,7 @@ import (
 
 	metadatav1 "github.com/SSinghNet/music-contracts/gen/go/music/metadata/v1"
 	"google.golang.org/genproto/googleapis/type/date"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/SSinghNet/music-central/internal/api"
 )
@@ -92,8 +93,8 @@ func (m *message) decodeMention() error {
 	if !known {
 		return fmt.Errorf("unknown release_type %q", in.ReleaseType)
 	}
-	if in.PublishDate.IsZero() {
-		return errors.New("publish_date is missing")
+	if !isUsable(in.PublishDate) {
+		return errors.New("publish_date is missing or out of range")
 	}
 	in.ID = cmp.Or(in.ID, m.key)
 	m.key, m.mention = in.ID, &in
@@ -111,8 +112,8 @@ func (m *message) decodeLegacyAlbum() error {
 	if in.LegacyID <= 0 {
 		return errors.New("legacy_id is missing")
 	}
-	if in.CreatedAt.IsZero() || in.UpdatedAt.IsZero() {
-		return errors.New("created_at or updated_at is missing")
+	if !isUsable(in.CreatedAt) || !isUsable(in.UpdatedAt) {
+		return errors.New("created_at or updated_at is missing or out of range")
 	}
 	if in.Score != nil && (*in.Score < 0 || *in.Score > 100) {
 		return fmt.Errorf("score %d is not from 0 to 100", *in.Score)
@@ -132,6 +133,10 @@ func (m *message) decodeLegacyAlbum() error {
 		Title: in.Name, Artists: in.Artists, Kind: metadatav1.ReleaseKind_RELEASE_KIND_ALBUM, ReferenceDate: released,
 	}
 	return nil
+}
+
+func isUsable(at time.Time) bool {
+	return !at.IsZero() && timestamppb.New(at).CheckValid() == nil
 }
 
 func storablePayloads(payload []byte) [][]byte {

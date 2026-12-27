@@ -16,8 +16,9 @@ import (
 )
 
 const (
-	keptScrapeJobs   = 500
-	scrapeJobStarted = "started"
+	keptScrapeJobs     = 500
+	scrapeJobStarted   = "started"
+	farthestClockError = 24 * time.Hour
 )
 
 type scrapeSource struct {
@@ -52,8 +53,8 @@ func decodeScrapeJob(key string, payload []byte) (*scrapeJob, error) {
 	default:
 		return nil, fmt.Errorf("unknown status %q", job.Status)
 	}
-	if job.Timestamp.IsZero() {
-		return nil, errors.New("timestamp is missing")
+	if !isUsable(job.Timestamp) || time.Until(job.Timestamp) > farthestClockError {
+		return nil, errors.New("timestamp is missing or out of range")
 	}
 	if min(int64(job.Pages), job.Published, job.Errors) < 0 {
 		return nil, errors.New("a count is negative")
