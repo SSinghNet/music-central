@@ -12,6 +12,7 @@ This repo is public. Never commit passwords, keys or tokens.
 - `internal/database/db`: generated from them by `sqlc`. Never edit it by hand
 - `internal/store`: turns rows into API messages, and saves releases from `music-metadata`
 - `internal/resolve`: fetches a release from `music-metadata` by MusicBrainz ID
+- `internal/ingest`: consumes Kafka, retries pending items, completes them and fetches artist details
 - `internal/account`, `internal/catalog`, `internal/library`, `internal/admin`: one per API service
 - `internal/auth`: passwords, tokens and access rules, which come from the contract
 - `internal/apitest`: runs the whole API over HTTP against a copy of the test data

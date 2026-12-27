@@ -265,11 +265,11 @@ func (d *Data) loadPending(ctx context.Context, q *db.Queries) error {
 	missingCover := d.Releases["rival-dealer"]
 	for _, item := range []db.InsertPendingItemParams{
 		{Kind: "unmatched_release", Status: "retrying", Topic: "releases", MessageKey: "seed-unmatched-1", RetryCount: 1, NextRetryAt: &retry,
-			Payload: []byte(`{"name": "Unreleased Demo", "artists": ["Nobody Yet"], "release_type": "album", "source": "Bandcamp"}`)},
+			Payload: []byte(`{"name": "Unreleased Demo", "artists": ["Nobody Yet"], "release_type": "album", "source": "Bandcamp", "id": "seed-unmatched-1", "link": "https://example.com/unmatched/1", "publish_date": "2026-12-21T00:00:00Z"}`)},
 		{Kind: "unmatched_release", Status: "escalated", Topic: "releases", MessageKey: "seed-unmatched-2", RetryCount: 3,
-			Payload: []byte(`{"name": "Untitled 7\"", "artists": ["Nobody Yet"], "release_type": "track", "source": "Stereogum"}`)},
+			Payload: []byte(`{"name": "Untitled 7\"", "artists": ["Nobody Yet"], "release_type": "track", "source": "Stereogum", "id": "seed-unmatched-2", "link": "https://example.com/unmatched/2", "publish_date": "2026-12-22T00:00:00Z"}`)},
 		{Kind: "review_without_score", Status: "escalated", Topic: "legacy-albums", MessageKey: "412",
-			Payload: []byte(`{"legacy_id": 412, "name": "Dummy", "artists": ["Portishead"], "score": null, "review": "Need to finish this."}`)},
+			Payload: []byte(`{"legacy_id": 412, "name": "Dummy", "artists": ["Portishead"], "release_date": "1994-08-22", "score": null, "review": "Need to finish this.", "tags": ["trip hop"], "created_at": "2024-01-02T03:04:05Z", "updated_at": "2024-02-03T04:05:06Z"}`)},
 		{Kind: "missing_cover", Status: "escalated", ReleaseID: &missingCover, RetryCount: 3},
 	} {
 		item.ID = uuid.Must(uuid.NewV7())

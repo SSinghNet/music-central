@@ -20,6 +20,8 @@ HTTP listens on `PORT` (8082) and gRPC on `GRPC_PORT` (9091). Migrations run at 
 | `JWT_SECRET` | Signs access tokens. Required, at least 32 characters |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | Creates the admin account if there is none |
 | `METADATA_ADDRESS` | gRPC address of `music-metadata`. Defaults to `localhost:9090` |
+| `KAFKA_BROKERS` | Comma-separated brokers to consume `releases` and `legacy-albums` from. If unset, ingestion is off |
+| `LEGACY_REVIEWER` | Username that owns the reviews in `legacy-albums`. Without it, albums with a score stay pending |
 
 ## Test data
 

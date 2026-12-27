@@ -1,0 +1,206 @@
+package ingest
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	metadatav1 "github.com/SSinghNet/music-contracts/gen/go/music/metadata/v1"
+	"github.com/twmb/franz-go/pkg/kfake"
+	"github.com/twmb/franz-go/pkg/kgo"
+	"github.com/twmb/franz-go/pkg/kmsg"
+
+	"github.com/SSinghNet/music-central/internal/database/databasetest"
+)
+
+type kafka struct {
+	*kfake.Cluster
+	t      *testing.T
+	client *kgo.Client
+}
+
+func startKafka(t *testing.T) *kafka {
+	t.Helper()
+	cluster, err := kfake.NewCluster(kfake.NumBrokers(1), kfake.SeedTopics(2, TopicReleases, TopicLegacyAlbums))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(cluster.Close)
+	client, err := kgo.NewClient(kgo.SeedBrokers(cluster.ListenAddrs()...))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(client.Close)
+	return &kafka{Cluster: cluster, t: t, client: client}
+}
+
+func (k *kafka) publish(topic, key string, value []byte) {
+	k.t.Helper()
+	if err := k.client.ProduceSync(k.t.Context(), &kgo.Record{Topic: topic, Key: []byte(key), Value: value}).FirstErr(); err != nil {
+		k.t.Fatal(err)
+	}
+}
+
+func (k *kafka) committed() int64 {
+	k.t.Helper()
+	req := kmsg.NewPtrOffsetFetchRequest()
+	req.Group = consumerGroup
+	group := kmsg.NewOffsetFetchRequestGroup()
+	group.Group = consumerGroup
+	req.Groups = append(req.Groups, group)
+	resp, err := req.RequestWith(k.t.Context(), k.client)
+	if err != nil {
+		k.t.Fatal(err)
+	}
+	var total int64
+	for _, group := range resp.Groups {
+		for _, topic := range group.Topics {
+			for _, partition := range topic.Partitions {
+				total += max(partition.Offset, 0)
+			}
+		}
+	}
+	return total
+}
+
+func (k *kafka) run(worker *Worker) (stop func()) {
+	ctx, cancel := context.WithCancel(context.Background())
+	stopped := make(chan struct{})
+	go func() {
+		defer close(stopped)
+		if err := worker.Run(ctx, k.ListenAddrs()); err != nil {
+			k.t.Error(err)
+		}
+	}()
+	stop = sync.OnceFunc(func() {
+		cancel()
+		select {
+		case <-stopped:
+		case <-time.After(5 * time.Second):
+			k.t.Error("the worker did not stop")
+		}
+	})
+	k.t.Cleanup(stop)
+	return stop
+}
+
+func eventually(t *testing.T, what string, done func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(20 * time.Second)
+	for !done() {
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for %s", what)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+func TestWorkerConsumesBothTopicsAndGetsPastMalformedMessages(t *testing.T) {
+	h, k := start(t), startKafka(t)
+	k.publish(TopicReleases, "event-1", []byte("{oops"))
+	k.publish(TopicReleases, "event-1", scraped(nil))
+	k.publish(TopicLegacyAlbums, "412", legacy(nil))
+	k.run(h.Worker)
+	eventually(t, "the offsets", func() bool { return k.committed() == 3 })
+	eventually(t, "the artist", func() bool {
+		h.metadata.mu.Lock()
+		defer h.metadata.mu.Unlock()
+		return len(h.metadata.artists) == 1
+	})
+	h.counts(map[string]int{"new_music": 1, "legacy_albums": 1, "reviews": 1, "pending_items": 1})
+}
+
+func TestWorkerRetriesItemsLeftByAnEarlierOne(t *testing.T) {
+	h, k := start(t), startKafka(t)
+	h.metadata.answer(nil, unavailable)
+	h.consume(TopicReleases, "event-1", scraped(nil))
+	h.metadata.answer(albumMatch, nil)
+	k.run(NewWorker(h.pool, h.metadata, h.completer, fast))
+	eventually(t, "the retry", func() bool { return databasetest.Count(t, h.pool, "new_music") == 1 })
+}
+
+func TestCrashBetweenDatabaseCommitAndOffsetCommit(t *testing.T) {
+	h, k := start(t), startKafka(t)
+	var refused atomic.Int32
+	var refuse atomic.Bool
+	refuse.Store(true)
+	k.ControlKey(int16(kmsg.OffsetCommit), func(req kmsg.Request) (kmsg.Response, error, bool) {
+		k.KeepControl()
+		if !refuse.Load() {
+			return nil, nil, false
+		}
+		refused.Add(1)
+		return nil, errors.New("connection lost"), true
+	})
+	k.publish(TopicReleases, "event-1", scraped(nil))
+	k.publish(TopicLegacyAlbums, "412", legacy(nil))
+	stop := k.run(h.Worker)
+	eventually(t, "both transactions", func() bool {
+		return refused.Load() > 0 && databasetest.Count(t, h.pool, "new_music") == 1 && databasetest.Count(t, h.pool, "legacy_albums") == 1
+	})
+	stop()
+	if got := k.committed(); got != 0 {
+		t.Fatalf("committed = %d", got)
+	}
+	before := databasetest.Snapshot(t, h.pool, importTables...)
+
+	refuse.Store(false)
+	k.run(NewWorker(h.pool, h.metadata, h.completer, fast))
+	eventually(t, "the redelivery", func() bool { return k.committed() == 2 })
+	after := databasetest.Snapshot(t, h.pool, importTables...)
+	for table := range before {
+		if table != "artists" && before[table] != after[table] {
+			t.Errorf("%s changed from %s to %s", table, before[table], after[table])
+		}
+	}
+}
+
+func TestShutdownAbandonsTheCurrentMessage(t *testing.T) {
+	h, k := start(t), startKafka(t)
+	started := make(chan struct{})
+	var once sync.Once
+	h.metadata.match = func(ctx context.Context, _ *metadatav1.MatchReleaseRequest) (*metadatav1.ReleaseMatch, error) {
+		once.Do(func() { close(started) })
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	k.publish(TopicReleases, "event-1", scraped(nil))
+	stop := k.run(h.Worker)
+	<-started
+	stop()
+	h.counts(map[string]int{"pending_items": 0, "new_music": 0})
+	if got := k.committed(); got != 0 {
+		t.Fatalf("committed = %d", got)
+	}
+	h.metadata.answer(albumMatch, nil)
+	k.run(NewWorker(h.pool, h.metadata, h.completer, fast))
+	eventually(t, "the redelivery", func() bool { return databasetest.Count(t, h.pool, "new_music") == 1 })
+}
+
+func TestTwoInstancesShareTheTopics(t *testing.T) {
+	h, k := start(t), startKafka(t)
+	const messages = 20
+	for i := range messages {
+		id := fmt.Sprintf("event-%d", i)
+		k.publish(TopicReleases, id, scraped(map[string]any{"id": id}))
+	}
+	k.run(h.Worker)
+	k.run(NewWorker(h.pool, h.metadata, h.completer, fast))
+	eventually(t, "every message", func() bool { return k.committed() == messages })
+	h.counts(map[string]int{"releases": 1, "new_music": messages, "pending_items": 0})
+}
+
+func TestDatabaseFailureDoesNotSkipAMessage(t *testing.T) {
+	h := start(t)
+	h.pool.Close()
+	if err := h.Consume(t.Context(), TopicReleases, []byte("event-1"), scraped(nil)); err == nil {
+		t.Error("a message that could not be stored was reported as done")
+	}
+	if err := h.Consume(t.Context(), TopicReleases, []byte("event-1"), []byte("{oops")); err == nil {
+		t.Error("a malformed message that could not be stored was reported as done")
+	}
+}
