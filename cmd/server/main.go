@@ -14,14 +14,13 @@ import (
 	"time"
 
 	metadatav1 "github.com/SSinghNet/music-contracts/gen/go/music/metadata/v1"
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 
 	"github.com/SSinghNet/music-central/internal/account"
 	"github.com/SSinghNet/music-central/internal/auth"
 	"github.com/SSinghNet/music-central/internal/database"
 	"github.com/SSinghNet/music-central/internal/images"
 	"github.com/SSinghNet/music-central/internal/ingest"
+	"github.com/SSinghNet/music-central/internal/resolve"
 	"github.com/SSinghNet/music-central/internal/server"
 	"github.com/SSinghNet/music-central/internal/spotify"
 )
@@ -63,7 +62,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	metadataConn, err := grpc.NewClient(cmp.Or(os.Getenv("METADATA_ADDRESS"), "localhost:9090"), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	metadataConn, err := resolve.Connect(cmp.Or(os.Getenv("METADATA_ADDRESS"), "localhost:9090"))
 	if err != nil {
 		return err
 	}

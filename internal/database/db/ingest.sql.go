@@ -222,17 +222,6 @@ func (q *Queries) LegacyAlbumSeen(ctx context.Context, arg LegacyAlbumSeenParams
 	return seen, err
 }
 
-const legacyReviewerID = `-- name: LegacyReviewerID :one
-SELECT id FROM users WHERE lower(username) = lower($1)
-`
-
-func (q *Queries) LegacyReviewerID(ctx context.Context, username string) (uuid.UUID, error) {
-	row := q.db.QueryRow(ctx, legacyReviewerID, username)
-	var id uuid.UUID
-	err := row.Scan(&id)
-	return id, err
-}
-
 const lockClaimedItem = `-- name: LockClaimedItem :one
 SELECT id FROM pending_items WHERE id = $1 AND status = 'retrying' AND next_retry_at = $2 FOR UPDATE
 `
@@ -385,6 +374,26 @@ func (q *Queries) ParkWithoutScore(ctx context.Context, arg ParkWithoutScorePara
 		arg.Payload,
 		arg.ReleaseID,
 	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const postponeClaimedItem = `-- name: PostponeClaimedItem :execrows
+UPDATE pending_items
+SET next_retry_at = now() + make_interval(secs => $1)
+WHERE id = $2 AND status = 'retrying' AND next_retry_at = $3
+`
+
+type PostponeClaimedItemParams struct {
+	DelaySeconds float64
+	ID           uuid.UUID
+	ClaimedUntil *time.Time
+}
+
+func (q *Queries) PostponeClaimedItem(ctx context.Context, arg PostponeClaimedItemParams) (int64, error) {
+	result, err := q.db.Exec(ctx, postponeClaimedItem, arg.DelaySeconds, arg.ID, arg.ClaimedUntil)
 	if err != nil {
 		return 0, err
 	}

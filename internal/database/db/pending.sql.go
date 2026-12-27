@@ -28,6 +28,25 @@ func (q *Queries) InsertPendingAttempt(ctx context.Context, arg InsertPendingAtt
 	return err
 }
 
+const insertPendingAttemptUnlessRepeated = `-- name: InsertPendingAttemptUnlessRepeated :exec
+INSERT INTO pending_attempts (pending_item_id, attempted_at, error)
+SELECT $1::uuid, $2::timestamptz, $3::text
+WHERE $3::text IS DISTINCT FROM (
+    SELECT latest.error FROM pending_attempts AS latest WHERE latest.pending_item_id = $1::uuid ORDER BY latest.attempted_at DESC LIMIT 1
+)
+`
+
+type InsertPendingAttemptUnlessRepeatedParams struct {
+	PendingItemID uuid.UUID
+	AttemptedAt   time.Time
+	Error         string
+}
+
+func (q *Queries) InsertPendingAttemptUnlessRepeated(ctx context.Context, arg InsertPendingAttemptUnlessRepeatedParams) error {
+	_, err := q.db.Exec(ctx, insertPendingAttemptUnlessRepeated, arg.PendingItemID, arg.AttemptedAt, arg.Error)
+	return err
+}
+
 const insertPendingItem = `-- name: InsertPendingItem :exec
 INSERT INTO pending_items (id, kind, status, topic, message_key, payload, release_id, retry_count, next_retry_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)

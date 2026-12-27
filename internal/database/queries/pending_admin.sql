@@ -29,7 +29,13 @@ SELECT attempted_at, error FROM pending_attempts WHERE pending_item_id = @pendin
 UPDATE pending_items SET status = 'resolved', next_retry_at = NULL, release_id = @release_id WHERE id = @id;
 
 -- name: AdminRetryPendingItem :exec
-UPDATE pending_items SET status = 'retrying', next_retry_at = now() WHERE id = @id;
+UPDATE pending_items SET status = 'retrying', retry_count = 0, next_retry_at = now() WHERE id = @id;
+
+-- name: AdminRetryPendingItems :execrows
+UPDATE pending_items
+SET status = 'retrying', retry_count = 0, next_retry_at = now()
+WHERE status = 'escalated' AND kind = 'unmatched_release' AND NOT malformed
+  AND (cardinality(@sources::text[]) = 0 OR (topic = 'releases' AND payload ->> 'source' = ANY(@sources::text[])));
 
 -- name: AdminDismissPendingItem :exec
 UPDATE pending_items SET status = 'dismissed', next_retry_at = NULL WHERE id = @id;

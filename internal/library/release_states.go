@@ -1,0 +1,80 @@
+package library
+
+import (
+	"context"
+
+	pb "github.com/SSinghNet/music-contracts/gen/go/music/central/v1"
+	"github.com/google/uuid"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"github.com/SSinghNet/music-central/internal/api"
+	"github.com/SSinghNet/music-central/internal/auth"
+	"github.com/SSinghNet/music-central/internal/database/db"
+)
+
+const mostReleaseStates = 100
+
+func (s *Service) ListMyReleaseStates(ctx context.Context, req *pb.ListMyReleaseStatesRequest) (*pb.ListMyReleaseStatesResponse, error) {
+	user, err := auth.CurrentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ids, err := distinctReleaseIDs(req.GetReleaseIds())
+	if err != nil {
+		return nil, err
+	}
+	marks, err := s.queries.ListenedAt(ctx, db.ListenedAtParams{UserID: user.ID, ReleaseIds: ids})
+	if err != nil {
+		return nil, err
+	}
+	states := map[uuid.UUID]*pb.ReleaseState{}
+	for _, mark := range marks {
+		states[mark.ReleaseID] = &pb.ReleaseState{ReleaseId: mark.ReleaseID.String()}
+		if mark.MarkedAt != nil {
+			states[mark.ReleaseID].ListenedAt = timestamppb.New(*mark.MarkedAt)
+		}
+	}
+	rows, err := s.queries.UserReleaseReviews(ctx, db.UserReleaseReviewsParams{UserID: user.ID, ReleaseIds: ids})
+	if err != nil {
+		return nil, err
+	}
+	reviews, err := s.reviews(ctx, rows)
+	if err != nil {
+		return nil, err
+	}
+	for i, row := range rows {
+		if state, exists := states[row.ReleaseID]; exists {
+			state.Review = reviews[i]
+		}
+	}
+	resp := &pb.ListMyReleaseStatesResponse{}
+	for _, id := range ids {
+		if state, exists := states[id]; exists {
+			resp.States = append(resp.States, state)
+		}
+	}
+	return resp, nil
+}
+
+func distinctReleaseIDs(raw []string) ([]uuid.UUID, error) {
+	const field = "release_ids"
+	if len(raw) == 0 {
+		return nil, api.Invalid(field, "is required")
+	}
+	if len(raw) > mostReleaseStates {
+		return nil, api.Invalid(field, "must have at most %d IDs", mostReleaseStates)
+	}
+	var ids []uuid.UUID
+	seen := map[uuid.UUID]bool{}
+	for _, text := range raw {
+		id, err := api.ParseID(field, text)
+		if err != nil {
+			return nil, err
+		}
+		if !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
+		}
+	}
+	return ids, nil
+}

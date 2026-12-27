@@ -25,7 +25,6 @@ func NewLag(brokers []string) (*Lag, error) {
 func (l *Lag) Close() { l.admin.Close() }
 
 func (l *Lag) Lag(ctx context.Context) ([]*centralv1.TopicLag, error) {
-	topics := []string{TopicReleases, TopicLegacyAlbums}
 	committed, err := l.admin.FetchOffsets(ctx, consumerGroup)
 	if err != nil && !errors.Is(err, kerr.GroupIDNotFound) {
 		return nil, err

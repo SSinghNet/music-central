@@ -47,6 +47,11 @@ SET retry_count = retry_count + 1,
 WHERE id = @id AND status = 'retrying' AND next_retry_at = @claimed_until
 RETURNING status;
 
+-- name: PostponeClaimedItem :execrows
+UPDATE pending_items
+SET next_retry_at = now() + make_interval(secs => @delay_seconds)
+WHERE id = @id AND status = 'retrying' AND next_retry_at = @claimed_until;
+
 -- name: LockItemToComplete :one
 SELECT kind, status, topic, message_key, payload, release_id FROM pending_items WHERE id = @id FOR UPDATE;
 
@@ -72,9 +77,6 @@ ON CONFLICT (user_id, release_id) DO NOTHING;
 SELECT EXISTS (
     SELECT 1 FROM reviews WHERE user_id = @user_id AND release_id = @release_id AND score = @score AND text_markdown = @text_markdown
 );
-
--- name: LegacyReviewerID :one
-SELECT id FROM users WHERE lower(username) = lower(@username);
 
 -- name: ClaimArtistWithoutDetails :one
 UPDATE artists

@@ -2,6 +2,7 @@ package ingest
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -81,9 +82,8 @@ func TestMatchOnRetry(t *testing.T) {
 
 func TestEscalatesAfterThreeRetries(t *testing.T) {
 	for name, cause := range map[string]error{
-		"no match":          nil,
-		"unavailable":       unavailable,
-		"deadline exceeded": status.Error(codes.DeadlineExceeded, "deadline exceeded"),
+		"no match":       nil,
+		"internal error": status.Error(codes.Internal, "internal error"),
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := start(t)
@@ -96,7 +96,7 @@ func TestEscalatesAfterThreeRetries(t *testing.T) {
 				h.retry()
 			}
 			item := h.pendingItem()
-			if item.Status != "escalated" || item.RetryCount != 3 || len(item.Attempts) != 4 || !strings.Contains(item.Attempts[3], name) && cause == nil {
+			if item.Status != "escalated" || item.RetryCount != 3 || len(item.Attempts) != 4 || !strings.Contains(item.Attempts[3], name) {
 				t.Errorf("pending item = %+v", item)
 			}
 			if worked, _ := h.RetryOne(t.Context()); worked {
@@ -259,7 +259,10 @@ func TestTwoInstancesRetryEachItemOnce(t *testing.T) {
 }
 
 func TestItemResolvedByHandDuringARetryIsLeftAlone(t *testing.T) {
-	for name, late := range map[string]*metadatav1.ReleaseMatch{"match": {Release: &metadatav1.ReleaseSummary{Id: uuid.NewString()}}, "no match": nil} {
+	for name, late := range map[string]struct {
+		match *metadatav1.ReleaseMatch
+		err   error
+	}{"match": {match: &metadatav1.ReleaseMatch{Release: &metadatav1.ReleaseSummary{Id: uuid.NewString()}}}, "no match": {}, "outage": {err: unavailable}} {
 		t.Run(name, func(t *testing.T) {
 			h := start(t)
 			h.consume(TopicReleases, "other", scraped(map[string]any{"id": "other"}))
@@ -267,7 +270,7 @@ func TestItemResolvedByHandDuringARetryIsLeftAlone(t *testing.T) {
 			h.metadata.answer(nil, nil)
 			h.consume(TopicReleases, "event-1", scraped(nil))
 			h.metadata.match = func(context.Context, *metadatav1.MatchReleaseRequest) (*metadatav1.ReleaseMatch, error) {
-				return late, h.complete(h.pendingItem().ID, chosen, nil)
+				return late.match, errors.Join(h.complete(h.pendingItem().ID, chosen, nil), late.err)
 			}
 			h.retry()
 			item := h.pendingItem()

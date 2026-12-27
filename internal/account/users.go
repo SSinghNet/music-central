@@ -132,6 +132,18 @@ func User(ctx context.Context, q *db.Queries, view store.View, id uuid.UUID) (*p
 	return userMessage(view, row), nil
 }
 
+func ProfileByUsername(ctx context.Context, q *db.Queries, view store.View, raw string) (*pb.Profile, error) {
+	username, err := checkUsername(raw)
+	if err != nil {
+		return nil, api.NotFound("user")
+	}
+	id, err := q.UserIDByUsername(ctx, username)
+	if err != nil {
+		return nil, api.OrNotFound(err, "user")
+	}
+	return Profile(ctx, q, view, id)
+}
+
 func userMessage(view store.View, row db.GetUserRow) *pb.User {
 	return &pb.User{
 		Profile: &pb.Profile{Id: row.ID.String(), Username: row.Username, DisplayName: row.DisplayName, Bio: row.Bio, PictureUrl: view.ImageURL(row.PictureKey)},

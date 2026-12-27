@@ -266,6 +266,17 @@ func (q *Queries) UserExists(ctx context.Context, id uuid.UUID) (bool, error) {
 	return exists, err
 }
 
+const userIDByUsername = `-- name: UserIDByUsername :one
+SELECT id FROM users WHERE lower(username) = lower($1)
+`
+
+func (q *Queries) UserIDByUsername(ctx context.Context, username string) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, userIDByUsername, username)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const usersByID = `-- name: UsersByID :many
 SELECT id, username, display_name, picture_key FROM users WHERE id = ANY($1::uuid[])
 `

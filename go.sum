@@ -1,5 +1,5 @@
-github.com/SSinghNet/music-contracts v0.7.0 h1:4CC4355SI1uKpNTBPlhUV3PB9w4nTA6fqB9AziPDNHo=
-github.com/SSinghNet/music-contracts v0.7.0/go.mod h1:V0ptX0+xEyYSjkZwt34oPK1kYWlxJ0Y+8HvzlkPj6ac=
+github.com/SSinghNet/music-contracts v0.8.0 h1:oRosIRVag/khYuhfAG9ZYzeZvS47oedETcRBycfK59g=
+github.com/SSinghNet/music-contracts v0.8.0/go.mod h1:V0ptX0+xEyYSjkZwt34oPK1kYWlxJ0Y+8HvzlkPj6ac=
 github.com/aws/aws-sdk-go-v2 v1.51.2 h1:qctFgj+9zkrTcCOqHm5ZlrXToyVXLPUYF2uFSO4ZGfY=
 github.com/aws/aws-sdk-go-v2 v1.51.2/go.mod h1:w2QxbADxvPZZyTa2RUgI+/pPbAHdp6q9fi5tDcNVIEE=
 github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream v1.8.2 h1:bv5wiQvwL27c/gdQIVi7XKQdX/Vc2XPJvlX468e9LAQ=

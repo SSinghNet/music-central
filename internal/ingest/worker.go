@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"os"
+	"sync"
 	"time"
 
 	metadatav1 "github.com/SSinghNet/music-contracts/gen/go/music/metadata/v1"
@@ -52,35 +53,48 @@ func NewWorker(pool *pgxpool.Pool, metadata metadatav1.MetadataServiceClient, co
 }
 
 func (w *Worker) Run(ctx context.Context, brokers []string) error {
-	client, err := kgo.NewClient(
+	var clients []*kgo.Client
+	defer func() { leave(clients) }()
+	for _, topic := range topics {
+		client, err := newConsumer(brokers, topic)
+		if err != nil {
+			return err
+		}
+		clients = append(clients, client)
+	}
+
+	busy := false
+	for ctx.Err() == nil {
+		wait := w.timing.Idle / time.Duration(len(clients))
+		if busy {
+			wait = time.Millisecond
+		}
+		busy = false
+		for _, client := range clients {
+			busy = w.consumeOne(ctx, client, wait) || busy
+		}
+		busy = w.step(ctx, "retry", w.RetryOne) || busy
+		busy = w.step(ctx, "artist details", w.DescribeOneArtist) || busy
+	}
+	return nil
+}
+
+func newConsumer(brokers []string, topic string) (*kgo.Client, error) {
+	return kgo.NewClient(
 		kgo.SeedBrokers(brokers...),
 		kgo.ConsumerGroup(consumerGroup),
-		kgo.ConsumeTopics(TopicReleases, TopicLegacyAlbums),
+		kgo.ConsumeTopics(topic),
 		kgo.ConsumeResetOffset(kgo.NewOffset().AtStart()),
 		kgo.DisableAutoCommit(),
 		kgo.BlockRebalanceOnPoll(),
 		kgo.RebalanceTimeout(rebalanceTimeout),
 		kgo.WithLogger(kgo.BasicLogger(os.Stderr, kgo.LogLevelWarn, nil)),
 	)
-	if err != nil {
-		return err
-	}
-	defer leave(client)
-
-	busy := false
-	for ctx.Err() == nil {
-		consumed := w.consumeOne(ctx, client, busy)
-		retried := w.step(ctx, "retry", w.RetryOne)
-		described := w.step(ctx, "artist details", w.DescribeOneArtist)
-		busy = consumed || retried || described
-	}
-	return nil
 }
 
-func (w *Worker) consumeOne(ctx context.Context, client *kgo.Client, busy bool) bool {
-	wait := w.timing.Idle
-	if busy {
-		wait = time.Millisecond
+func (w *Worker) consumeOne(ctx context.Context, client *kgo.Client, wait time.Duration) bool {
+	if ctx.Err() != nil {
+		return false
 	}
 	started := time.Now()
 	pollCtx, cancel := context.WithTimeout(ctx, wait)
@@ -128,14 +142,20 @@ func (w *Worker) step(ctx context.Context, name string, work func(context.Contex
 	return worked && err == nil
 }
 
-func leave(client *kgo.Client) {
-	client.AllowRebalance()
+func leave(clients []*kgo.Client) {
 	ctx, cancel := context.WithTimeout(context.Background(), leaveTimeout)
 	defer cancel()
-	if err := client.LeaveGroupContext(ctx); err != nil {
-		log.Printf("ingest: leave group: %v", err)
+	var leaving sync.WaitGroup
+	for _, client := range clients {
+		leaving.Go(func() {
+			client.AllowRebalance()
+			if err := client.LeaveGroupContext(ctx); err != nil {
+				log.Printf("ingest: leave group: %v", err)
+			}
+			client.Close()
+		})
 	}
-	client.Close()
+	leaving.Wait()
 }
 
 func pause(ctx context.Context, d time.Duration) {

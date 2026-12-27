@@ -44,17 +44,27 @@ func (r *Resolver) Match(ctx context.Context, req *metadatav1.MatchReleaseReques
 	return r.Fetch(ctx, reference, editionNote)
 }
 
+func IsOutage(err error) bool {
+	switch status.Code(err) {
+	case codes.Unavailable, codes.DeadlineExceeded, codes.ResourceExhausted:
+		return true
+	default:
+		return false
+	}
+}
+
 func PublicError(err error) error {
 	if err == nil {
 		return nil
+	}
+	if IsOutage(err) {
+		return status.Error(codes.Unavailable, "music-metadata is not available, try again later")
 	}
 	switch status.Code(err) {
 	case codes.NotFound:
 		return status.Error(codes.NotFound, "music-metadata found nothing with that MusicBrainz ID")
 	case codes.InvalidArgument:
 		return status.Errorf(codes.InvalidArgument, "music-metadata rejected the request: %s", status.Convert(err).Message())
-	case codes.Unavailable, codes.DeadlineExceeded:
-		return status.Error(codes.Unavailable, "music-metadata is not available, try again later")
 	case codes.Canceled:
 		return err
 	default:

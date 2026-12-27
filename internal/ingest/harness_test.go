@@ -14,6 +14,7 @@ import (
 	"google.golang.org/genproto/googleapis/type/date"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
 	"github.com/SSinghNet/music-central/internal/account"
@@ -48,6 +49,15 @@ type fakeMetadata struct {
 	matches    []*metadatav1.MatchReleaseRequest
 	releases   []*metadatav1.GetReleaseRequest
 	artists    []string
+	priorities map[string][]string
+}
+
+func (f *fakeMetadata) notePriority(ctx context.Context, call string) {
+	sent, _ := metadata.FromOutgoingContext(ctx)
+	if f.priorities == nil {
+		f.priorities = map[string][]string{}
+	}
+	f.priorities[call] = sent.Get("music-priority")
 }
 
 func (f *fakeMetadata) answer(match *metadatav1.ReleaseMatch, err error) {
@@ -70,6 +80,7 @@ func (f *fakeMetadata) MatchRelease(ctx context.Context, req *metadatav1.MatchRe
 	}
 	f.mu.Lock()
 	f.matches = append(f.matches, req)
+	f.notePriority(ctx, "match")
 	match := f.match
 	f.mu.Unlock()
 	found, err := match(ctx, req)
@@ -83,6 +94,7 @@ func (f *fakeMetadata) GetRelease(ctx context.Context, req *metadatav1.GetReleas
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.releases = append(f.releases, req)
+	f.notePriority(ctx, "release")
 	if f.fetchErr != nil {
 		return nil, f.fetchErr
 	}
@@ -98,16 +110,20 @@ func (f *fakeMetadata) GetRelease(ctx context.Context, req *metadatav1.GetReleas
 	}}, nil
 }
 
-func (f *fakeMetadata) GetTrack(_ context.Context, req *metadatav1.GetTrackRequest, _ ...grpc.CallOption) (*metadatav1.GetTrackResponse, error) {
+func (f *fakeMetadata) GetTrack(ctx context.Context, req *metadatav1.GetTrackRequest, _ ...grpc.CallOption) (*metadatav1.GetTrackResponse, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.notePriority(ctx, "track")
 	return &metadatav1.GetTrackResponse{Recording: &metadatav1.Recording{
 		Id: req.GetId(), Title: "Song", ArtistCredits: []*metadatav1.ArtistCredit{{ArtistId: artistID, Name: "Credited Name"}},
 	}}, nil
 }
 
-func (f *fakeMetadata) GetArtist(_ context.Context, req *metadatav1.GetArtistRequest, _ ...grpc.CallOption) (*metadatav1.GetArtistResponse, error) {
+func (f *fakeMetadata) GetArtist(ctx context.Context, req *metadatav1.GetArtistRequest, _ ...grpc.CallOption) (*metadatav1.GetArtistResponse, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.artists = append(f.artists, req.GetId())
+	f.notePriority(ctx, "artist")
 	if f.artistErr != nil {
 		return nil, f.artistErr
 	}
@@ -141,9 +157,9 @@ func start(t *testing.T) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	metadata := &fakeMetadata{}
-	metadata.answer(albumMatch, nil)
-	return &harness{Worker: NewWorker(pool, metadata, Completer{LegacyReviewer: "Owner"}, fast), t: t, pool: pool, metadata: metadata, reviewer: reviewer}
+	fake := &fakeMetadata{}
+	fake.answer(albumMatch, nil)
+	return &harness{Worker: NewWorker(pool, fake, Completer{LegacyReviewer: "Owner"}, fast), t: t, pool: pool, metadata: fake, reviewer: reviewer}
 }
 
 func (h *harness) consume(topic, key string, value []byte) {

@@ -16,6 +16,7 @@ import (
 	"github.com/SSinghNet/music-central/internal/api"
 	"github.com/SSinghNet/music-central/internal/database"
 	"github.com/SSinghNet/music-central/internal/database/db"
+	"github.com/SSinghNet/music-central/internal/priority"
 )
 
 const (
@@ -177,7 +178,7 @@ func (w *Worker) coverAddress(ctx context.Context, releaseID uuid.UUID) (string,
 	if source.EditionID != nil {
 		request.EditionId = source.EditionID.String()
 	}
-	callCtx, cancel := context.WithTimeout(ctx, w.timing.Lookup)
+	callCtx, cancel := context.WithTimeout(priority.Background(ctx), w.timing.Lookup)
 	defer cancel()
 	resp, err := w.metadata.GetRelease(callCtx, request)
 	if code := status.Code(err); code == codes.NotFound || code == codes.InvalidArgument {

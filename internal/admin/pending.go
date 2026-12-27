@@ -29,9 +29,13 @@ const (
 	kindPrefix             = "PENDING_KIND_"
 	statusPrefix           = "PENDING_STATUS_"
 	matchTimeout           = 20 * time.Second
+	longestSource          = 200
 )
 
 func (s *Service) ListPendingItems(ctx context.Context, req *pb.ListPendingItemsRequest) (*pb.ListPendingItemsResponse, error) {
+	if err := checkSources(req.GetSources()); err != nil {
+		return nil, err
+	}
 	filter := db.AdminListPendingItemsParams{Sources: append([]string{}, req.GetSources()...)}
 	var err error
 	if filter.Kinds, err = enumNames("kinds", kindPrefix, pb.PendingKind_name, req.GetKinds()); err != nil {
@@ -205,6 +209,26 @@ func (s *Service) RetryPendingItem(ctx context.Context, req *pb.RetryPendingItem
 		return nil, err
 	}
 	return &pb.RetryPendingItemResponse{Item: item}, nil
+}
+
+func (s *Service) RetryPendingItems(ctx context.Context, req *pb.RetryPendingItemsRequest) (*pb.RetryPendingItemsResponse, error) {
+	if err := checkSources(req.GetSources()); err != nil {
+		return nil, err
+	}
+	retried, err := s.queries.AdminRetryPendingItems(ctx, append([]string{}, req.GetSources()...))
+	if err != nil {
+		return nil, err
+	}
+	return &pb.RetryPendingItemsResponse{RetriedCount: int32(retried)}, nil
+}
+
+func checkSources(sources []string) error {
+	for _, source := range sources {
+		if _, err := api.Text("sources", source, 0, longestSource); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *Service) DismissPendingItem(ctx context.Context, req *pb.DismissPendingItemRequest) (*pb.DismissPendingItemResponse, error) {

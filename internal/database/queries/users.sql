@@ -26,6 +26,9 @@ SELECT password_hash FROM users WHERE id = @id;
 -- name: GetUser :one
 SELECT id, username, display_name, bio, picture_key, admin, disabled, created_at FROM users WHERE id = @id;
 
+-- name: UserIDByUsername :one
+SELECT id FROM users WHERE lower(username) = lower(@username);
+
 -- name: UsersByID :many
 SELECT id, username, display_name, picture_key FROM users WHERE id = ANY(@ids::uuid[]);
 

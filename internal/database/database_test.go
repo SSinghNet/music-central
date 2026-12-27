@@ -34,6 +34,39 @@ func TestMigrationsGoUpDownAndUpAgain(t *testing.T) {
 	}
 }
 
+func TestScrapeJobsMigrationKeepsOtherDataWhenUndone(t *testing.T) {
+	pool := databasetest.Open(t, "")
+	provider, err := database.Migrations(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer provider.Close()
+	if _, err := provider.UpTo(t.Context(), 4); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(t.Context(), `INSERT INTO pending_items (id, kind, status, retry_count) VALUES (gen_random_uuid(), 'unmatched_release', 'escalated', 3)`); err != nil {
+		t.Fatal(err)
+	}
+	before := databasetest.Snapshot(t, pool, "pending_items")["pending_items"]
+	for range 2 {
+		if _, err := provider.UpTo(t.Context(), 5); err != nil {
+			t.Fatal(err)
+		}
+		if jobs := databasetest.Count(t, pool, "scrape_jobs"); jobs != 0 {
+			t.Errorf("jobs = %d", jobs)
+		}
+		if _, err := pool.Exec(t.Context(), `INSERT INTO scrape_jobs (id, status, pages, published, errors, error, sources, finished_at) VALUES ('job', 'failed', 1, 0, 0, '', '[]', now())`); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := provider.DownTo(t.Context(), 4); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if after := databasetest.Snapshot(t, pool, "pending_items")["pending_items"]; after != before {
+		t.Errorf("pending items changed from %s to %s", before, after)
+	}
+}
+
 func TestConcurrentStartsMigrateOnce(t *testing.T) {
 	pool := databasetest.Open(t, "")
 	results := make(chan error, 3)
@@ -82,6 +115,8 @@ func TestSchemaRejectsBadData(t *testing.T) {
 		"username differing only in case":      {`INSERT INTO users (id, username, display_name, password_hash) VALUES (gen_random_uuid(), 'SAM', 'x', 'x')`, "users_username_key"},
 		"second shown cover":                   {`UPDATE covers SET shown = true`, "covers_shown_key"},
 		"retrying without a retry time":        {`INSERT INTO pending_items (id, kind, status) VALUES (gen_random_uuid(), 'missing_cover', 'retrying')`, "pending_items_check"},
+		"started job with an end":              {`INSERT INTO scrape_jobs (id, status, pages, published, errors, error, sources, started_at, finished_at) VALUES ('job', 'started', 1, 0, 0, '', '[]', now(), now())`, "scrape_jobs_check"},
+		"finished job without an end":          {`INSERT INTO scrape_jobs (id, status, pages, published, errors, error, sources, started_at) VALUES ('job', 'completed', 1, 0, 0, '', '[]', now())`, "scrape_jobs_check"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := pool.Exec(t.Context(), test.statement)

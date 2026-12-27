@@ -198,12 +198,27 @@ func (q *Queries) AdminResolvePendingItem(ctx context.Context, arg AdminResolveP
 }
 
 const adminRetryPendingItem = `-- name: AdminRetryPendingItem :exec
-UPDATE pending_items SET status = 'retrying', next_retry_at = now() WHERE id = $1
+UPDATE pending_items SET status = 'retrying', retry_count = 0, next_retry_at = now() WHERE id = $1
 `
 
 func (q *Queries) AdminRetryPendingItem(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, adminRetryPendingItem, id)
 	return err
+}
+
+const adminRetryPendingItems = `-- name: AdminRetryPendingItems :execrows
+UPDATE pending_items
+SET status = 'retrying', retry_count = 0, next_retry_at = now()
+WHERE status = 'escalated' AND kind = 'unmatched_release' AND NOT malformed
+  AND (cardinality($1::text[]) = 0 OR (topic = 'releases' AND payload ->> 'source' = ANY($1::text[])))
+`
+
+func (q *Queries) AdminRetryPendingItems(ctx context.Context, sources []string) (int64, error) {
+	result, err := q.db.Exec(ctx, adminRetryPendingItems, sources)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const movePendingItems = `-- name: MovePendingItems :exec
