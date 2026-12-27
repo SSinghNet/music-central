@@ -111,17 +111,21 @@ func UpdateUser(ctx context.Context, pool *pgxpool.Pool, id uuid.UUID, change Us
 	return err
 }
 
-func Users(ctx context.Context, q *db.Queries, view store.View, page api.Page) ([]*pb.User, string, error) {
-	rows, err := q.ListUsers(ctx, db.ListUsersParams{RowLimit: page.LimitWithNext(), RowOffset: page.Offset})
+func Users(ctx context.Context, q *db.Queries, view store.View, page api.Page) ([]*pb.User, api.Listing[db.ListUsersRow], error) {
+	found, err := api.List(page, func(limit, offset int32) ([]db.ListUsersRow, error) {
+		return q.ListUsers(ctx, db.ListUsersParams{RowLimit: limit, RowOffset: offset})
+	}, func(row db.ListUsersRow) int32 { return row.Total })
 	if err != nil {
-		return nil, "", err
+		return nil, found, err
 	}
-	rows, next := api.Cut(rows, page)
 	var users []*pb.User
-	for _, row := range rows {
-		users = append(users, userMessage(view, db.GetUserRow(row)))
+	for _, row := range found.Rows {
+		users = append(users, userMessage(view, db.GetUserRow{
+			ID: row.ID, Username: row.Username, DisplayName: row.DisplayName, Bio: row.Bio, PictureKey: row.PictureKey,
+			Admin: row.Admin, Disabled: row.Disabled, CreatedAt: row.CreatedAt,
+		}))
 	}
-	return users, next, nil
+	return users, found, nil
 }
 
 func User(ctx context.Context, q *db.Queries, view store.View, id uuid.UUID) (*pb.User, error) {

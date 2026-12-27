@@ -40,9 +40,13 @@ func startedJob(changes map[string]any) []byte {
 
 func (h *harness) scrapeJobs() []db.ScrapeJob {
 	h.t.Helper()
-	jobs, err := h.queries.ListScrapeJobs(h.t.Context(), db.ListScrapeJobsParams{RowLimit: 1000})
+	rows, err := h.queries.ListScrapeJobs(h.t.Context(), db.ListScrapeJobsParams{RowLimit: 1000})
 	if err != nil {
 		h.t.Fatal(err)
+	}
+	var jobs []db.ScrapeJob
+	for _, row := range rows {
+		jobs = append(jobs, row.ScrapeJob)
 	}
 	return jobs
 }

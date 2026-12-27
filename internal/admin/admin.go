@@ -44,11 +44,11 @@ func (s *Service) ListUsers(ctx context.Context, req *pb.ListUsersRequest) (*pb.
 	if err != nil {
 		return nil, err
 	}
-	users, next, err := account.Users(ctx, s.queries, s.view, page)
+	users, found, err := account.Users(ctx, s.queries, s.view, page)
 	if err != nil {
 		return nil, err
 	}
-	return &pb.ListUsersResponse{Users: users, NextPageToken: next}, nil
+	return &pb.ListUsersResponse{Users: users, NextPageToken: found.Next, TotalSize: found.Total}, nil
 }
 
 func (s *Service) CreateUser(ctx context.Context, req *pb.CreateUserRequest) (*pb.CreateUserResponse, error) {

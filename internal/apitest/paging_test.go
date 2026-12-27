@@ -26,6 +26,7 @@ func TestPagingVisitsEveryRowOnce(t *testing.T) {
 		{"/v1/releases?sort=RELEASE_SORT_HIGHEST_SCORE", "releases", "id", len(api.Data.Releases)},
 		{"/v1/releases?sort=RELEASE_SORT_RECENTLY_ADDED", "releases", "id", len(api.Data.Releases)},
 		{"/v1/artists/" + api.Artist("kid-a") + "/releases", "releases", "id", 7},
+		{"/v1/artists", "artists", "id", 17},
 		{"/v1/tags", "tags", "id", 10},
 		{"/v1/tags/" + api.Tag("alternative rock") + "/releases", "releases", "id", 7},
 		{"/v1/search?q=radiohead&types=SEARCH_TYPE_RELEASE", "releases", "id", 7},
@@ -61,6 +62,7 @@ func TestPagingVisitsEveryRowOnce(t *testing.T) {
 			if beyond.Len(endpoint.key) != 0 || beyond.Get(endpoint.key) == nil || beyond.Text("next_page_token") != "" {
 				t.Errorf("a page beyond the end = %s", beyond.Raw)
 			}
+			equal(t, "total beyond the end", beyond.Get(totalKey(endpoint.path, endpoint.key)), len(whole))
 			for _, size := range []string{"-1", "-2147483648"} {
 				api.ExpectError(invalidArgument, "page_size", "GET", with(endpoint.path, "page_size", size), admin, nil)
 			}

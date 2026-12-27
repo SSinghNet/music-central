@@ -5,7 +5,7 @@ INSERT INTO listened (user_id, release_id) VALUES (@user_id, @release_id) ON CON
 DELETE FROM listened WHERE user_id = @user_id AND release_id = @release_id;
 
 -- name: ListListened :many
-SELECT release_id, marked_at
+SELECT release_id, marked_at, (count(*) OVER ())::integer AS total
 FROM listened
 WHERE user_id = @user_id
 ORDER BY marked_at DESC, release_id DESC

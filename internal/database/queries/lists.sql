@@ -20,7 +20,7 @@ UPDATE lists SET updated_at = now() WHERE id = @id;
 DELETE FROM lists WHERE id = @id;
 
 -- name: ListUserListIDs :many
-SELECT id FROM lists WHERE user_id = @user_id ORDER BY updated_at DESC, id DESC LIMIT @row_limit OFFSET @row_offset;
+SELECT id, (count(*) OVER ())::integer AS total FROM lists WHERE user_id = @user_id ORDER BY updated_at DESC, id DESC LIMIT @row_limit OFFSET @row_offset;
 
 -- name: ListsByID :many
 SELECT lists.id, lists.user_id, lists.name, lists.description, lists.created_at, lists.updated_at,
@@ -29,7 +29,7 @@ FROM lists
 WHERE lists.id = ANY(@ids::uuid[]);
 
 -- name: ListItems :many
-SELECT id, release_id, position FROM list_items WHERE list_id = @list_id ORDER BY position LIMIT @row_limit OFFSET @row_offset;
+SELECT id, release_id, position, (count(*) OVER ())::integer AS total FROM list_items WHERE list_id = @list_id ORDER BY position LIMIT @row_limit OFFSET @row_offset;
 
 -- name: GetListItem :one
 SELECT id, release_id, position FROM list_items WHERE id = @id AND list_id = @list_id;

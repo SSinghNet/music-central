@@ -1,5 +1,5 @@
 -- name: AdminListPendingItems :many
-SELECT id, kind, status, topic, message_key, payload, malformed, release_id, retry_count, next_retry_at, created_at
+SELECT sqlc.embed(pending_items), (count(*) OVER ())::integer AS total
 FROM pending_items
 WHERE (cardinality(@kinds::text[]) = 0 OR kind = ANY(@kinds::text[]))
   AND (cardinality(@statuses::text[]) = 0 OR status = ANY(@statuses::text[]))

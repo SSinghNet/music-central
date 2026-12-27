@@ -29,7 +29,7 @@ func (q *Queries) InsertReleaseTag(ctx context.Context, arg InsertReleaseTagPara
 }
 
 const listTagIDs = `-- name: ListTagIDs :many
-SELECT id FROM tags ORDER BY lower(name) LIMIT $1 OFFSET $2
+SELECT id, (count(*) OVER ())::integer AS total FROM tags ORDER BY lower(name) LIMIT $1 OFFSET $2
 `
 
 type ListTagIDsParams struct {
@@ -37,19 +37,24 @@ type ListTagIDsParams struct {
 	RowOffset int32
 }
 
-func (q *Queries) ListTagIDs(ctx context.Context, arg ListTagIDsParams) ([]uuid.UUID, error) {
+type ListTagIDsRow struct {
+	ID    uuid.UUID
+	Total int32
+}
+
+func (q *Queries) ListTagIDs(ctx context.Context, arg ListTagIDsParams) ([]ListTagIDsRow, error) {
 	rows, err := q.db.Query(ctx, listTagIDs, arg.RowLimit, arg.RowOffset)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []uuid.UUID
+	var items []ListTagIDsRow
 	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
+		var i ListTagIDsRow
+		if err := rows.Scan(&i.ID, &i.Total); err != nil {
 			return nil, err
 		}
-		items = append(items, id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

@@ -20,7 +20,7 @@ WHERE id IN (
 );
 
 -- name: ListScrapeJobs :many
-SELECT id, status, pages, published, errors, error, sources, started_at, finished_at
+SELECT sqlc.embed(scrape_jobs), (count(*) OVER ())::integer AS total
 FROM scrape_jobs
 ORDER BY coalesce(started_at, finished_at) DESC, id DESC
 LIMIT @row_limit OFFSET @row_offset;

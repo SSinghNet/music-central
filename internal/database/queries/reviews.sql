@@ -12,14 +12,14 @@ DELETE FROM reviews WHERE user_id = @user_id AND release_id = @release_id;
 DELETE FROM reviews WHERE id = @id;
 
 -- name: ListReleaseReviews :many
-SELECT id, user_id, release_id, score, text_markdown, created_at, updated_at
+SELECT sqlc.embed(reviews), (count(*) OVER ())::integer AS total
 FROM reviews
 WHERE release_id = @release_id
 ORDER BY created_at DESC, id DESC
 LIMIT @row_limit OFFSET @row_offset;
 
 -- name: ListUserReviews :many
-SELECT id, user_id, release_id, score, text_markdown, created_at, updated_at
+SELECT sqlc.embed(reviews), (count(*) OVER ())::integer AS total
 FROM reviews
 WHERE user_id = @user_id
 ORDER BY created_at DESC, id DESC
@@ -31,7 +31,7 @@ FROM reviews
 WHERE user_id = @user_id AND release_id = ANY(@release_ids::uuid[]);
 
 -- name: UserChart :many
-SELECT releases.id, reviews.score, (rank() OVER (ORDER BY reviews.score DESC))::integer AS rank
+SELECT releases.id, reviews.score, (rank() OVER (ORDER BY reviews.score DESC))::integer AS rank, (count(*) OVER ())::integer AS total
 FROM reviews
 JOIN releases ON releases.id = reviews.release_id
 WHERE reviews.user_id = @user_id AND left(releases.release_date::text, 4) = @year::text

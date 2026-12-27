@@ -41,7 +41,7 @@ func (q *Queries) DeleteUserReleaseReview(ctx context.Context, arg DeleteUserRel
 }
 
 const listReleaseReviews = `-- name: ListReleaseReviews :many
-SELECT id, user_id, release_id, score, text_markdown, created_at, updated_at
+SELECT reviews.id, reviews.user_id, reviews.release_id, reviews.score, reviews.text_markdown, reviews.created_at, reviews.updated_at, (count(*) OVER ())::integer AS total
 FROM reviews
 WHERE release_id = $1
 ORDER BY created_at DESC, id DESC
@@ -54,23 +54,29 @@ type ListReleaseReviewsParams struct {
 	RowOffset int32
 }
 
-func (q *Queries) ListReleaseReviews(ctx context.Context, arg ListReleaseReviewsParams) ([]Review, error) {
+type ListReleaseReviewsRow struct {
+	Review Review
+	Total  int32
+}
+
+func (q *Queries) ListReleaseReviews(ctx context.Context, arg ListReleaseReviewsParams) ([]ListReleaseReviewsRow, error) {
 	rows, err := q.db.Query(ctx, listReleaseReviews, arg.ReleaseID, arg.RowLimit, arg.RowOffset)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []Review
+	var items []ListReleaseReviewsRow
 	for rows.Next() {
-		var i Review
+		var i ListReleaseReviewsRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.UserID,
-			&i.ReleaseID,
-			&i.Score,
-			&i.TextMarkdown,
-			&i.CreatedAt,
-			&i.UpdatedAt,
+			&i.Review.ID,
+			&i.Review.UserID,
+			&i.Review.ReleaseID,
+			&i.Review.Score,
+			&i.Review.TextMarkdown,
+			&i.Review.CreatedAt,
+			&i.Review.UpdatedAt,
+			&i.Total,
 		); err != nil {
 			return nil, err
 		}
@@ -83,7 +89,7 @@ func (q *Queries) ListReleaseReviews(ctx context.Context, arg ListReleaseReviews
 }
 
 const listUserReviews = `-- name: ListUserReviews :many
-SELECT id, user_id, release_id, score, text_markdown, created_at, updated_at
+SELECT reviews.id, reviews.user_id, reviews.release_id, reviews.score, reviews.text_markdown, reviews.created_at, reviews.updated_at, (count(*) OVER ())::integer AS total
 FROM reviews
 WHERE user_id = $1
 ORDER BY created_at DESC, id DESC
@@ -96,23 +102,29 @@ type ListUserReviewsParams struct {
 	RowOffset int32
 }
 
-func (q *Queries) ListUserReviews(ctx context.Context, arg ListUserReviewsParams) ([]Review, error) {
+type ListUserReviewsRow struct {
+	Review Review
+	Total  int32
+}
+
+func (q *Queries) ListUserReviews(ctx context.Context, arg ListUserReviewsParams) ([]ListUserReviewsRow, error) {
 	rows, err := q.db.Query(ctx, listUserReviews, arg.UserID, arg.RowLimit, arg.RowOffset)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []Review
+	var items []ListUserReviewsRow
 	for rows.Next() {
-		var i Review
+		var i ListUserReviewsRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.UserID,
-			&i.ReleaseID,
-			&i.Score,
-			&i.TextMarkdown,
-			&i.CreatedAt,
-			&i.UpdatedAt,
+			&i.Review.ID,
+			&i.Review.UserID,
+			&i.Review.ReleaseID,
+			&i.Review.Score,
+			&i.Review.TextMarkdown,
+			&i.Review.CreatedAt,
+			&i.Review.UpdatedAt,
+			&i.Total,
 		); err != nil {
 			return nil, err
 		}
@@ -162,7 +174,7 @@ func (q *Queries) PutReview(ctx context.Context, arg PutReviewParams) (Review, e
 }
 
 const userChart = `-- name: UserChart :many
-SELECT releases.id, reviews.score, (rank() OVER (ORDER BY reviews.score DESC))::integer AS rank
+SELECT releases.id, reviews.score, (rank() OVER (ORDER BY reviews.score DESC))::integer AS rank, (count(*) OVER ())::integer AS total
 FROM reviews
 JOIN releases ON releases.id = reviews.release_id
 WHERE reviews.user_id = $1 AND left(releases.release_date::text, 4) = $2::text
@@ -183,6 +195,7 @@ type UserChartRow struct {
 	ID    uuid.UUID
 	Score int32
 	Rank  int32
+	Total int32
 }
 
 func (q *Queries) UserChart(ctx context.Context, arg UserChartParams) ([]UserChartRow, error) {
@@ -200,7 +213,12 @@ func (q *Queries) UserChart(ctx context.Context, arg UserChartParams) ([]UserCha
 	var items []UserChartRow
 	for rows.Next() {
 		var i UserChartRow
-		if err := rows.Scan(&i.ID, &i.Score, &i.Rank); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Score,
+			&i.Rank,
+			&i.Total,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

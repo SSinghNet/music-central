@@ -19,14 +19,15 @@ func (s *Service) ListScrapeJobs(ctx context.Context, req *pb.ListScrapeJobsRequ
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.queries.ListScrapeJobs(ctx, db.ListScrapeJobsParams{RowLimit: page.LimitWithNext(), RowOffset: page.Offset})
+	found, err := api.List(page, func(limit, offset int32) ([]db.ListScrapeJobsRow, error) {
+		return s.queries.ListScrapeJobs(ctx, db.ListScrapeJobsParams{RowLimit: limit, RowOffset: offset})
+	}, func(row db.ListScrapeJobsRow) int32 { return row.Total })
 	if err != nil {
 		return nil, err
 	}
-	rows, next := api.Cut(rows, page)
-	resp := &pb.ListScrapeJobsResponse{NextPageToken: next}
-	for _, row := range rows {
-		job, err := scrapeJobMessage(row)
+	resp := &pb.ListScrapeJobsResponse{NextPageToken: found.Next, TotalSize: found.Total}
+	for _, row := range found.Rows {
+		job, err := scrapeJobMessage(row.ScrapeJob)
 		if err != nil {
 			return nil, err
 		}

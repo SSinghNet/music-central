@@ -54,15 +54,16 @@ func (s *Service) ListPendingItems(ctx context.Context, req *pb.ListPendingItems
 	if err != nil {
 		return nil, err
 	}
-	filter.RowLimit, filter.RowOffset = page.LimitWithNext(), page.Offset
-	rows, err := s.queries.AdminListPendingItems(ctx, filter)
+	found, err := api.List(page, func(limit, offset int32) ([]db.AdminListPendingItemsRow, error) {
+		filter.RowLimit, filter.RowOffset = limit, offset
+		return s.queries.AdminListPendingItems(ctx, filter)
+	}, func(row db.AdminListPendingItemsRow) int32 { return row.Total })
 	if err != nil {
 		return nil, err
 	}
-	rows, next := api.Cut(rows, page)
-	resp := &pb.ListPendingItemsResponse{NextPageToken: next}
-	for _, row := range rows {
-		resp.Items = append(resp.Items, pendingMessage(row))
+	resp := &pb.ListPendingItemsResponse{NextPageToken: found.Next, TotalSize: found.Total}
+	for _, row := range found.Rows {
+		resp.Items = append(resp.Items, pendingMessage(row.PendingItem))
 	}
 	return resp, nil
 }

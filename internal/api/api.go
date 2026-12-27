@@ -108,13 +108,49 @@ func ParsePage(size int32, token string) (Page, error) {
 	return page, nil
 }
 
-func (p Page) LimitWithNext() int32 { return p.Limit + 1 }
+type Listing[T any] struct {
+	Rows  []T
+	Next  string
+	Total int32
+}
 
-func Cut[T any](items []T, page Page) ([]T, string) {
-	if len(items) <= int(page.Limit) {
-		return items, ""
+func List[T any](page Page, query func(limit, offset int32) ([]T, error), total func(T) int32) (Listing[T], error) {
+	rows, err := query(page.Limit+1, page.Offset)
+	if err != nil {
+		return Listing[T]{}, err
 	}
-	return items[:page.Limit], base64.RawURLEncoding.EncodeToString([]byte(strconv.Itoa(int(page.Offset + page.Limit))))
+	counted := rows
+	if len(rows) == 0 && page.Offset > 0 {
+		if counted, err = query(1, 0); err != nil {
+			return Listing[T]{}, err
+		}
+	}
+	listing := Listing[T]{Rows: rows}
+	if len(counted) > 0 {
+		listing.Total = total(counted[0])
+	}
+	if len(rows) > int(page.Limit) {
+		listing.Rows = rows[:page.Limit]
+		listing.Next = base64.RawURLEncoding.EncodeToString([]byte(strconv.Itoa(int(page.Offset + page.Limit))))
+	}
+	return listing, nil
+}
+
+type countedID struct {
+	ID    uuid.UUID
+	Total int32
+}
+
+func ListIDs[T ~struct {
+	ID    uuid.UUID
+	Total int32
+}](page Page, query func(limit, offset int32) ([]T, error)) (Listing[uuid.UUID], error) {
+	found, err := List(page, query, func(row T) int32 { return countedID(row).Total })
+	ids := make([]uuid.UUID, len(found.Rows))
+	for i, row := range found.Rows {
+		ids[i] = countedID(row).ID
+	}
+	return Listing[uuid.UUID]{Rows: ids, Next: found.Next, Total: found.Total}, err
 }
 
 func DateText(field string, d *date.Date) (*string, error) {

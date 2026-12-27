@@ -88,6 +88,7 @@ func TestSearchTypes(t *testing.T) {
 				count = 0
 			}
 			equal(t, key+" with "+query, resp.Len(key), count)
+			equal(t, "total "+key+" with "+query, resp.Get("total_"+key), count)
 		}
 	}
 	check("")

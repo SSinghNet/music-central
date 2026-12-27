@@ -13,7 +13,7 @@ ON CONFLICT DO NOTHING;
 SELECT EXISTS (SELECT 1 FROM tags WHERE id = @id);
 
 -- name: ListTagIDs :many
-SELECT id FROM tags ORDER BY lower(name) LIMIT @row_limit OFFSET @row_offset;
+SELECT id, (count(*) OVER ())::integer AS total FROM tags ORDER BY lower(name) LIMIT @row_limit OFFSET @row_offset;
 
 -- name: TagsByID :many
 SELECT tags.id, tags.name, (SELECT count(*) FROM release_tags WHERE release_tags.tag_id = tags.id)::integer AS release_count
