@@ -10,6 +10,19 @@ import (
 	"github.com/google/uuid"
 )
 
+type PendingItem struct {
+	ID          uuid.UUID
+	Kind        string
+	Status      string
+	Topic       string
+	MessageKey  string
+	Payload     []byte
+	ReleaseID   *uuid.UUID
+	RetryCount  int32
+	NextRetryAt *time.Time
+	CreatedAt   time.Time
+}
+
 type Review struct {
 	ID           uuid.UUID
 	UserID       uuid.UUID

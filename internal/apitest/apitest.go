@@ -83,13 +83,19 @@ type API struct {
 
 func Start(t testing.TB, metadata metadatav1.MetadataServiceClient) *API {
 	t.Helper()
+	return StartWith(t, server.Dependencies{Metadata: metadata, Completer: ingest.Completer{LegacyReviewer: "avery"}})
+}
+
+func StartWith(t testing.TB, deps server.Dependencies) *API {
+	t.Helper()
 	pool := databasetest.Open(t, template)
 	signer, err := auth.NewSigner(Secret)
 	if err != nil {
 		t.Fatal(err)
 	}
 	listener := bufconn.Listen(1 << 20)
-	grpcSrv := server.NewGRPC(server.Dependencies{Pool: pool, Signer: signer, Metadata: metadata, Completer: ingest.Completer{LegacyReviewer: "avery"}})
+	deps.Pool, deps.Signer = pool, signer
+	grpcSrv := server.NewGRPC(deps)
 	go grpcSrv.Serve(listener)
 	t.Cleanup(grpcSrv.Stop)
 	conn, err := grpc.NewClient("passthrough:///test", grpc.WithTransportCredentials(insecure.NewCredentials()),

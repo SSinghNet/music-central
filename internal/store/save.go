@@ -19,62 +19,66 @@ type Edition struct {
 }
 
 func SaveAlbum(ctx context.Context, q *db.Queries, release *metadatav1.Release, requested Edition) (uuid.UUID, error) {
-	groupID, err := uuid.Parse(release.GetId())
+	album, err := albumRow(release, requested)
 	if err != nil {
 		return uuid.Nil, err
 	}
-	editionID, err := optionalID(requested.ID)
+	id := uuid.Must(uuid.NewV7())
+	album.ID = id
+	created, err := q.InsertAlbum(ctx, album)
 	if err != nil {
 		return uuid.Nil, err
+	}
+	if created == 0 {
+		return q.AlbumID(ctx, db.AlbumIDParams{ReleaseGroupID: album.ReleaseGroupID, EditionID: album.EditionID})
+	}
+
+	if err := saveCredits(ctx, q, id, release.GetArtistCredits()); err != nil {
+		return uuid.Nil, err
+	}
+	if err := saveLinks(ctx, q, id, release.GetLinks()); err != nil {
+		return uuid.Nil, err
+	}
+	if err := saveGenres(ctx, q, id, release.GetGenres()); err != nil {
+		return uuid.Nil, err
+	}
+	return id, saveMedia(ctx, q, id, release.GetEdition().GetMedia())
+}
+
+func albumRow(release *metadatav1.Release, requested Edition) (db.InsertAlbumParams, error) {
+	groupID, err := uuid.Parse(release.GetId())
+	if err != nil {
+		return db.InsertAlbumParams{}, err
+	}
+	editionID, err := optionalID(requested.ID)
+	if err != nil {
+		return db.InsertAlbumParams{}, err
 	}
 	title, disambiguation, released := release.GetTitle(), release.GetDisambiguation(), release.GetFirstReleaseDate()
 	if editionID != nil {
 		edition := release.GetEdition()
 		if edition.GetId() != editionID.String() {
-			return uuid.Nil, fmt.Errorf("release %s has edition %q, not the requested %q", release.GetId(), edition.GetId(), requested.ID)
+			return db.InsertAlbumParams{}, fmt.Errorf("release %s has edition %q, not the requested %q", release.GetId(), edition.GetId(), requested.ID)
 		}
 		title, disambiguation, released = edition.GetTitle(), edition.GetDisambiguation(), edition.GetDate()
 	}
 	releaseDate, releaseErr := api.DateText("release_date", released)
 	firstDate, firstErr := api.DateText("first_release_date", release.GetFirstReleaseDate())
 	if err := errors.Join(releaseErr, firstErr); err != nil {
-		return uuid.Nil, err
+		return db.InsertAlbumParams{}, err
 	}
 	var rating *float64
 	if release.GetRating() != nil {
 		rating = &release.GetRating().Value
 	}
-
-	id := uuid.Must(uuid.NewV7())
-	created, err := q.InsertAlbum(ctx, db.InsertAlbumParams{
-		ID: id, ReleaseGroupID: groupID, EditionID: editionID, Title: title, Type: albumType(release.GetPrimaryType()),
+	return db.InsertAlbumParams{
+		ReleaseGroupID: groupID, EditionID: editionID, Title: title, Type: albumType(release.GetPrimaryType()),
 		SecondaryTypes: append([]string{}, release.GetSecondaryTypes()...), ReleaseDate: releaseDate, FirstReleaseDate: firstDate,
 		Disambiguation: disambiguation, EditionNote: requested.Note, DescriptionText: release.GetDescription().GetText(),
 		DescriptionSourceUrl: release.GetDescription().GetSourceUrl(), DescriptionLicense: release.GetDescription().GetLicense(),
 		ListenCount: release.GetListeningStats().GetListenCount(), ListenerCount: release.GetListeningStats().GetListenerCount(),
 		MusicbrainzRating: rating, MusicbrainzVotes: release.GetRating().GetVotes(),
-	})
-	if err != nil {
-		return uuid.Nil, err
-	}
-	if created == 0 {
-		return q.AlbumID(ctx, db.AlbumIDParams{ReleaseGroupID: groupID, EditionID: editionID})
-	}
-
-	if err := saveCredits(ctx, q, id, release.GetArtistCredits()); err != nil {
-		return uuid.Nil, err
-	}
-	for i, link := range release.GetLinks() {
-		if err := q.InsertReleaseLink(ctx, db.InsertReleaseLinkParams{ReleaseID: id, Position: int32(i + 1), Type: link.GetType(), Url: link.GetUrl()}); err != nil {
-			return uuid.Nil, err
-		}
-	}
-	for _, genre := range release.GetGenres() {
-		if err := AddTag(ctx, q, id, genre.GetName(), "musicbrainz"); err != nil {
-			return uuid.Nil, err
-		}
-	}
-	return id, saveMedia(ctx, q, id, release.GetEdition().GetMedia())
+	}, nil
 }
 
 func SaveTrack(ctx context.Context, q *db.Queries, recording *metadatav1.Recording, releaseGroupID string) (uuid.UUID, error) {
@@ -104,6 +108,27 @@ func AddTag(ctx context.Context, q *db.Queries, releaseID uuid.UUID, name, sourc
 		return err
 	}
 	return q.InsertReleaseTag(ctx, db.InsertReleaseTagParams{ReleaseID: releaseID, TagID: tagID, Source: source})
+}
+
+func saveLinks[L interface {
+	GetType() string
+	GetUrl() string
+}](ctx context.Context, q *db.Queries, releaseID uuid.UUID, links []L) error {
+	for i, link := range links {
+		if err := q.InsertReleaseLink(ctx, db.InsertReleaseLinkParams{ReleaseID: releaseID, Position: int32(i + 1), Type: link.GetType(), Url: link.GetUrl()}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func saveGenres(ctx context.Context, q *db.Queries, releaseID uuid.UUID, genres []*metadatav1.Genre) error {
+	for _, genre := range genres {
+		if err := AddTag(ctx, q, releaseID, genre.GetName(), "musicbrainz"); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func saveCredits(ctx context.Context, q *db.Queries, releaseID uuid.UUID, credits []*metadatav1.ArtistCredit) error {
