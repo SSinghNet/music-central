@@ -49,13 +49,15 @@ func TestCharts(t *testing.T) {
 	}
 }
 
-func TestChartsKeepAlbumsAndTracksApart(t *testing.T) {
+func TestAlbumsChartApartFromTracksAndSingles(t *testing.T) {
 	t.Parallel()
 	api := Start(t, nil)
 	token := api.Login("drew")
 	path := "/v1/users/" + api.User("drew") + "/charts?year=1980"
-	added := api.AddAlbums(newAlbum{"album", "Charts", &date.Date{Year: 1980}}, newAlbum{"ep", "Charts", &date.Date{Year: 1980}})
-	api.Expect(200, "PATCH", "/v1/admin/releases/"+added[1], api.Login("admin"), object{"type": "RELEASE_TYPE_EP"})
+	added := api.AddAlbums(newAlbum{"album", "Charts", &date.Date{Year: 1980}}, newAlbum{"ep", "Charts", &date.Date{Year: 1980}}, newAlbum{"single", "Charts", &date.Date{Year: 1980}})
+	admin := api.Login("admin")
+	api.Expect(200, "PATCH", "/v1/admin/releases/"+added[1], admin, object{"type": "RELEASE_TYPE_EP"})
+	api.Expect(200, "PATCH", "/v1/admin/releases/"+added[2], admin, object{"type": "RELEASE_TYPE_SINGLE"})
 	api.Change(func(ctx context.Context, q *db.Queries) error {
 		for _, title := range []string{"best track", "other track"} {
 			id, err := store.SaveTrack(ctx, q, &metadatav1.Recording{
@@ -69,10 +71,10 @@ func TestChartsKeepAlbumsAndTracksApart(t *testing.T) {
 		}
 		return nil
 	})
-	for i, score := range []int{60, 50, 100, 60} {
+	for i, score := range []int{60, 50, 80, 100, 60} {
 		api.Expect(200, "PUT", "/v1/releases/"+added[i]+"/review", token, object{"score": score})
 	}
-	albums, tracks := []string{"1 album", "2 ep"}, []string{"1 best track", "2 other track"}
+	albums, tracks := []string{"1 album", "2 ep"}, []string{"1 best track", "2 single", "3 other track"}
 	for query, want := range map[string][]string{
 		"": albums, "&kind=CHART_KIND_UNSPECIFIED": albums, "&kind=CHART_KIND_ALBUM": albums, "&kind=CHART_KIND_TRACK": tracks,
 	} {
