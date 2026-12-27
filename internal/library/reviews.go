@@ -120,6 +120,14 @@ func (s *Service) GetUser(ctx context.Context, req *pb.GetUserRequest) (*pb.GetU
 	return &pb.GetUserResponse{Profile: profile}, nil
 }
 
+func (s *Service) GetUserByUsername(ctx context.Context, req *pb.GetUserByUsernameRequest) (*pb.GetUserByUsernameResponse, error) {
+	profile, err := account.ProfileByUsername(ctx, s.queries, s.view, req.GetUsername())
+	if err != nil {
+		return nil, err
+	}
+	return &pb.GetUserByUsernameResponse{Profile: profile}, nil
+}
+
 func (s *Service) ListUserReviews(ctx context.Context, req *pb.ListUserReviewsRequest) (*pb.ListUserReviewsResponse, error) {
 	id, page, err := s.userPage(ctx, req.GetUserId(), req.GetPageSize(), req.GetPageToken())
 	if err != nil {

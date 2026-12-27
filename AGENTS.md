@@ -12,7 +12,8 @@ This repo is public. Never commit passwords, keys or tokens.
 - `internal/database/db`: generated from them by `sqlc`. Never edit it by hand
 - `internal/store`: turns rows into API messages, and saves releases from `music-metadata`
 - `internal/resolve`: matches a release and fetches it from `music-metadata`
-- `internal/ingest`: consumes Kafka, retries pending items, completes them and fetches artist details
+- `internal/ingest`: consumes Kafka, retries pending items, completes them, fetches artist details and saves scrape jobs. See ADR 3
+- `internal/priority`: marks calls to `music-metadata` as background work. Imports and image copying use it. Calls made for a person must not
 - `internal/account`, `internal/catalog`, `internal/library`, `internal/admin`: one per API service
 - `internal/spotify`: links Spotify and fetches plays, which must never be stored or logged. See ADR 5
 - `internal/images`: stores covers, artist photos and profile pictures in S3, and copies them from their sources. See ADR 6

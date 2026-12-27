@@ -33,3 +33,15 @@ type Review struct {
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
 }
+
+type ScrapeJob struct {
+	ID         string
+	Status     string
+	Pages      int32
+	Published  int64
+	Errors     int64
+	Error      string
+	Sources    []byte
+	StartedAt  *time.Time
+	FinishedAt *time.Time
+}

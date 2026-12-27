@@ -232,7 +232,7 @@ func TestAdminRetriesAndDismisses(t *testing.T) {
 	id := a.findPending(`Untitled 7"`)
 	got := a.do(200, "POST", "pending/"+id+"/retry", nil)
 	next, err := time.Parse(time.RFC3339, got.Text("item.next_retry_at"))
-	if err != nil || time.Since(next).Abs() > time.Minute || got.Text("item.status") != "PENDING_STATUS_RETRYING" || got.Get("item.retry_count") != 3.0 {
+	if err != nil || time.Since(next).Abs() > time.Minute || got.Text("item.status") != "PENDING_STATUS_RETRYING" || got.Get("item.retry_count") != 0.0 {
 		t.Errorf("retry = %s", got.Raw)
 	}
 	a.do(200, "POST", "pending/"+id+"/dismiss", nil)

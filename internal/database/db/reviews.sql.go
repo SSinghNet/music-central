@@ -210,3 +210,42 @@ func (q *Queries) UserChart(ctx context.Context, arg UserChartParams) ([]UserCha
 	}
 	return items, nil
 }
+
+const userReleaseReviews = `-- name: UserReleaseReviews :many
+SELECT id, user_id, release_id, score, text_markdown, created_at, updated_at
+FROM reviews
+WHERE user_id = $1 AND release_id = ANY($2::uuid[])
+`
+
+type UserReleaseReviewsParams struct {
+	UserID     uuid.UUID
+	ReleaseIds []uuid.UUID
+}
+
+func (q *Queries) UserReleaseReviews(ctx context.Context, arg UserReleaseReviewsParams) ([]Review, error) {
+	rows, err := q.db.Query(ctx, userReleaseReviews, arg.UserID, arg.ReleaseIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Review
+	for rows.Next() {
+		var i Review
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.ReleaseID,
+			&i.Score,
+			&i.TextMarkdown,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

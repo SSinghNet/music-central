@@ -15,6 +15,7 @@ import (
 	"github.com/SSinghNet/music-central/internal/database"
 	"github.com/SSinghNet/music-central/internal/database/db"
 	"github.com/SSinghNet/music-central/internal/images"
+	"github.com/SSinghNet/music-central/internal/priority"
 )
 
 func (w *Worker) DescribeOneArtist(ctx context.Context) (bool, error) {
@@ -25,7 +26,7 @@ func (w *Worker) DescribeOneArtist(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	callCtx, cancel := context.WithTimeout(ctx, w.timing.Call)
+	callCtx, cancel := context.WithTimeout(priority.Background(ctx), w.timing.Call)
 	defer cancel()
 	resp, err := w.metadata.GetArtist(callCtx, &metadatav1.GetArtistRequest{Id: due.MusicbrainzID.String()})
 	if err == nil {

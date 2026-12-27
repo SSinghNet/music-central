@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	grpcmetadata "google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
 	"github.com/SSinghNet/music-central/internal/database"
@@ -30,10 +31,13 @@ type fakeMetadata struct {
 	coverURL string
 	err      error
 	requests []*metadatav1.GetReleaseRequest
+	priority []string
 }
 
-func (f *fakeMetadata) GetRelease(_ context.Context, req *metadatav1.GetReleaseRequest, _ ...grpc.CallOption) (*metadatav1.GetReleaseResponse, error) {
+func (f *fakeMetadata) GetRelease(ctx context.Context, req *metadatav1.GetReleaseRequest, _ ...grpc.CallOption) (*metadatav1.GetReleaseResponse, error) {
 	f.requests = append(f.requests, req)
+	sent, _ := grpcmetadata.FromOutgoingContext(ctx)
+	f.priority = sent.Get("music-priority")
 	return &metadatav1.GetReleaseResponse{Release: &metadatav1.Release{CoverArtUrl: f.coverURL}}, f.err
 }
 
@@ -136,6 +140,9 @@ func TestReleaseWithoutACoverAddressIsLookedUp(t *testing.T) {
 	h.step(h.FetchOneCover, true)
 	if got := h.metadata.requests; len(got) != 2 || got[0].GetId() != group || got[0].GetEditionId() != "" || got[1].GetEditionId() != edition {
 		t.Errorf("lookups = %v", got)
+	}
+	if got := h.metadata.priority; len(got) != 1 || got[0] != "background" {
+		t.Errorf("priority = %q", got)
 	}
 	if got := databasetest.Count(t, h.pool, "covers"); got != 2 {
 		t.Errorf("covers = %d", got)

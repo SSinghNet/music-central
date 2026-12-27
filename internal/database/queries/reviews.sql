@@ -25,6 +25,11 @@ WHERE user_id = @user_id
 ORDER BY created_at DESC, id DESC
 LIMIT @row_limit OFFSET @row_offset;
 
+-- name: UserReleaseReviews :many
+SELECT id, user_id, release_id, score, text_markdown, created_at, updated_at
+FROM reviews
+WHERE user_id = @user_id AND release_id = ANY(@release_ids::uuid[]);
+
 -- name: UserChart :many
 SELECT releases.id, reviews.score, (rank() OVER (ORDER BY reviews.score DESC))::integer AS rank
 FROM reviews

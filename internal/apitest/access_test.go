@@ -152,7 +152,7 @@ func TestEveryOperationRejectsMalformedInput(t *testing.T) {
 					}
 				}
 			}
-			if op.at("") == op.path || api.Call(op.method, op.at(absentID), admin, op.body()).Status == 501 {
+			if op.at("") == op.path || strings.Contains(op.path, "{username}") || api.Call(op.method, op.at(absentID), admin, op.body()).Status == 501 {
 				return
 			}
 			for _, id := range []string{
@@ -183,6 +183,8 @@ func TestUnknownIDsAreNotFound(t *testing.T) {
 		{"GET", "/v1/artists/" + absentID + "/releases", nil},
 		{"GET", "/v1/tags/" + absentID + "/releases", nil},
 		{"GET", "/v1/users/" + absentID, nil},
+		{"GET", "/v1/usernames/" + absentID, nil},
+		{"GET", "/v1/usernames/nobody", nil},
 		{"GET", "/v1/users/" + absentID + "/reviews", nil},
 		{"GET", "/v1/users/" + absentID + "/charts?year=2000", nil},
 		{"GET", "/v1/users/" + absentID + "/lists", nil},

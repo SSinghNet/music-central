@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
@@ -43,6 +44,7 @@ type adminMetadata struct {
 	found      *metadatav1.SearchResponse
 	err        error
 	lookups    int
+	background int
 	matched    *metadatav1.MatchReleaseRequest
 	searched   *metadatav1.SearchRequest
 }
@@ -97,15 +99,18 @@ func newAdminMetadata(t testing.TB) *adminMetadata {
 	return fake
 }
 
-func (m *adminMetadata) lookup() error {
+func (m *adminMetadata) lookup(ctx context.Context) error {
 	m.lookups++
+	if sent, _ := metadata.FromOutgoingContext(ctx); len(sent.Get("music-priority")) > 0 {
+		m.background++
+	}
 	return m.err
 }
 
-func (m *adminMetadata) GetRelease(_ context.Context, req *metadatav1.GetReleaseRequest, _ ...grpc.CallOption) (*metadatav1.GetReleaseResponse, error) {
+func (m *adminMetadata) GetRelease(ctx context.Context, req *metadatav1.GetReleaseRequest, _ ...grpc.CallOption) (*metadatav1.GetReleaseResponse, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if err := m.lookup(); err != nil {
+	if err := m.lookup(ctx); err != nil {
 		return nil, err
 	}
 	release, ok := m.releases[adminReleaseKey(req.GetId(), req.GetEditionId())]
@@ -115,10 +120,10 @@ func (m *adminMetadata) GetRelease(_ context.Context, req *metadatav1.GetRelease
 	return &metadatav1.GetReleaseResponse{Release: proto.CloneOf(release)}, nil
 }
 
-func (m *adminMetadata) GetTrack(_ context.Context, req *metadatav1.GetTrackRequest, _ ...grpc.CallOption) (*metadatav1.GetTrackResponse, error) {
+func (m *adminMetadata) GetTrack(ctx context.Context, req *metadatav1.GetTrackRequest, _ ...grpc.CallOption) (*metadatav1.GetTrackResponse, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if err := m.lookup(); err != nil {
+	if err := m.lookup(ctx); err != nil {
 		return nil, err
 	}
 	recording, ok := m.recordings[req.GetId()]
@@ -128,21 +133,21 @@ func (m *adminMetadata) GetTrack(_ context.Context, req *metadatav1.GetTrackRequ
 	return &metadatav1.GetTrackResponse{Recording: proto.CloneOf(recording)}, nil
 }
 
-func (m *adminMetadata) MatchRelease(_ context.Context, req *metadatav1.MatchReleaseRequest, _ ...grpc.CallOption) (*metadatav1.MatchReleaseResponse, error) {
+func (m *adminMetadata) MatchRelease(ctx context.Context, req *metadatav1.MatchReleaseRequest, _ ...grpc.CallOption) (*metadatav1.MatchReleaseResponse, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.matched = req
-	if err := m.lookup(); err != nil {
+	if err := m.lookup(ctx); err != nil {
 		return nil, err
 	}
 	return &metadatav1.MatchReleaseResponse{Match: m.match, Candidates: m.matches}, nil
 }
 
-func (m *adminMetadata) Search(_ context.Context, req *metadatav1.SearchRequest, _ ...grpc.CallOption) (*metadatav1.SearchResponse, error) {
+func (m *adminMetadata) Search(ctx context.Context, req *metadatav1.SearchRequest, _ ...grpc.CallOption) (*metadatav1.SearchResponse, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.searched = req
-	if err := m.lookup(); err != nil {
+	if err := m.lookup(ctx); err != nil {
 		return nil, err
 	}
 	return m.found, nil

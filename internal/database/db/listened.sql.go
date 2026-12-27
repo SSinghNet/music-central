@@ -78,6 +78,43 @@ func (q *Queries) ListListened(ctx context.Context, arg ListListenedParams) ([]L
 	return items, nil
 }
 
+const listenedAt = `-- name: ListenedAt :many
+SELECT releases.id AS release_id, listened.marked_at
+FROM releases
+LEFT JOIN listened ON listened.release_id = releases.id AND listened.user_id = $1
+WHERE releases.id = ANY($2::uuid[])
+`
+
+type ListenedAtParams struct {
+	UserID     uuid.UUID
+	ReleaseIds []uuid.UUID
+}
+
+type ListenedAtRow struct {
+	ReleaseID uuid.UUID
+	MarkedAt  *time.Time
+}
+
+func (q *Queries) ListenedAt(ctx context.Context, arg ListenedAtParams) ([]ListenedAtRow, error) {
+	rows, err := q.db.Query(ctx, listenedAt, arg.UserID, arg.ReleaseIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListenedAtRow
+	for rows.Next() {
+		var i ListenedAtRow
+		if err := rows.Scan(&i.ReleaseID, &i.MarkedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markListened = `-- name: MarkListened :exec
 INSERT INTO listened (user_id, release_id) VALUES ($1, $2) ON CONFLICT DO NOTHING
 `

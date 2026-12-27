@@ -2,23 +2,30 @@
 
 ## Status
 
-Accepted, 2026-12-27.
+Accepted, 2026-12-27. Changed the same day, with the owner's approval: an outage no longer uses up retries.
 
 ## Context
 
 `releases` and `legacy-albums` messages must never be lost, and a bad message must not block the ones behind it. Many lookups fail at first, because MusicBrainz may not list new music yet and allows about one request per second. The same scraped entry is published again by every daily scrape, with the same ID, and the legacy import can be run again.
 
+At first, an outage of `music-metadata` counted as a failed retry. One outage escalated 267 items, and they stayed escalated after it ended.
+
+The consumer first read all its topics through one Kafka client. A client fetches many messages at once and fetches no more from that broker until they are used up, so a backlog in one topic held up the others until all of it was done.
+
 ## Decision
 
 - An offset is committed only after the message's database transaction. A message can therefore arrive twice, and is skipped if its ID is already in `new_music`, `legacy_albums` or `pending_items`.
-- A message that cannot be resolved or saved becomes a pending item, and its offset is committed. It is retried from the database 3 times, 5 minutes apart, and then escalated. Only a failure to store anything at all holds up the partition.
+- A message that cannot be resolved or saved becomes a pending item, and its offset is committed. It is retried from the database 3 times, 5 minutes apart, and then escalated. An admin's retry gives it 3 new tries. Only a failure to store anything at all holds up the partition.
+- A lookup that fails with `UNAVAILABLE`, `DEADLINE_EXCEEDED` or `RESOURCE_EXHAUSTED` is an outage and does not count as a retry. The item is tried again after 5 minutes, without a limit. The attempt is recorded only if its error differs from the last one.
 - Lookups happen outside transactions. A retry claims its item by moving `next_retry_at` 3 minutes ahead, and saves only if that claim still stands. A crashed instance's item becomes due again, and an item resolved by hand meanwhile is left alone.
 - A malformed message is kept as an escalated item marked `malformed`. Its key is not used to skip later messages. If Postgres cannot store the payload as JSON, it is kept in `raw_base64`.
-- Each instance does one thing at a time: one message, then one due retry, then one artist without details.
+- Each topic has its own Kafka client, all in one consumer group. Each instance does one thing at a time: one message from each topic, then one due retry, then one artist without details.
+- `scrape-jobs` messages are saved by job ID. A `started` message never changes a finished job, except to add its start time. The newest 500 jobs are kept. A malformed one is logged and skipped, and never becomes a pending item.
 
 ## Consequences
 
 - An entry scraped again while its item is pending, escalated or dismissed does not trigger another lookup.
 - When the same entry is scraped again, its link, date and label are not updated.
-- An outage of `music-metadata` longer than about 15 minutes escalates the items that arrived during it.
+- Items that arrive during an outage of `music-metadata` are imported within about 5 minutes of its end, plus the time the lookups take.
+- An item whose lookup always ends in one of the outage errors is never escalated. It stays `retrying`, with the error in its attempts.
 - Artist details arrive shortly after the release. A failed artist is tried again after an hour, without a limit.

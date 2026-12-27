@@ -19,9 +19,12 @@ import (
 const (
 	TopicReleases     = "releases"
 	TopicLegacyAlbums = "legacy-albums"
+	TopicScrapeJobs   = "scrape-jobs"
 
 	longestKey = 512
 )
+
+var topics = []string{TopicReleases, TopicLegacyAlbums, TopicScrapeJobs}
 
 type mention struct {
 	ID          string    `json:"id"`

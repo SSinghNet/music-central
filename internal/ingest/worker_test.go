@@ -23,9 +23,11 @@ type kafka struct {
 	client *kgo.Client
 }
 
-func startKafka(t *testing.T) *kafka {
+func startKafka(t *testing.T) *kafka { return startKafkaWith(t, topics...) }
+
+func startKafkaWith(t *testing.T, seeded ...string) *kafka {
 	t.Helper()
-	cluster, err := kfake.NewCluster(kfake.NumBrokers(1), kfake.SeedTopics(2, TopicReleases, TopicLegacyAlbums))
+	cluster, err := kfake.NewCluster(kfake.NumBrokers(1), kfake.SeedTopics(2, seeded...))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,22 +214,23 @@ func TestLagCountsWaitingMessages(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer lag.Close()
-	check := func(releases, legacyAlbums int64) {
+	check := func(releases, legacyAlbums, scrapeJobs int64) {
 		t.Helper()
 		got, err := lag.Lag(t.Context())
-		if err != nil || len(got) != 2 || got[0].GetTopic() != TopicReleases || got[0].GetMessages() != releases ||
+		if err != nil || len(got) != 3 || got[2].GetTopic() != TopicScrapeJobs || got[2].GetMessages() != scrapeJobs || got[0].GetTopic() != TopicReleases || got[0].GetMessages() != releases ||
 			got[1].GetTopic() != TopicLegacyAlbums || got[1].GetMessages() != legacyAlbums {
-			t.Fatalf("lag = %v, %v, want %d and %d", got, err, releases, legacyAlbums)
+			t.Fatalf("lag = %v, %v, want %d, %d and %d", got, err, releases, legacyAlbums, scrapeJobs)
 		}
 	}
 	k.publish(TopicReleases, "event-1", scraped(nil))
 	k.publish(TopicReleases, "event-2", scraped(map[string]any{"id": "event-2"}))
 	k.publish(TopicLegacyAlbums, "412", legacy(nil))
-	check(2, 1)
+	k.publish(TopicScrapeJobs, "job-1", scrapeJobMessage(nil))
+	check(2, 1, 1)
 	stop := k.run(h.Worker)
-	eventually(t, "all messages are committed", func() bool { return k.committed() == 3 })
+	eventually(t, "all messages are committed", func() bool { return k.committed() == 4 })
 	stop()
-	check(0, 0)
+	check(0, 0, 0)
 	k.publish(TopicReleases, "event-3", scraped(map[string]any{"id": "event-3"}))
-	check(1, 0)
+	check(1, 0, 0)
 }

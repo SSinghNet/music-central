@@ -1,0 +1,176 @@
+package ingest
+
+import (
+	"context"
+	"fmt"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	metadatav1 "github.com/SSinghNet/music-contracts/gen/go/music/metadata/v1"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
+	"github.com/SSinghNet/music-central/internal/database/databasetest"
+)
+
+func (h *harness) expectPending(status string, retries int32, attempts int) databasetest.PendingItem {
+	h.t.Helper()
+	item := h.pendingItem()
+	if item.Status != status || item.RetryCount != retries || len(item.Attempts) != attempts {
+		h.t.Fatalf("pending item = %+v, want %s with %d retries and %d attempts", item, status, retries, attempts)
+	}
+	return item
+}
+
+func TestOutageDoesNotUseUpRetries(t *testing.T) {
+	for _, code := range []codes.Code{codes.Unavailable, codes.DeadlineExceeded, codes.ResourceExhausted} {
+		t.Run(code.String(), func(t *testing.T) {
+			h := start(t)
+			h.metadata.answer(nil, status.Error(code, "down"))
+			h.consume(TopicReleases, "event-1", scraped(nil))
+			for range 5 {
+				h.retry()
+			}
+			h.expectPending("retrying", 0, 1)
+
+			h.metadata.answer(nil, status.Error(code, "still down"))
+			h.retry()
+			h.retry()
+			h.expectPending("retrying", 0, 2)
+
+			h.metadata.answer(nil, nil)
+			h.retry()
+			h.expectPending("retrying", 1, 3)
+			h.metadata.answer(nil, status.Error(code, "down"))
+			h.retry()
+			h.retry()
+			h.expectPending("retrying", 1, 4)
+			h.metadata.answer(nil, nil)
+			h.retry()
+			h.retry()
+			h.expectPending("escalated", 3, 6)
+		})
+	}
+}
+
+func TestOutageAfterTheMatchDoesNotUseUpRetries(t *testing.T) {
+	h := start(t)
+	h.metadata.fetchErr = unavailable
+	h.consume(TopicReleases, "event-1", scraped(nil))
+	for range 5 {
+		h.retry()
+	}
+	h.expectPending("retrying", 0, 1)
+	h.metadata.fetchErr = nil
+	h.retry()
+	h.expectPending("resolved", 0, 1)
+}
+
+func TestItemIsDueAgainAfterTheNormalDelayInAnOutage(t *testing.T) {
+	h := start(t)
+	h.metadata.answer(nil, unavailable)
+	h.consume(TopicReleases, "event-1", scraped(nil))
+	h.timing.Retry = time.Hour
+	before := time.Now()
+	h.retry()
+	if worked, err := h.RetryOne(t.Context()); worked || err != nil {
+		t.Errorf("retried early: %v, %v", worked, err)
+	}
+	row, err := h.queries.AdminGetPendingItem(t.Context(), h.pendingItem().ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if wait := row.NextRetryAt.Sub(before); wait < 59*time.Minute || wait > 61*time.Minute {
+		t.Errorf("due again after %s", wait)
+	}
+}
+
+func TestEscalatedItemRetriedByHandGetsFreshTriesAndSurvivesAnOutage(t *testing.T) {
+	h := start(t)
+	h.metadata.answer(nil, nil)
+	h.consume(TopicReleases, "event-1", scraped(nil))
+	for range 3 {
+		h.retry()
+	}
+	item := h.expectPending("escalated", 3, 4)
+	if err := h.queries.AdminRetryPendingItem(t.Context(), item.ID); err != nil {
+		t.Fatal(err)
+	}
+	h.metadata.answer(nil, unavailable)
+	for range 5 {
+		h.retry()
+	}
+	h.expectPending("retrying", 0, 5)
+	h.metadata.answer(nil, nil)
+	h.retry()
+	h.retry()
+	h.expectPending("retrying", 2, 7)
+	h.metadata.answer(albumMatch, nil)
+	h.retry()
+	h.expectPending("resolved", 2, 7)
+	h.counts(map[string]int{"new_music": 1})
+}
+
+func (h *harness) parkDuringOutage(items int) {
+	h.t.Helper()
+	h.metadata.answer(nil, unavailable)
+	for i := range items {
+		id := fmt.Sprintf("parked-%d", i)
+		h.consume(TopicReleases, id, scraped(map[string]any{"id": id}))
+	}
+}
+
+func TestEverythingImportsWhenTheSourceRecovers(t *testing.T) {
+	h, k := start(t), startKafka(t)
+	const items = 40
+	h.parkDuringOutage(items)
+	lookups := h.metadata.matchCount()
+	k.run(h.Worker)
+	eventually(t, "each item to be retried several times", func() bool { return h.metadata.matchCount() > lookups+6*items })
+	h.counts(map[string]int{"new_music": 0, "pending_attempts": items})
+	h.metadata.answer(albumMatch, nil)
+	eventually(t, "every item", func() bool { return databasetest.Count(t, h.pool, "new_music") == items })
+	for _, item := range databasetest.PendingItems(t, h.pool) {
+		if item.Status != "resolved" || item.RetryCount != 0 {
+			t.Errorf("pending item = %+v", item)
+		}
+	}
+}
+
+func TestDueItemsInAnOutageHoldUpNothingElse(t *testing.T) {
+	h, k := start(t), startKafka(t)
+	h.consume(TopicReleases, "credited", scraped(map[string]any{"id": "credited"}))
+	const items = 200
+	h.parkDuringOutage(items)
+	var retries, retriesBeforeNew atomic.Int32
+	h.metadata.mu.Lock()
+	h.metadata.match = func(ctx context.Context, req *metadatav1.MatchReleaseRequest) (*metadatav1.ReleaseMatch, error) {
+		if req.GetTitle() == "Newcomer" {
+			retriesBeforeNew.CompareAndSwap(0, retries.Load())
+			return nil, unavailable
+		}
+		retries.Add(1)
+		select {
+		case <-ctx.Done():
+		case <-time.After(30 * time.Millisecond):
+		}
+		return nil, unavailable
+	}
+	h.metadata.mu.Unlock()
+	k.publish(TopicScrapeJobs, "warm-up", scrapeJobMessage(map[string]any{"job_id": "warm-up"}))
+	stop := k.run(h.Worker)
+	eventually(t, "the consumers", func() bool { return k.committed() == 1 && retries.Load() > 5 })
+	eventually(t, "the artist", func() bool {
+		h.metadata.mu.Lock()
+		defer h.metadata.mu.Unlock()
+		return len(h.metadata.artists) == 1
+	})
+	published := retries.Load()
+	k.publish(TopicReleases, "new", scraped(map[string]any{"id": "new", "name": "Newcomer"}))
+	eventually(t, "the new message", func() bool { return retriesBeforeNew.Load() > 0 })
+	if waited := retriesBeforeNew.Load() - published; waited > items/2 {
+		t.Errorf("the new message waited for %d retries", waited)
+	}
+	stop()
+}

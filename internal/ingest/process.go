@@ -14,6 +14,7 @@ import (
 	"github.com/SSinghNet/music-central/internal/api"
 	"github.com/SSinghNet/music-central/internal/database"
 	"github.com/SSinghNet/music-central/internal/database/db"
+	"github.com/SSinghNet/music-central/internal/priority"
 	"github.com/SSinghNet/music-central/internal/resolve"
 )
 
@@ -28,6 +29,9 @@ var (
 )
 
 func (w *Worker) Consume(ctx context.Context, topic string, key, value []byte) error {
+	if topic == TopicScrapeJobs {
+		return w.recordScrapeJob(ctx, string(key), value)
+	}
 	m, err := decode(topic, string(key), value)
 	if err != nil {
 		return w.parkMalformed(ctx, topic, string(key), value, err)
@@ -103,7 +107,24 @@ func (w *Worker) RetryOne(ctx context.Context) (bool, error) {
 	if ctx.Err() != nil {
 		return true, ctx.Err()
 	}
+	if resolve.IsOutage(err) {
+		return true, w.postpone(ctx, item, err)
+	}
 	return true, w.failRetry(ctx, item, err, false)
+}
+
+func (w *Worker) postpone(ctx context.Context, item db.ClaimPendingItemRow, cause error) error {
+	return database.InTransaction(ctx, w.pool, func(q *db.Queries) error {
+		postponed, err := q.PostponeClaimedItem(ctx, db.PostponeClaimedItemParams{
+			ID: item.ID, ClaimedUntil: item.NextRetryAt, DelaySeconds: w.timing.Retry.Seconds(),
+		})
+		if err != nil || postponed == 0 {
+			return err
+		}
+		return q.InsertPendingAttemptUnlessRepeated(ctx, db.InsertPendingAttemptUnlessRepeatedParams{
+			PendingItemID: item.ID, AttemptedAt: time.Now(), Error: api.Printable(cause.Error()),
+		})
+	})
 }
 
 func (w *Worker) failRetry(ctx context.Context, item db.ClaimPendingItemRow, cause error, giveUp bool) error {
@@ -137,6 +158,7 @@ func (w *Worker) resolve(ctx context.Context, m *message) (resolve.Save, error) 
 			return nil, err
 		}
 	}
+	ctx = priority.Background(ctx)
 	matchCtx, cancelMatch := context.WithTimeout(ctx, w.timing.Call)
 	defer cancelMatch()
 	resp, err := w.metadata.MatchRelease(matchCtx, m.match)

@@ -94,7 +94,7 @@ func (c Completer) reviewer(ctx context.Context, q *db.Queries) (uuid.UUID, erro
 	if c.LegacyReviewer == "" {
 		return uuid.Nil, status.Error(codes.FailedPrecondition, "LEGACY_REVIEWER is not set, so the review has no owner")
 	}
-	id, err := q.LegacyReviewerID(ctx, c.LegacyReviewer)
+	id, err := q.UserIDByUsername(ctx, c.LegacyReviewer)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return uuid.Nil, status.Errorf(codes.FailedPrecondition, "LEGACY_REVIEWER is %q, but there is no such user", c.LegacyReviewer)
 	}
