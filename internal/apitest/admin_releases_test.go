@@ -2,6 +2,7 @@ package apitest
 
 import (
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"strings"
 	"sync"
@@ -87,7 +88,7 @@ func TestAdminRematchMovesEverything(t *testing.T) {
 	a.do(200, "POST", "releases/"+wrong+"/tags", map[string]any{"name": "new genre"})
 	a.do(200, "POST", "releases/"+wrong+"/tags", map[string]any{"name": "by hand"})
 	reviews := a.Expect(200, "GET", "/v1/releases/"+wrong+"/reviews", "", nil)
-	listener := a.Login("casey")
+	_, listener := a.CreateUser("listener")
 	a.Expect(200, "PUT", "/v1/releases/"+wrong+"/listened", listener, nil)
 
 	got := a.do(200, "POST", "releases/"+wrong+"/rematch", adminGroup(adminNewGroup))
@@ -114,6 +115,45 @@ func TestAdminRematchMovesEverything(t *testing.T) {
 	}
 	a.Expect(404, "GET", "/v1/releases/"+wrong, "", nil)
 	a.do(404, "POST", "releases/"+wrong+"/rematch", adminGroup(adminNewGroup))
+}
+
+func TestAdminRematchKeepsListenedOnce(t *testing.T) {
+	a := startAdmin(t, nil)
+	wrong := a.Release("dummy")
+	right := a.do(200, "POST", "releases", adminGroup(adminNewGroup)).Text("release.id")
+	mark := func(token, release string) string {
+		a.Expect(200, "PUT", "/v1/releases/"+release+"/listened", token, nil)
+		return fmt.Sprint(a.listenedAt(token, release))
+	}
+	review := func(token, release string) string {
+		return a.Expect(200, "PUT", "/v1/releases/"+release+"/review", token, object{"score": 50}).Text("review.created_at")
+	}
+	type listened struct {
+		at       string
+		reviewed bool
+	}
+	want := map[string]listened{}
+	_, reviewer := a.CreateUser("reviewer")
+	want[reviewer] = listened{review(reviewer, wrong), true}
+	_, markedWrong := a.CreateUser("marked-wrong")
+	review(markedWrong, right)
+	want[markedWrong] = listened{mark(markedWrong, wrong), true}
+	_, markedRight := a.CreateUser("marked-right")
+	review(markedRight, wrong)
+	want[markedRight] = listened{mark(markedRight, right), true}
+	_, markedBoth := a.CreateUser("marked-both")
+	mark(markedBoth, wrong)
+	want[markedBoth] = listened{mark(markedBoth, right), false}
+
+	a.do(200, "POST", "releases/"+wrong+"/rematch", adminGroup(adminNewGroup))
+	for token, want := range want {
+		got := a.Expect(200, "GET", "/v1/me/listened", token, nil)
+		equal(t, "rows", got.Len("releases"), 1)
+		equal(t, "total", got.Get("total_size"), 1)
+		equal(t, "release", got.Text("releases.0.release.id"), right)
+		equal(t, "time", got.Text("releases.0.marked_at"), want.at)
+		equal(t, "reviewed", got.Get("releases.0.reviewed"), want.reviewed)
+	}
 }
 
 func TestAdminRematchRefusesToLoseData(t *testing.T) {

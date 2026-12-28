@@ -1,6 +1,7 @@
 package library
 
 import (
+	"cmp"
 	"context"
 
 	pb "github.com/SSinghNet/music-contracts/gen/go/music/central/v1"
@@ -30,8 +31,8 @@ func (s *Service) ListMyReleaseStates(ctx context.Context, req *pb.ListMyRelease
 	states := map[uuid.UUID]*pb.ReleaseState{}
 	for _, mark := range marks {
 		states[mark.ReleaseID] = &pb.ReleaseState{ReleaseId: mark.ReleaseID.String()}
-		if mark.MarkedAt != nil {
-			states[mark.ReleaseID].ListenedAt = timestamppb.New(*mark.MarkedAt)
+		if listenedAt := cmp.Or(mark.MarkedAt, mark.ReviewedAt); listenedAt != nil {
+			states[mark.ReleaseID].ListenedAt = timestamppb.New(*listenedAt)
 		}
 	}
 	rows, err := s.queries.UserReleaseReviews(ctx, db.UserReleaseReviewsParams{UserID: user.ID, ReleaseIds: ids})

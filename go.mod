@@ -5,7 +5,7 @@ go 1.26.0
 toolchain go1.27.5
 
 require (
-	github.com/SSinghNet/music-contracts v0.10.1-0.20261228010347-6d2bf27ddc69
+	github.com/SSinghNet/music-contracts v0.10.1-0.20261228010919-c9fd05d82682
 	github.com/aws/aws-sdk-go-v2 v1.51.2
 	github.com/aws/aws-sdk-go-v2/credentials v1.22.3
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.119.3

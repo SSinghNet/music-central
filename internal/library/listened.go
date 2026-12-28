@@ -72,7 +72,7 @@ func (s *Service) ListListened(ctx context.Context, req *pb.ListListenedRequest)
 	}
 	resp := &pb.ListListenedResponse{NextPageToken: found.Next, TotalSize: found.Total}
 	for _, row := range found.Rows {
-		resp.Releases = append(resp.Releases, &pb.ListenedRelease{Release: releases[row.ReleaseID], MarkedAt: timestamppb.New(row.MarkedAt)})
+		resp.Releases = append(resp.Releases, &pb.ListenedRelease{Release: releases[row.ReleaseID], MarkedAt: timestamppb.New(row.ListenedAt), Reviewed: row.Reviewed})
 	}
 	return resp, nil
 }
