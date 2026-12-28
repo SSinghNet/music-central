@@ -40,7 +40,7 @@ func NewService(pool *pgxpool.Pool, resolver *resolve.Resolver, metadata metadat
 }
 
 func (s *Service) ListUsers(ctx context.Context, req *pb.ListUsersRequest) (*pb.ListUsersResponse, error) {
-	page, err := api.ParsePage(req.GetPageSize(), req.GetPageToken())
+	page, err := api.ParsePage(req)
 	if err != nil {
 		return nil, err
 	}

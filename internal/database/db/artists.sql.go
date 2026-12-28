@@ -52,14 +52,20 @@ func (q *Queries) ArtistLinks(ctx context.Context, artistID uuid.UUID) ([]Artist
 }
 
 const artistsByID = `-- name: ArtistsByID :many
-SELECT id, name, disambiguation, image_key FROM artists WHERE id = ANY($1::uuid[])
+SELECT id, name, disambiguation, image_key, image_author, image_license, image_license_url, image_page_url
+FROM artists
+WHERE id = ANY($1::uuid[])
 `
 
 type ArtistsByIDRow struct {
-	ID             uuid.UUID
-	Name           string
-	Disambiguation string
-	ImageKey       string
+	ID              uuid.UUID
+	Name            string
+	Disambiguation  string
+	ImageKey        string
+	ImageAuthor     string
+	ImageLicense    string
+	ImageLicenseUrl string
+	ImagePageUrl    string
 }
 
 func (q *Queries) ArtistsByID(ctx context.Context, ids []uuid.UUID) ([]ArtistsByIDRow, error) {
@@ -76,6 +82,10 @@ func (q *Queries) ArtistsByID(ctx context.Context, ids []uuid.UUID) ([]ArtistsBy
 			&i.Name,
 			&i.Disambiguation,
 			&i.ImageKey,
+			&i.ImageAuthor,
+			&i.ImageLicense,
+			&i.ImageLicenseUrl,
+			&i.ImagePageUrl,
 		); err != nil {
 			return nil, err
 		}
@@ -88,7 +98,7 @@ func (q *Queries) ArtistsByID(ctx context.Context, ids []uuid.UUID) ([]ArtistsBy
 }
 
 const getArtist = `-- name: GetArtist :one
-SELECT musicbrainz_id, name, sort_name, disambiguation, country, coalesce(begin_date::text, '')::text AS begin_date, coalesce(end_date::text, '')::text AS end_date,
+SELECT musicbrainz_id, name, sort_name, type, disambiguation, country, coalesce(begin_date::text, '')::text AS begin_date, coalesce(end_date::text, '')::text AS end_date,
        ended, bio_text, bio_source_url, bio_license,
        image_key, image_author, image_license, image_license_url, image_page_url
 FROM artists
@@ -99,6 +109,7 @@ type GetArtistRow struct {
 	MusicbrainzID   uuid.UUID
 	Name            string
 	SortName        string
+	Type            string
 	Disambiguation  string
 	Country         string
 	BeginDate       string
@@ -121,6 +132,7 @@ func (q *Queries) GetArtist(ctx context.Context, id uuid.UUID) (GetArtistRow, er
 		&i.MusicbrainzID,
 		&i.Name,
 		&i.SortName,
+		&i.Type,
 		&i.Disambiguation,
 		&i.Country,
 		&i.BeginDate,

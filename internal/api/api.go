@@ -88,12 +88,37 @@ type Page struct {
 	Offset int32
 }
 
-func ParsePage(size int32, token string) (Page, error) {
+type PageRequest interface {
+	GetPageSize() int32
+	GetPageToken() string
+	GetPage() int32
+}
+
+func PageLimit(size int32) (int32, error) {
 	if size < 0 {
-		return Page{}, Invalid("page_size", "must not be negative")
+		return 0, Invalid("page_size", "must not be negative")
 	}
-	page := Page{Limit: min(cmp.Or(size, defaultPageSize), maxPageSize)}
-	if token == "" {
+	return min(cmp.Or(size, defaultPageSize), maxPageSize), nil
+}
+
+func ParsePage(req PageRequest) (Page, error) {
+	limit, err := PageLimit(req.GetPageSize())
+	if err != nil {
+		return Page{}, err
+	}
+	page := Page{Limit: limit}
+	token, number := req.GetPageToken(), req.GetPage()
+	switch {
+	case number < 0:
+		return Page{}, Invalid("page", "must not be negative")
+	case number > 0 && token != "":
+		return Page{}, Invalid("page", "must not be used with page_token")
+	case number > maxOffset/limit+1:
+		return Page{}, Invalid("page", "is too high")
+	case number > 0:
+		page.Offset = (number - 1) * limit
+		return page, nil
+	case token == "":
 		return page, nil
 	}
 	raw, err := base64.RawURLEncoding.DecodeString(token)

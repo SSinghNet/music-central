@@ -103,7 +103,7 @@ func (s *Service) ListReleaseReviews(ctx context.Context, req *pb.ListReleaseRev
 	if err != nil {
 		return nil, err
 	}
-	page, err := api.ParsePage(req.GetPageSize(), req.GetPageToken())
+	page, err := api.ParsePage(req)
 	if err != nil {
 		return nil, err
 	}
@@ -149,7 +149,7 @@ func (s *Service) GetUserByUsername(ctx context.Context, req *pb.GetUserByUserna
 }
 
 func (s *Service) ListUserReviews(ctx context.Context, req *pb.ListUserReviewsRequest) (*pb.ListUserReviewsResponse, error) {
-	id, page, err := s.userPage(ctx, req.GetUserId(), req.GetPageSize(), req.GetPageToken())
+	id, page, err := s.userPage(ctx, req)
 	if err != nil {
 		return nil, err
 	}
@@ -178,7 +178,7 @@ func (s *Service) ListUserCharts(ctx context.Context, req *pb.ListUserChartsRequ
 	if err != nil {
 		return nil, err
 	}
-	id, page, err := s.userPage(ctx, req.GetUserId(), req.GetPageSize(), req.GetPageToken())
+	id, page, err := s.userPage(ctx, req)
 	if err != nil {
 		return nil, err
 	}
@@ -237,12 +237,15 @@ func (s *Service) reviews(ctx context.Context, rows []db.Review) ([]*pb.Review, 
 	return s.view.Reviews(ctx, s.queries, rows)
 }
 
-func (s *Service) userPage(ctx context.Context, rawID string, size int32, token string) (uuid.UUID, api.Page, error) {
-	id, err := api.ParseID("user_id", rawID)
+func (s *Service) userPage(ctx context.Context, req interface {
+	api.PageRequest
+	GetUserId() string
+}) (uuid.UUID, api.Page, error) {
+	id, err := api.ParseID("user_id", req.GetUserId())
 	if err != nil {
 		return uuid.Nil, api.Page{}, err
 	}
-	page, err := api.ParsePage(size, token)
+	page, err := api.ParsePage(req)
 	if err != nil {
 		return uuid.Nil, api.Page{}, err
 	}

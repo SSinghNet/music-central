@@ -27,7 +27,7 @@ func (s *Service) ListFeed(ctx context.Context, req *pb.ListFeedRequest) (*pb.Li
 	if err != nil {
 		return nil, err
 	}
-	page, err := api.ParsePage(req.GetPageSize(), "")
+	limit, err := api.PageLimit(req.GetPageSize())
 	if err != nil {
 		return nil, err
 	}
@@ -35,13 +35,13 @@ func (s *Service) ListFeed(ctx context.Context, req *pb.ListFeedRequest) (*pb.Li
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.queries.ListFeed(ctx, db.ListFeedParams{UserID: user.ID, BeforeTime: before.at, BeforeID: before.id, RowLimit: page.Limit + 1})
+	rows, err := s.queries.ListFeed(ctx, db.ListFeedParams{UserID: user.ID, BeforeTime: before.at, BeforeID: before.id, RowLimit: limit + 1})
 	if err != nil {
 		return nil, err
 	}
 	resp := &pb.ListFeedResponse{}
-	if len(rows) > int(page.Limit) {
-		rows = rows[:page.Limit]
+	if len(rows) > int(limit) {
+		rows = rows[:limit]
 		last := rows[len(rows)-1]
 		resp.NextPageToken = cursor{last.CreatedAt, last.ID}.String()
 	}

@@ -100,7 +100,7 @@ RETURNING id, musicbrainz_id, name;
 UPDATE artists
 SET name = CASE WHEN 'name' = ANY(edited_fields) THEN name ELSE @name END,
     sort_name = CASE WHEN 'sort_name' = ANY(edited_fields) THEN sort_name ELSE @sort_name END,
-    disambiguation = @disambiguation, country = @country,
+    type = @type, disambiguation = @disambiguation, country = @country,
     begin_date = sqlc.narg(begin_date)::text, end_date = sqlc.narg(end_date)::text, ended = @ended,
     bio_text = CASE WHEN 'bio' <> ALL(edited_fields) AND (@complete::boolean OR @bio_text::text <> '') THEN @bio_text::text ELSE bio_text END,
     bio_source_url = CASE WHEN 'bio' <> ALL(edited_fields) AND (@complete::boolean OR @bio_text::text <> '') THEN @bio_source_url::text ELSE bio_source_url END,

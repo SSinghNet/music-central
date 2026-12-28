@@ -23,7 +23,7 @@ func (s *Service) ListSessions(ctx context.Context, req *pb.ListSessionsRequest)
 	if err != nil {
 		return nil, err
 	}
-	page, err := api.ParsePage(req.GetPageSize(), req.GetPageToken())
+	page, err := api.ParsePage(req)
 	if err != nil {
 		return nil, err
 	}

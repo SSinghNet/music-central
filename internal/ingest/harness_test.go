@@ -132,7 +132,7 @@ func (f *fakeMetadata) GetArtist(ctx context.Context, req *metadatav1.GetArtistR
 		bio = &metadatav1.SourcedText{Text: "A band.", SourceUrl: "https://example.com/bio", License: "CC BY-SA 4.0"}
 	}
 	return &metadatav1.GetArtistResponse{Artist: &metadatav1.Artist{
-		Id: req.GetId(), Name: "Canonical Name", SortName: "Name, Canonical", Country: "GB", BeginDate: &date.Date{Year: 1985},
+		Id: req.GetId(), Name: "Canonical Name", SortName: "Name, Canonical", Type: metadatav1.ArtistType_ARTIST_TYPE_GROUP, Country: "GB", BeginDate: &date.Date{Year: 1985},
 		Links: []*metadatav1.Link{{Type: "official homepage", Url: "https://example.com"}}, UnavailableSources: f.artistGaps, ImageUrl: f.artistURL,
 		Bio: bio,
 	}}, nil
