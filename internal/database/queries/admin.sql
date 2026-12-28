@@ -148,3 +148,17 @@ SET name = coalesce(sqlc.narg(name), name),
     bio_license = coalesce(sqlc.narg(bio_license), bio_license),
     edited_fields = ARRAY(SELECT DISTINCT field FROM unnest(edited_fields || @edited_fields::text[]) AS field ORDER BY field)
 WHERE id = @id;
+
+-- name: ListArtistEdits :one
+SELECT edited_fields FROM artists WHERE id = @id;
+
+-- name: ResetArtistFields :exec
+UPDATE artists
+SET edited_fields = ARRAY(SELECT field FROM unnest(edited_fields) AS field WHERE field <> ALL(@fields::text[]) ORDER BY field),
+    details_due_at = now()
+WHERE id = @id;
+
+-- name: ClearArtistImage :exec
+UPDATE artists
+SET image_key = '', image_source_url = '', image_due_at = NULL, image_author = '', image_license = '', image_license_url = '', image_page_url = ''
+WHERE id = @id;

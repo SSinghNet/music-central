@@ -40,6 +40,17 @@ func (q *Queries) ArtistIDsByMusicBrainzID(ctx context.Context, musicbrainzIds [
 	return items, nil
 }
 
+const clearArtistImage = `-- name: ClearArtistImage :exec
+UPDATE artists
+SET image_key = '', image_source_url = '', image_due_at = NULL, image_author = '', image_license = '', image_license_url = '', image_page_url = ''
+WHERE id = $1
+`
+
+func (q *Queries) ClearArtistImage(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, clearArtistImage, id)
+	return err
+}
+
 const copyManualReleaseTags = `-- name: CopyManualReleaseTags :exec
 INSERT INTO release_tags (release_id, tag_id, source)
 SELECT $1, release_tags.tag_id, release_tags.source
@@ -212,6 +223,17 @@ WHERE release_id = $1 AND topic = 'releases' AND kind = 'unmatched_release'
 func (q *Queries) DismissResolvedMentions(ctx context.Context, releaseID *uuid.UUID) error {
 	_, err := q.db.Exec(ctx, dismissResolvedMentions, releaseID)
 	return err
+}
+
+const listArtistEdits = `-- name: ListArtistEdits :one
+SELECT edited_fields FROM artists WHERE id = $1
+`
+
+func (q *Queries) ListArtistEdits(ctx context.Context, id uuid.UUID) ([]string, error) {
+	row := q.db.QueryRow(ctx, listArtistEdits, id)
+	var edited_fields []string
+	err := row.Scan(&edited_fields)
+	return edited_fields, err
 }
 
 const lockListsWithRelease = `-- name: LockListsWithRelease :exec
@@ -453,6 +475,23 @@ func (q *Queries) RenameTag(ctx context.Context, arg RenameTagParams) (int64, er
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const resetArtistFields = `-- name: ResetArtistFields :exec
+UPDATE artists
+SET edited_fields = ARRAY(SELECT field FROM unnest(edited_fields) AS field WHERE field <> ALL($1::text[]) ORDER BY field),
+    details_due_at = now()
+WHERE id = $2
+`
+
+type ResetArtistFieldsParams struct {
+	Fields []string
+	ID     uuid.UUID
+}
+
+func (q *Queries) ResetArtistFields(ctx context.Context, arg ResetArtistFieldsParams) error {
+	_, err := q.db.Exec(ctx, resetArtistFields, arg.Fields, arg.ID)
+	return err
 }
 
 const updateArtist = `-- name: UpdateArtist :execrows
