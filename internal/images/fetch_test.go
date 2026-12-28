@@ -50,6 +50,9 @@ func TestFetchTellsOutagesFromMissingImages(t *testing.T) {
 		case "/busy":
 			w.Header().Set("Retry-After", "7")
 			w.WriteHeader(429)
+		case "/busy-for-ages":
+			w.Header().Set("Retry-After", "9223372036854775807")
+			w.WriteHeader(429)
 		case "/broken":
 			w.WriteHeader(503)
 		case "/large":
@@ -61,7 +64,7 @@ func TestFetchTellsOutagesFromMissingImages(t *testing.T) {
 	for path, want := range map[string]struct {
 		temporary bool
 		pause     time.Duration
-	}{"/missing": {}, "/large": {}, "/busy": {true, 7 * time.Second}, "/broken": {true, 0}} {
+	}{"/missing": {}, "/large": {}, "/busy": {true, 7 * time.Second}, "/busy-for-ages": {true, longestPause}, "/broken": {true, 0}} {
 		_, err := fetcher.fetch(t.Context(), server.URL+path)
 		var temporary *TemporaryError
 		if err == nil || errors.As(err, &temporary) != want.temporary || (temporary != nil && temporary.Pause != want.pause) {

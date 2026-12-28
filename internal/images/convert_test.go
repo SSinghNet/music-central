@@ -9,6 +9,7 @@ import (
 	"image/color"
 	"image/jpeg"
 	"image/png"
+	"io"
 	"testing"
 	"time"
 )
@@ -146,5 +147,25 @@ func TestConvertStopsWhenItsCallerDoes(t *testing.T) {
 	defer stop()
 	if _, err := convert(waiting, nil); !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("waiting for a turn = %v", err)
+	}
+}
+
+func TestConvertRejectsVeryLongImages(t *testing.T) {
+	for _, size := range []image.Point{{1, maxSide + 1}, {maxSide + 1, 1}} {
+		if _, err := convert(t.Context(), encodePNG(t, image.NewGray(image.Rect(0, 0, size.X, size.Y)))); err == nil {
+			t.Errorf("%v was accepted", size)
+		}
+	}
+	if _, err := convert(t.Context(), encodePNG(t, image.NewGray(image.Rect(0, 0, 1, maxSide)))); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestConvertSurvivesADecoderThatPanics(t *testing.T) {
+	image.RegisterFormat("panics", "panics", func(io.Reader) (image.Image, error) { panic("index out of range") },
+		func(io.Reader) (image.Config, error) { return image.Config{Width: 1, Height: 1}, nil })
+	var rejected *RejectedError
+	if _, err := convert(t.Context(), []byte("panics")); !errors.As(err, &rejected) {
+		t.Errorf("err = %v", err)
 	}
 }
