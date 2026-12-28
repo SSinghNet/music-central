@@ -38,3 +38,11 @@ WHERE reviews.user_id = @user_id AND left(releases.release_date::text, 4) = @yea
   AND (releases.type IN ('track', 'single')) = @tracks::boolean
 ORDER BY reviews.score DESC, search_text(releases.title), releases.id
 LIMIT @row_limit OFFSET @row_offset;
+
+-- name: UserChartYears :many
+SELECT DISTINCT left(releases.release_date::text, 4)::integer AS year
+FROM reviews
+JOIN releases ON releases.id = reviews.release_id
+WHERE reviews.user_id = @user_id AND releases.release_date IS NOT NULL
+  AND (releases.type IN ('track', 'single')) = @tracks::boolean
+ORDER BY year DESC;

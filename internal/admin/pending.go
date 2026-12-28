@@ -61,11 +61,37 @@ func (s *Service) ListPendingItems(ctx context.Context, req *pb.ListPendingItems
 	if err != nil {
 		return nil, err
 	}
-	resp := &pb.ListPendingItemsResponse{NextPageToken: found.Next, TotalSize: found.Total}
+	var rows []db.PendingItem
 	for _, row := range found.Rows {
-		resp.Items = append(resp.Items, pendingMessage(row.PendingItem))
+		rows = append(rows, row.PendingItem)
 	}
-	return resp, nil
+	items, err := s.pendingWithReleases(ctx, s.queries, rows...)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.ListPendingItemsResponse{Items: items, NextPageToken: found.Next, TotalSize: found.Total}, nil
+}
+
+func (s *Service) pendingWithReleases(ctx context.Context, q *db.Queries, rows ...db.PendingItem) ([]*pb.PendingItem, error) {
+	var releaseIDs []uuid.UUID
+	for _, row := range rows {
+		if row.ReleaseID != nil {
+			releaseIDs = append(releaseIDs, *row.ReleaseID)
+		}
+	}
+	releases, err := s.view.SummariesByID(ctx, q, releaseIDs)
+	if err != nil {
+		return nil, err
+	}
+	var items []*pb.PendingItem
+	for _, row := range rows {
+		item := pendingMessage(row)
+		if row.ReleaseID != nil {
+			item.Release = releases[*row.ReleaseID]
+		}
+		items = append(items, item)
+	}
+	return items, nil
 }
 
 func (s *Service) GetPendingItem(ctx context.Context, req *pb.GetPendingItemRequest) (*pb.GetPendingItemResponse, error) {
@@ -81,22 +107,61 @@ func (s *Service) GetPendingItem(ctx context.Context, req *pb.GetPendingItemRequ
 	if err != nil {
 		return nil, err
 	}
-	item := pendingMessage(row)
-	resp := &pb.GetPendingItemResponse{Item: item}
+	items, err := s.pendingWithReleases(ctx, s.queries, row)
+	if err != nil {
+		return nil, err
+	}
+	resp := &pb.GetPendingItemResponse{Item: items[0]}
 	for _, attempt := range attempts {
 		resp.Attempts = append(resp.Attempts, &pb.RetryAttempt{AttemptedAt: timestamppb.New(attempt.AttemptedAt), Error: attempt.Error})
 	}
-	original := item.GetOriginal()
-	if checkOpen(row) != nil || row.ReleaseID != nil || original.GetTitle() == "" || len(original.GetArtists()) == 0 {
+	if req.GetWithoutCandidates() {
 		return resp, nil
 	}
-	if resp.Candidates, err = s.match(ctx, original); err != nil {
+	matches, err := s.lookUpCandidates(ctx, row)
+	if err == nil {
+		resp.Candidates, err = s.candidates(ctx, matches)
+	}
+	if err != nil {
 		log.Printf("candidates for pending item %s: %v", id, err)
+		resp.CandidatesUnavailable = true
 	}
 	return resp, nil
 }
 
-func (s *Service) match(ctx context.Context, original *pb.OriginalItem) ([]*pb.MetadataCandidate, error) {
+func (s *Service) ListPendingItemCandidates(ctx context.Context, req *pb.ListPendingItemCandidatesRequest) (*pb.ListPendingItemCandidatesResponse, error) {
+	id, err := api.ParseID("id", req.GetId())
+	if err != nil {
+		return nil, err
+	}
+	row, err := s.queries.AdminGetPendingItem(ctx, id)
+	if err != nil {
+		return nil, api.OrNotFound(err, "pending item")
+	}
+	matches, err := s.lookUpCandidates(ctx, row)
+	if err != nil {
+		return nil, resolve.PublicError(err)
+	}
+	candidates, err := s.candidates(ctx, matches)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.ListPendingItemCandidatesResponse{Candidates: candidates}, nil
+}
+
+func (s *Service) GetPendingFilters(ctx context.Context, _ *pb.GetPendingFiltersRequest) (*pb.GetPendingFiltersResponse, error) {
+	sources, err := s.queries.AdminPendingSources(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.GetPendingFiltersResponse{Sources: sources}, nil
+}
+
+func (s *Service) lookUpCandidates(ctx context.Context, row db.PendingItem) ([]*metadatav1.ReleaseMatch, error) {
+	original := pendingMessage(row).GetOriginal()
+	if checkOpen(row) != nil || row.ReleaseID != nil || original.GetTitle() == "" || len(original.GetArtists()) == 0 {
+		return nil, nil
+	}
 	ctx, cancel := context.WithTimeout(ctx, matchTimeout)
 	defer cancel()
 	kind := metadatav1.ReleaseKind_RELEASE_KIND_ALBUM
@@ -106,10 +171,7 @@ func (s *Service) match(ctx context.Context, original *pb.OriginalItem) ([]*pb.M
 	found, err := s.metadata.MatchRelease(ctx, &metadatav1.MatchReleaseRequest{
 		Title: original.GetTitle(), Artists: original.GetArtists(), Kind: kind, ReferenceDate: original.GetReferenceDate(),
 	})
-	if err != nil {
-		return nil, err
-	}
-	return s.candidates(ctx, found.GetCandidates())
+	return found.GetCandidates(), err
 }
 
 func (s *Service) ResolvePendingItem(ctx context.Context, req *pb.ResolvePendingItemRequest) (*pb.ResolvePendingItemResponse, error) {
@@ -203,8 +265,15 @@ func (s *Service) RetryPendingItem(ctx context.Context, req *pb.RetryPendingItem
 			return err
 		}
 		row, err := q.AdminGetPendingItem(ctx, id)
-		item = pendingMessage(row)
-		return err
+		if err != nil {
+			return err
+		}
+		items, err := s.pendingWithReleases(ctx, q, row)
+		if err != nil {
+			return err
+		}
+		item = items[0]
+		return nil
 	})
 	if err != nil {
 		return nil, err

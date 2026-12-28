@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -49,6 +50,8 @@ type Dependencies struct {
 	Spotify   *spotify.App
 	Images    *images.Library
 	ImagesURL string
+
+	InsecureCookies bool
 }
 
 func NewGRPC(deps Dependencies) (*grpc.Server, error) {
@@ -59,7 +62,7 @@ func NewGRPC(deps Dependencies) (*grpc.Server, error) {
 		return nil, err
 	}
 	srv := grpc.NewServer(grpc.MaxRecvMsgSize(maxRequestBytes), grpc.ChainUnaryInterceptor(translateErrors, auth.Intercept(signer, db.New(pool))))
-	pb.RegisterAccountServiceServer(srv, account.NewService(pool, signer, view, deps.Images))
+	pb.RegisterAccountServiceServer(srv, account.NewService(pool, signer, view, deps.Images, deps.InsecureCookies))
 	pb.RegisterCatalogServiceServer(srv, catalog.NewService(db.New(pool), view))
 	pb.RegisterLibraryServiceServer(srv, library.NewService(pool, view))
 	pb.RegisterAdminServiceServer(srv, admin.NewService(pool, resolver, deps.Metadata, deps.Completer, deps.Lag, view, deps.Images))
@@ -80,6 +83,7 @@ func NewGateway(ctx context.Context, conn *grpc.ClientConn) (http.Handler, error
 			MarshalOptions:   protojson.MarshalOptions{UseProtoNames: true, EmitDefaultValues: true},
 			UnmarshalOptions: protojson.UnmarshalOptions{DiscardUnknown: true},
 		}),
+		runtime.WithOutgoingHeaderMatcher(outgoingHeader),
 		runtime.WithMiddlewares(rejectInvalidUTF8),
 		runtime.WithHealthzEndpoint(grpc_health_v1.NewHealthClient(conn)),
 	)
@@ -90,7 +94,25 @@ func NewGateway(ctx context.Context, conn *grpc.ClientConn) (http.Handler, error
 			return nil, err
 		}
 	}
-	return http.MaxBytesHandler(mux, maxRequestBytes), nil
+	return keepPrivateOutOfCaches(http.MaxBytesHandler(mux, maxRequestBytes)), nil
+}
+
+func keepPrivateOutOfCaches(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		for _, private := range []string{"/v1/auth/", "/v1/me/", "/v1/admin/"} {
+			if strings.HasPrefix(r.URL.Path+"/", private) {
+				w.Header().Set("Cache-Control", "no-store")
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func outgoingHeader(key string) (string, bool) {
+	if key == "set-cookie" {
+		return "Set-Cookie", true
+	}
+	return runtime.MetadataHeaderPrefix + key, true
 }
 
 func rejectInvalidUTF8(next runtime.HandlerFunc) runtime.HandlerFunc {

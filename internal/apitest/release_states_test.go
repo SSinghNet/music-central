@@ -30,7 +30,7 @@ func TestMyReleaseStates(t *testing.T) {
 
 	states := api.Items(statesOf(neither, both, absentID, strings.ToUpper(both), reviewed, listened, neither), "states", mine)
 	equal(t, "releases", texts(states, "release_id"), []string{neither, both, reviewed, listened})
-	for i, want := range []struct{ listened, reviewed bool }{{false, false}, {true, true}, {false, true}, {true, false}} {
+	for i, want := range []struct{ listened, reviewed bool }{{false, false}, {true, true}, {true, true}, {true, false}} {
 		equal(t, fmt.Sprint(i, " is listened to"), states[i].Get("listened_at") != nil, want.listened)
 		equal(t, fmt.Sprint(i, " is reviewed"), states[i].Get("review") != nil, want.reviewed)
 	}

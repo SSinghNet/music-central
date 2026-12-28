@@ -49,6 +49,25 @@ func (s *Service) SearchMetadata(ctx context.Context, req *pb.SearchMetadataRequ
 	return resp, nil
 }
 
+func (s *Service) ListReleaseGroupEditions(ctx context.Context, req *pb.ListReleaseGroupEditionsRequest) (*pb.ListReleaseGroupEditionsResponse, error) {
+	id, err := api.ParseID("id", req.GetId())
+	if err != nil {
+		return nil, err
+	}
+	found, err := s.metadata.ListEditions(ctx, &metadatav1.ListEditionsRequest{ReleaseId: id.String()})
+	if err != nil {
+		return nil, resolve.PublicError(err)
+	}
+	resp := &pb.ListReleaseGroupEditionsResponse{}
+	for _, edition := range found.GetEditions() {
+		resp.Editions = append(resp.Editions, &pb.MetadataEdition{
+			Id: edition.GetId(), Title: edition.GetTitle(), Disambiguation: edition.GetDisambiguation(), Date: edition.GetDate(),
+			Country: edition.GetCountry(), Status: edition.GetStatus(), Format: edition.GetFormat(), TrackCount: edition.GetTrackCount(),
+		})
+	}
+	return resp, nil
+}
+
 func (s *Service) AddRelease(ctx context.Context, req *pb.AddReleaseRequest) (*pb.AddReleaseResponse, error) {
 	save, err := s.fetch(ctx, req.GetMusicbrainz())
 	if err != nil {

@@ -34,6 +34,9 @@ SELECT id, release_id, position, (count(*) OVER ())::integer AS total FROM list_
 -- name: GetListItem :one
 SELECT id, release_id, position FROM list_items WHERE id = @id AND list_id = @list_id;
 
+-- name: ReleaseListItems :many
+SELECT list_id, id FROM list_items WHERE release_id = @release_id AND list_id = ANY(@list_ids::uuid[]);
+
 -- name: CountListItems :one
 SELECT count(*)::integer FROM list_items WHERE list_id = @list_id;
 

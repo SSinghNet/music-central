@@ -114,6 +114,7 @@ func TestEveryOperationChecksAccess(t *testing.T) {
 				switch {
 				case want != 0 && resp.Status != want:
 					t.Errorf("%s got %d, want %d: %s", who, resp.Status, want, resp.Raw)
+				case want == 0 && op.path == "/v1/auth/refresh" && resp.Status == 401 && resp.Text("message") == "refresh token is not valid":
 				case want == 0 && (resp.Status == 401 || resp.Status == 403 || resp.Status == 500):
 					t.Errorf("%s got %d: %s", who, resp.Status, resp.Raw)
 				}
@@ -188,7 +189,9 @@ func TestUnknownIDsAreNotFound(t *testing.T) {
 		{"GET", "/v1/usernames/nobody", nil},
 		{"GET", "/v1/users/" + absentID + "/reviews", nil},
 		{"GET", "/v1/users/" + absentID + "/charts?year=2000", nil},
+		{"GET", "/v1/users/" + absentID + "/chart-years", nil},
 		{"GET", "/v1/users/" + absentID + "/lists", nil},
+		{"GET", "/v1/me/lists?release_id=" + absentID, nil},
 		{"GET", "/v1/lists/" + absentID, nil},
 		{"PATCH", "/v1/lists/" + absentID, object{"name": "x"}},
 		{"DELETE", "/v1/lists/" + absentID, nil},

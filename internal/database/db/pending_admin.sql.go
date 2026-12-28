@@ -189,6 +189,33 @@ func (q *Queries) AdminPendingCounts(ctx context.Context) (AdminPendingCountsRow
 	return i, err
 }
 
+const adminPendingSources = `-- name: AdminPendingSources :many
+SELECT DISTINCT (payload ->> 'source')::text AS source
+FROM pending_items
+WHERE topic = 'releases' AND jsonb_typeof(payload -> 'source') = 'string' AND payload ->> 'source' <> ''
+ORDER BY source
+`
+
+func (q *Queries) AdminPendingSources(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, adminPendingSources)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var source string
+		if err := rows.Scan(&source); err != nil {
+			return nil, err
+		}
+		items = append(items, source)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const adminResolvePendingItem = `-- name: AdminResolvePendingItem :exec
 UPDATE pending_items SET status = 'resolved', next_retry_at = NULL, release_id = $1 WHERE id = $2
 `

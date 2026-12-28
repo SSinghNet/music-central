@@ -37,6 +37,52 @@ func (s *Service) ListUserLists(ctx context.Context, req *pb.ListUserListsReques
 	return &pb.ListUserListsResponse{Lists: lists, NextPageToken: found.Next, TotalSize: found.Total}, nil
 }
 
+func (s *Service) ListMyLists(ctx context.Context, req *pb.ListMyListsRequest) (*pb.ListMyListsResponse, error) {
+	user, err := auth.CurrentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	page, err := api.ParsePage(req.GetPageSize(), req.GetPageToken())
+	if err != nil {
+		return nil, err
+	}
+	var releaseID uuid.UUID
+	if req.GetReleaseId() != "" {
+		if releaseID, err = api.ParseID("release_id", req.GetReleaseId()); err != nil {
+			return nil, err
+		}
+		exists, err := s.queries.ReleaseExists(ctx, releaseID)
+		if err := api.MustExist(exists, err, "release"); err != nil {
+			return nil, err
+		}
+	}
+	found, err := api.ListIDs(page, func(limit, offset int32) ([]db.ListUserListIDsRow, error) {
+		return s.queries.ListUserListIDs(ctx, db.ListUserListIDsParams{UserID: user.ID, RowLimit: limit, RowOffset: offset})
+	})
+	if err != nil {
+		return nil, err
+	}
+	lists, err := s.view.Lists(ctx, s.queries, found.Rows)
+	if err != nil {
+		return nil, err
+	}
+	itemIDs := map[string]string{}
+	if req.GetReleaseId() != "" {
+		items, err := s.queries.ReleaseListItems(ctx, db.ReleaseListItemsParams{ReleaseID: releaseID, ListIds: found.Rows})
+		if err != nil {
+			return nil, err
+		}
+		for _, item := range items {
+			itemIDs[item.ListID.String()] = item.ID.String()
+		}
+	}
+	resp := &pb.ListMyListsResponse{NextPageToken: found.Next, TotalSize: found.Total}
+	for _, list := range lists {
+		resp.Lists = append(resp.Lists, &pb.MyList{List: list, ItemId: itemIDs[list.GetId()]})
+	}
+	return resp, nil
+}
+
 func (s *Service) CreateList(ctx context.Context, req *pb.CreateListRequest) (*pb.CreateListResponse, error) {
 	user, err := auth.CurrentUser(ctx)
 	if err != nil {

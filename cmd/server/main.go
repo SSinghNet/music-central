@@ -69,7 +69,7 @@ func run() error {
 	defer metadataConn.Close()
 	metadata := metadatav1.NewMetadataServiceClient(metadataConn)
 	completer := ingest.Completer{LegacyReviewer: os.Getenv("LEGACY_REVIEWER")}
-	deps := server.Dependencies{Pool: db, Signer: signer, Metadata: metadata, Completer: completer}
+	deps := server.Dependencies{Pool: db, Signer: signer, Metadata: metadata, Completer: completer, InsecureCookies: os.Getenv("INSECURE_COOKIES") == "true"}
 	var brokers []string
 	if list := os.Getenv("KAFKA_BROKERS"); list != "" {
 		brokers = strings.Split(list, ",")

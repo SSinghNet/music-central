@@ -20,6 +20,7 @@ After 10 failed logins, a username is blocked from logging in until 15 minutes a
 | --- | --- |
 | `DATABASE_URL` | Postgres. Required |
 | `JWT_SECRET` | Signs access tokens. Required, at least 32 characters |
+| `INSECURE_COOKIES` | `true` leaves `Secure` out of the refresh token cookie. For local use over plain HTTP |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | Creates the admin account if there is none |
 | `METADATA_ADDRESS` | gRPC `host:port` of `music-metadata`. Defaults to `localhost:9090` |
 | `KAFKA_BROKERS` | Comma-separated brokers to consume `releases`, `legacy-albums` and `scrape-jobs` from. If unset, ingestion is off |
@@ -34,6 +35,12 @@ After 10 failed logins, a username is blocked from logging in until 15 minutes a
 A bucket set up by hand must let anyone read `images/`, but not `uploads/`, and its CORS rules must allow `PUT` with the `Content-Type` header from the web app. The key needs to read, write and delete objects and to list the bucket. Without listing, AWS reports a missing upload as an outage.
 
 Images are converted one at a time. A hostile file can use several hundred MB of memory, so leave room for that.
+
+## Sign in
+
+`POST /v1/auth/login` returns an access token and a refresh token. `POST /v1/auth/refresh` exchanges the refresh token for new ones, and `POST /v1/auth/logout` ends the session. Both take `refresh_token` in the body.
+
+The web app sends `refresh_token_in_cookie: true` when it logs in. The refresh token is then in an `HttpOnly` cookie, and `refresh_token` in the response is empty. Refresh and logout use the cookie when the body has no token. These calls need `Content-Type: application/json`, so send `{}` as the body of refresh and logout. Run one refresh at a time, because using an old token ends the session. See ADR 7.
 
 ## Upload an image
 

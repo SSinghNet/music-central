@@ -78,6 +78,10 @@ type API struct {
 	URL  string
 	Pool *pgxpool.Pool
 	Data *seed.Data
+	Conn *grpc.ClientConn
+
+	cookie      string
+	contentType string
 }
 
 func Start(t testing.TB, metadata metadatav1.MetadataServiceClient) *API {
@@ -124,13 +128,14 @@ func serve(t testing.TB, pool *pgxpool.Pool, deps server.Dependencies) *API {
 	}
 	web := httptest.NewServer(gateway)
 	t.Cleanup(web.Close)
-	return &API{t: t, URL: web.URL, Pool: pool, Data: data}
+	return &API{t: t, URL: web.URL, Pool: pool, Data: data, Conn: conn}
 }
 
 type Response struct {
 	Status int
 	Body   map[string]any
 	Raw    string
+	Header http.Header
 }
 
 func (r Response) Get(path string) any {
@@ -183,6 +188,12 @@ func (a *API) Call(method, path, token string, body any) Response {
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
+	if a.contentType != "" {
+		req.Header.Set("Content-Type", a.contentType)
+	}
+	if a.cookie != "" {
+		req.Header.Set("Cookie", a.cookie)
+	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		a.t.Fatal(err)
@@ -192,7 +203,7 @@ func (a *API) Call(method, path, token string, body any) Response {
 	if err != nil {
 		a.t.Fatal(err)
 	}
-	out := Response{Status: resp.StatusCode, Raw: string(raw)}
+	out := Response{Status: resp.StatusCode, Raw: string(raw), Header: resp.Header}
 	json.Unmarshal(raw, &out.Body)
 	return out
 }

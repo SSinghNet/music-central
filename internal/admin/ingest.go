@@ -6,8 +6,6 @@ import (
 	"time"
 
 	pb "github.com/SSinghNet/music-contracts/gen/go/music/central/v1"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 )
 
 const lagTimeout = 5 * time.Second
@@ -30,13 +28,17 @@ func (s *Service) GetIngestStatus(ctx context.Context, _ *pb.GetIngestStatusRequ
 		resp.Sources = append(resp.Sources, &pb.SourceCount{Source: row.Source, Releases: row.Releases})
 	}
 	if s.lag == nil {
+		resp.LagUnavailable = true
 		return resp, nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, lagTimeout)
 	defer cancel()
-	if resp.Lag, err = s.lag.Lag(ctx); err != nil {
+	lag, err := s.lag.Lag(ctx)
+	if err != nil {
 		log.Printf("kafka lag: %v", err)
-		return nil, status.Error(codes.Unavailable, "Kafka lag is not available, try again later")
+		resp.LagUnavailable = true
+		return resp, nil
 	}
+	resp.Lag = lag
 	return resp, nil
 }

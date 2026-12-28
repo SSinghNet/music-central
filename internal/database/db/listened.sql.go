@@ -40,10 +40,14 @@ func (q *Queries) DeleteReleaseListened(ctx context.Context, releaseID uuid.UUID
 }
 
 const listListened = `-- name: ListListened :many
-SELECT release_id, marked_at, (count(*) OVER ())::integer AS total
-FROM listened
-WHERE user_id = $1
-ORDER BY marked_at DESC, release_id DESC
+SELECT coalesce(marks.release_id, reviewed.reviewed_id)::uuid AS release_id,
+       coalesce(marks.marked_at, reviewed.created_at)::timestamptz AS listened_at,
+       (reviewed.reviewed_id IS NOT NULL)::boolean AS reviewed,
+       (count(*) OVER ())::integer AS total
+FROM (SELECT listened.release_id, listened.marked_at FROM listened WHERE listened.user_id = $1) AS marks
+FULL JOIN (SELECT reviews.release_id AS reviewed_id, reviews.created_at FROM reviews WHERE reviews.user_id = $1) AS reviewed
+    ON reviewed.reviewed_id = marks.release_id
+ORDER BY listened_at DESC, release_id DESC
 LIMIT $2 OFFSET $3
 `
 
@@ -54,9 +58,10 @@ type ListListenedParams struct {
 }
 
 type ListListenedRow struct {
-	ReleaseID uuid.UUID
-	MarkedAt  time.Time
-	Total     int32
+	ReleaseID  uuid.UUID
+	ListenedAt time.Time
+	Reviewed   bool
+	Total      int32
 }
 
 func (q *Queries) ListListened(ctx context.Context, arg ListListenedParams) ([]ListListenedRow, error) {
@@ -68,7 +73,12 @@ func (q *Queries) ListListened(ctx context.Context, arg ListListenedParams) ([]L
 	var items []ListListenedRow
 	for rows.Next() {
 		var i ListListenedRow
-		if err := rows.Scan(&i.ReleaseID, &i.MarkedAt, &i.Total); err != nil {
+		if err := rows.Scan(
+			&i.ReleaseID,
+			&i.ListenedAt,
+			&i.Reviewed,
+			&i.Total,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -80,9 +90,10 @@ func (q *Queries) ListListened(ctx context.Context, arg ListListenedParams) ([]L
 }
 
 const listenedAt = `-- name: ListenedAt :many
-SELECT releases.id AS release_id, listened.marked_at
+SELECT releases.id AS release_id, listened.marked_at, reviews.created_at AS reviewed_at
 FROM releases
 LEFT JOIN listened ON listened.release_id = releases.id AND listened.user_id = $1
+LEFT JOIN reviews ON reviews.release_id = releases.id AND reviews.user_id = $1
 WHERE releases.id = ANY($2::uuid[])
 `
 
@@ -92,8 +103,9 @@ type ListenedAtParams struct {
 }
 
 type ListenedAtRow struct {
-	ReleaseID uuid.UUID
-	MarkedAt  *time.Time
+	ReleaseID  uuid.UUID
+	MarkedAt   *time.Time
+	ReviewedAt *time.Time
 }
 
 func (q *Queries) ListenedAt(ctx context.Context, arg ListenedAtParams) ([]ListenedAtRow, error) {
@@ -105,7 +117,7 @@ func (q *Queries) ListenedAt(ctx context.Context, arg ListenedAtParams) ([]Liste
 	var items []ListenedAtRow
 	for rows.Next() {
 		var i ListenedAtRow
-		if err := rows.Scan(&i.ReleaseID, &i.MarkedAt); err != nil {
+		if err := rows.Scan(&i.ReleaseID, &i.MarkedAt, &i.ReviewedAt); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

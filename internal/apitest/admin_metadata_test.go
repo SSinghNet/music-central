@@ -197,3 +197,29 @@ func TestAdminMetadataFailuresChangeNothing(t *testing.T) {
 		t.Errorf("release changed from %s to %s", before, after)
 	}
 }
+
+func TestAdminListsEditions(t *testing.T) {
+	a := startAdmin(t, nil)
+	a.metadata.editions = map[string][]*metadatav1.EditionSummary{adminNewGroup: {
+		{Id: adminNewEdition, Title: "New Album", Disambiguation: "deluxe", Date: &date.Date{Year: 2009, Month: 3}, Country: "GB", Status: "Official", Format: "2×CD", TrackCount: 24},
+		{Id: adminMissing, Title: "Bootleg"},
+	}}
+	path := "metadata/release-groups/" + adminNewGroup + "/editions"
+	got := a.do(200, "GET", path, nil)
+	equal(t, "editions", got.Len("editions"), 2)
+	for field, want := range map[string]any{
+		"id": adminNewEdition, "title": "New Album", "disambiguation": "deluxe", "date.year": 2009, "date.month": 3, "country": "GB", "status": "Official", "format": "2×CD", "track_count": 24,
+	} {
+		equal(t, field, got.Get("editions.0."+field), want)
+	}
+	equal(t, "date of an undated edition", got.Get("editions.1.date"), nil)
+	equal(t, "background calls", a.metadata.background, 0)
+	a.do(404, "GET", "metadata/release-groups/"+adminMissing+"/editions", nil)
+	a.do(400, "GET", "metadata/release-groups/nope/editions", nil)
+	for code, want := range map[codes.Code]int{codes.Unavailable: 503, codes.DeadlineExceeded: 503, codes.Internal: 500} {
+		a.metadata.fail(code, "the upstream message")
+		if got := a.do(want, "GET", path, nil); strings.Contains(got.Raw, "upstream") {
+			t.Errorf("error = %s", got.Raw)
+		}
+	}
+}
