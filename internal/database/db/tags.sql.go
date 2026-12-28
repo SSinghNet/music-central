@@ -69,21 +69,22 @@ func (q *Queries) ListTagIDs(ctx context.Context, arg ListTagIDsParams) ([]ListT
 }
 
 const releaseTags = `-- name: ReleaseTags :many
-SELECT tags.id, tags.name, release_tags.source
+SELECT release_tags.release_id, tags.id, tags.name, release_tags.source
 FROM release_tags
 JOIN tags ON tags.id = release_tags.tag_id
-WHERE release_tags.release_id = $1
-ORDER BY lower(tags.name)
+WHERE release_tags.release_id = ANY($1::uuid[])
+ORDER BY release_tags.release_id, lower(tags.name)
 `
 
 type ReleaseTagsRow struct {
-	ID     uuid.UUID
-	Name   string
-	Source string
+	ReleaseID uuid.UUID
+	ID        uuid.UUID
+	Name      string
+	Source    string
 }
 
-func (q *Queries) ReleaseTags(ctx context.Context, releaseID uuid.UUID) ([]ReleaseTagsRow, error) {
-	rows, err := q.db.Query(ctx, releaseTags, releaseID)
+func (q *Queries) ReleaseTags(ctx context.Context, releaseIds []uuid.UUID) ([]ReleaseTagsRow, error) {
+	rows, err := q.db.Query(ctx, releaseTags, releaseIds)
 	if err != nil {
 		return nil, err
 	}
@@ -91,7 +92,12 @@ func (q *Queries) ReleaseTags(ctx context.Context, releaseID uuid.UUID) ([]Relea
 	var items []ReleaseTagsRow
 	for rows.Next() {
 		var i ReleaseTagsRow
-		if err := rows.Scan(&i.ID, &i.Name, &i.Source); err != nil {
+		if err := rows.Scan(
+			&i.ReleaseID,
+			&i.ID,
+			&i.Name,
+			&i.Source,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

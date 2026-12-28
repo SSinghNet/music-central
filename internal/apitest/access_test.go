@@ -181,6 +181,7 @@ func TestUnknownIDsAreNotFound(t *testing.T) {
 		{"GET", "/v1/releases/" + absentID + "/reviews", nil},
 		{"PUT", "/v1/releases/" + absentID + "/review", object{"score": 1}},
 		{"DELETE", "/v1/releases/" + absentID + "/review", nil},
+		{"GET", "/v1/reviews/" + absentID, nil},
 		{"GET", "/v1/artists/" + absentID, nil},
 		{"GET", "/v1/artists/" + absentID + "/releases", nil},
 		{"GET", "/v1/tags/" + absentID, nil},

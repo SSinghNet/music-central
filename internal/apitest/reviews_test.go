@@ -93,6 +93,34 @@ func TestListReviews(t *testing.T) {
 	equal(t, "newest first", api.Keys(texts(mine, "release.id")), []string{"blue", "ok-computer", "to-pimp-a-butterfly", "not-like-us"})
 }
 
+func TestGetReview(t *testing.T) {
+	t.Parallel()
+	api := Start(t, nil)
+	token := api.Login("casey")
+	release := "/v1/releases/" + api.Release("blue")
+	written := api.Expect(200, "PUT", release+"/review", token, object{"score": 72, "text_markdown": "# Héllo 🎧\n\n- *one*"})
+	path := "/v1/reviews/" + written.Text("review.id")
+	review := api.Expect(200, "GET", path, "", nil)
+	for field, want := range map[string]any{
+		"review.score": 72, "review.text_markdown": "# Héllo 🎧\n\n- *one*", "review.user.username": "casey",
+		"review.release.id": api.Release("blue"), "review.release.title": "Blue",
+	} {
+		equal(t, field, review.Get(field), want)
+	}
+	listed := func() any { return api.Items(release+"/reviews", "reviews", "")[0].Body }
+	equal(t, "review", review.Get("review"), listed())
+
+	api.Expect(200, "PATCH", "/v1/admin/users/"+api.User("casey"), api.Login("admin"), object{"disabled": true})
+	equal(t, "review by a disabled user", api.Expect(200, "GET", path, "", nil).Get("review"), listed())
+	api.Expect(200, "PATCH", "/v1/admin/users/"+api.User("casey"), api.Login("admin"), object{"disabled": false})
+
+	api.Expect(200, "DELETE", release+"/review", api.Login("casey"), nil)
+	missing := api.ExpectError(notFound, "", "GET", path, "", nil)
+	equal(t, "message for a deleted review", missing.Text("message"), "review not found")
+	api.ExpectError(notFound, "", "GET", "/v1/reviews/"+absentID, "", nil)
+	api.ExpectError(invalidArgument, "id", "GET", "/v1/reviews/not-an-id", "", nil)
+}
+
 func TestConcurrentReviewsKeepOne(t *testing.T) {
 	t.Parallel()
 	api := Start(t, nil)

@@ -233,7 +233,7 @@ func (h *harness) reviews() []db.Review {
 
 func (h *harness) tags(release uuid.UUID) map[string]string {
 	h.t.Helper()
-	rows, err := h.queries.ReleaseTags(h.t.Context(), release)
+	rows, err := h.queries.ReleaseTags(h.t.Context(), []uuid.UUID{release})
 	if err != nil {
 		h.t.Fatal(err)
 	}
