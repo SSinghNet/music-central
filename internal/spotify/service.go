@@ -37,7 +37,7 @@ const (
 
 var (
 	errNotSetUp  = status.Error(codes.Unimplemented, "Spotify is not set up on this server")
-	errNotLinked = status.Error(codes.FailedPrecondition, "Spotify is not linked, or the link has ended; link it again")
+	errNotLinked = notLinked()
 )
 
 type Service struct {
@@ -307,6 +307,15 @@ func matchRequest(req *pb.AddSpotifyReleaseRequest) (*metadatav1.MatchReleaseReq
 	}
 	_, err = api.DateText("release_date", req.GetReleaseDate())
 	return match, err
+}
+
+func notLinked() error {
+	st := status.New(codes.FailedPrecondition, "Spotify is not linked, or the link has ended; link it again")
+	detailed, err := st.WithDetails(&errdetails.ErrorInfo{Reason: "SPOTIFY_NOT_LINKED", Domain: "music-central"})
+	if err != nil {
+		return st.Err()
+	}
+	return detailed.Err()
 }
 
 func publicError(err error) error {

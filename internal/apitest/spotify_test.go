@@ -119,11 +119,20 @@ func (a *API) linkSpotify(token string) {
 	a.Expect(200, "POST", "/v1/me/spotify/link/complete", token, object{"code": "good", "state": a.spotifyState(token)})
 }
 
+func (a *API) expectSpotifyNotLinked(method, path, token string, body any) {
+	a.t.Helper()
+	resp := a.ExpectError(failedCondition, "", method, path, token, body)
+	equal(a.t, "message", resp.Text("message"), "Spotify is not linked, or the link has ended; link it again")
+	equal(a.t, "details", resp.Get("details"), []any{object{
+		"@type": "type.googleapis.com/google.rpc.ErrorInfo", "reason": "SPOTIFY_NOT_LINKED", "domain": "music-central", "metadata": object{},
+	}})
+}
+
 func TestSpotifyLinkAndPlays(t *testing.T) {
 	t.Parallel()
 	api, fake := startSpotify(t, nil)
 	token := api.Login("avery")
-	api.ExpectError(failedCondition, "", "GET", "/v1/me/spotify/plays", token, nil)
+	api.expectSpotifyNotLinked("GET", "/v1/me/spotify/plays", token, nil)
 	equal(t, "linked", api.Expect(200, "GET", "/v1/me/spotify", token, nil).Get("linked"), false)
 	api.linkSpotify(token)
 	equal(t, "exchange redirect", fake.forms[0].Get("redirect_uri"), "http://127.0.0.1:8000/callback")
@@ -155,13 +164,13 @@ func TestSpotifyLinkAndPlays(t *testing.T) {
 		}
 	}
 	other := api.Login("blake")
-	api.ExpectError(failedCondition, "", "GET", "/v1/me/spotify/plays", other, nil)
+	api.expectSpotifyNotLinked("GET", "/v1/me/spotify/plays", other, nil)
 
 	for range 2 {
 		api.Expect(200, "DELETE", "/v1/me/spotify", token, nil)
 	}
 	equal(t, "links left", databasetest.Count(t, api.Pool, "spotify_links"), 0)
-	api.ExpectError(failedCondition, "", "GET", "/v1/me/spotify/plays", token, nil)
+	api.expectSpotifyNotLinked("GET", "/v1/me/spotify/plays", token, nil)
 }
 
 func TestSpotifyShowsOnlyTracks(t *testing.T) {
@@ -241,6 +250,7 @@ func TestSpotifyFailures(t *testing.T) {
 				t.Errorf("error = %s", resp.Raw)
 			}
 			equal(t, "linked", api.Expect(200, "GET", "/v1/me/spotify", token, nil).Get("linked"), test.stillLinks)
+			equal(t, "error says that Spotify is not linked", strings.Contains(resp.Raw, "SPOTIFY_NOT_LINKED"), !test.stillLinks)
 			if test.want == 429 {
 				calls := fake.calls
 				api.Expect(429, "GET", "/v1/me/spotify/plays", token, nil)
@@ -256,7 +266,7 @@ func TestAddSpotifyRelease(t *testing.T) {
 	api, _ := startSpotify(t, metadata)
 	token := api.Login("avery")
 	pick := object{"title": "Loveless", "artists": []string{"My Bloody Valentine"}, "type": "RELEASE_TYPE_ALBUM", "release_date": object{"year": 1991}}
-	api.ExpectError(failedCondition, "", "POST", "/v1/me/spotify/releases", token, pick)
+	api.expectSpotifyNotLinked("POST", "/v1/me/spotify/releases", token, pick)
 	api.linkSpotify(token)
 	api.ExpectError(notFound, "", "POST", "/v1/me/spotify/releases", token, pick)
 	metadata.match = &metadatav1.ReleaseMatch{Release: &metadatav1.ReleaseSummary{Id: adminNewGroup}}

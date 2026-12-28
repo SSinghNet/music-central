@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -93,7 +94,18 @@ func NewGateway(ctx context.Context, conn *grpc.ClientConn) (http.Handler, error
 			return nil, err
 		}
 	}
-	return http.MaxBytesHandler(mux, maxRequestBytes), nil
+	return keepPrivateOutOfCaches(http.MaxBytesHandler(mux, maxRequestBytes)), nil
+}
+
+func keepPrivateOutOfCaches(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		for _, private := range []string{"/v1/auth/", "/v1/me/", "/v1/admin/"} {
+			if strings.HasPrefix(r.URL.Path+"/", private) {
+				w.Header().Set("Cache-Control", "no-store")
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func outgoingHeader(key string) (string, bool) {
