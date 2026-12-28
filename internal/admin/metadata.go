@@ -27,11 +27,11 @@ func (s *Service) SearchMetadata(ctx context.Context, req *pb.SearchMetadataRequ
 	if err != nil {
 		return nil, err
 	}
-	page, err := api.ParsePage(req.GetPageSize(), "")
+	limit, err := api.PageLimit(req.GetPageSize())
 	if err != nil {
 		return nil, err
 	}
-	found, err := s.metadata.Search(ctx, &metadatav1.SearchRequest{Query: query, PageSize: page.Limit, PageToken: req.GetPageToken()})
+	found, err := s.metadata.Search(ctx, &metadatav1.SearchRequest{Query: query, PageSize: limit, PageToken: req.GetPageToken()})
 	if err != nil {
 		return nil, resolve.PublicError(err)
 	}

@@ -16,6 +16,7 @@ import (
 	"github.com/SSinghNet/music-central/internal/database/db"
 	"github.com/SSinghNet/music-central/internal/images"
 	"github.com/SSinghNet/music-central/internal/priority"
+	"github.com/SSinghNet/music-central/internal/store"
 )
 
 func (w *Worker) DescribeOneArtist(ctx context.Context) (bool, error) {
@@ -48,7 +49,7 @@ func saveArtistDetails(ctx context.Context, q *db.Queries, id uuid.UUID, savedNa
 	}
 	complete := !slices.Contains(artist.GetUnavailableSources(), metadatav1.Source_SOURCE_WIKIPEDIA)
 	if err := q.SetArtistDetails(ctx, db.SetArtistDetailsParams{
-		ID: id, Name: cmp.Or(artist.GetName(), savedName), SortName: artist.GetSortName(), Disambiguation: artist.GetDisambiguation(),
+		ID: id, Name: cmp.Or(artist.GetName(), savedName), SortName: artist.GetSortName(), Type: store.ArtistTypeName(artist.GetType()), Disambiguation: artist.GetDisambiguation(),
 		Country: artist.GetCountry(), BeginDate: begin, EndDate: end, Ended: artist.GetEnded(),
 		BioText: artist.GetBio().GetText(), BioSourceUrl: artist.GetBio().GetSourceUrl(), BioLicense: artist.GetBio().GetLicense(),
 		Complete: complete,

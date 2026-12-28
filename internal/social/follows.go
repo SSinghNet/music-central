@@ -90,16 +90,15 @@ func (s *Service) ListFollowers(ctx context.Context, req *pb.ListFollowersReques
 }
 
 func (s *Service) listUsers(ctx context.Context, req interface {
+	api.PageRequest
 	GetUserId() string
-	GetPageSize() int32
-	GetPageToken() string
 }, find func(uuid.UUID, api.Page) (api.Listing[uuid.UUID], error)) ([]*pb.UserSummary, api.Listing[uuid.UUID], error) {
 	none := api.Listing[uuid.UUID]{}
 	id, err := s.existingUser(ctx, req.GetUserId())
 	if err != nil {
 		return nil, none, err
 	}
-	page, err := api.ParsePage(req.GetPageSize(), req.GetPageToken())
+	page, err := api.ParsePage(req)
 	if err != nil {
 		return nil, none, err
 	}

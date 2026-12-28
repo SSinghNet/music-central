@@ -20,7 +20,7 @@ const (
 )
 
 func (s *Service) ListUserLists(ctx context.Context, req *pb.ListUserListsRequest) (*pb.ListUserListsResponse, error) {
-	id, page, err := s.userPage(ctx, req.GetUserId(), req.GetPageSize(), req.GetPageToken())
+	id, page, err := s.userPage(ctx, req)
 	if err != nil {
 		return nil, err
 	}
@@ -42,7 +42,7 @@ func (s *Service) ListMyLists(ctx context.Context, req *pb.ListMyListsRequest) (
 	if err != nil {
 		return nil, err
 	}
-	page, err := api.ParsePage(req.GetPageSize(), req.GetPageToken())
+	page, err := api.ParsePage(req)
 	if err != nil {
 		return nil, err
 	}
@@ -164,7 +164,7 @@ func (s *Service) ListListItems(ctx context.Context, req *pb.ListListItemsReques
 	if err != nil {
 		return nil, err
 	}
-	page, err := api.ParsePage(req.GetPageSize(), req.GetPageToken())
+	page, err := api.ParsePage(req)
 	if err != nil {
 		return nil, err
 	}

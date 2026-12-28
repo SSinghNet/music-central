@@ -58,7 +58,7 @@ func (s *Service) ListPendingItems(ctx context.Context, req *pb.ListPendingItems
 	if filter.Patterns, err = store.SearchPatterns(ctx, s.queries, query); err != nil {
 		return nil, err
 	}
-	page, err := api.ParsePage(req.GetPageSize(), req.GetPageToken())
+	page, err := api.ParsePage(req)
 	if err != nil {
 		return nil, err
 	}

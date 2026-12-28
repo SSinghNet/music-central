@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	centralv1 "github.com/SSinghNet/music-contracts/gen/go/music/central/v1"
 	metadatav1 "github.com/SSinghNet/music-contracts/gen/go/music/metadata/v1"
 	"github.com/google/uuid"
 
@@ -39,7 +40,7 @@ func TestArtistDetailsAreFetchedOnceForCreditedArtists(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if artist.GetName() != "Canonical Name" || artist.GetSortName() != "Name, Canonical" || artist.GetCountry() != "GB" || artist.GetBeginDate().GetYear() != 1985 ||
+	if artist.GetName() != "Canonical Name" || artist.GetSortName() != "Name, Canonical" || artist.GetType() != centralv1.ArtistType_ARTIST_TYPE_GROUP || artist.GetCountry() != "GB" || artist.GetBeginDate().GetYear() != 1985 ||
 		artist.GetBio().GetText() != "A band." || artist.GetBio().GetLicense() == "" || len(artist.GetLinks()) != 1 || credits[0].Name != "Credited Name" {
 		t.Errorf("artist = %v, credit = %+v", artist, credits[0])
 	}

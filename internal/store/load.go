@@ -125,7 +125,7 @@ func (v View) Artist(ctx context.Context, q *db.Queries, id uuid.UUID) (*central
 		return nil, err
 	}
 	artist := &centralv1.Artist{
-		Id: id.String(), Name: row.Name, SortName: row.SortName, Disambiguation: row.Disambiguation, Country: row.Country,
+		Id: id.String(), Name: row.Name, SortName: row.SortName, Type: ArtistType(row.Type), Disambiguation: row.Disambiguation, Country: row.Country,
 		BeginDate: api.Date(row.BeginDate), EndDate: api.Date(row.EndDate), Ended: row.Ended,
 		Bio: SourcedText(row.BioText, row.BioSourceUrl, row.BioLicense), MusicbrainzId: row.MusicbrainzID.String(),
 	}
@@ -145,7 +145,13 @@ func (v View) Artists(ctx context.Context, q *db.Queries, ids []uuid.UUID) ([]*c
 	rows, err := q.ArtistsByID(ctx, ids)
 	artists := map[uuid.UUID]*centralv1.ArtistSummary{}
 	for _, row := range rows {
-		artists[row.ID] = &centralv1.ArtistSummary{Id: row.ID.String(), Name: row.Name, Disambiguation: row.Disambiguation, ImageUrl: v.ImageURL(row.ImageKey)}
+		artist := &centralv1.ArtistSummary{Id: row.ID.String(), Name: row.Name, Disambiguation: row.Disambiguation, ImageUrl: v.ImageURL(row.ImageKey)}
+		if row.ImageKey != "" {
+			artist.ImageCredit = &centralv1.ImageCredit{
+				Author: row.ImageAuthor, License: row.ImageLicense, LicenseUrl: row.ImageLicenseUrl, SourceUrl: row.ImagePageUrl,
+			}
+		}
+		artists[row.ID] = artist
 	}
 	return inOrder(ids, artists), err
 }

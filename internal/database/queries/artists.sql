@@ -8,7 +8,7 @@ RETURNING id;
 SELECT EXISTS (SELECT 1 FROM artists WHERE id = @id);
 
 -- name: GetArtist :one
-SELECT musicbrainz_id, name, sort_name, disambiguation, country, coalesce(begin_date::text, '')::text AS begin_date, coalesce(end_date::text, '')::text AS end_date,
+SELECT musicbrainz_id, name, sort_name, type, disambiguation, country, coalesce(begin_date::text, '')::text AS begin_date, coalesce(end_date::text, '')::text AS end_date,
        ended, bio_text, bio_source_url, bio_license,
        image_key, image_author, image_license, image_license_url, image_page_url
 FROM artists
@@ -18,7 +18,9 @@ WHERE id = @id;
 SELECT type, url FROM artist_links WHERE artist_id = @artist_id ORDER BY position;
 
 -- name: ArtistsByID :many
-SELECT id, name, disambiguation, image_key FROM artists WHERE id = ANY(@ids::uuid[]);
+SELECT id, name, disambiguation, image_key, image_author, image_license, image_license_url, image_page_url
+FROM artists
+WHERE id = ANY(@ids::uuid[]);
 
 -- name: ListArtistIDs :many
 SELECT artists.id, (count(*) OVER ())::integer AS total

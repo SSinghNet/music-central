@@ -59,6 +59,23 @@ func TestPagingVisitsEveryRowOnce(t *testing.T) {
 			equal(t, "rows with no page_size", texts(api.Items(endpoint.path, endpoint.key, admin), endpoint.id), firstPage)
 			equal(t, "rows with page_size over 100", texts(api.Items(with(endpoint.path, "page_size", "2147483647"), endpoint.key, admin), endpoint.id), whole)
 
+			for _, size := range []int{2, 3} {
+				var numbered []string
+				for number := 1; len(numbered) < len(whole); number++ {
+					rows := texts(api.Items(with(endpoint.path, "page_size", fmt.Sprint(size), "page", fmt.Sprint(number)), endpoint.key, admin), endpoint.id)
+					if len(rows) == 0 {
+						break
+					}
+					numbered = append(numbered, rows...)
+				}
+				equal(t, fmt.Sprintf("rows by page number with page_size %d", size), numbered, whole)
+			}
+			equal(t, "rows on page 0", texts(api.Items(with(endpoint.path, "page", "0"), endpoint.key, admin), endpoint.id), firstPage)
+			equal(t, "rows on a page beyond the end", len(api.Items(with(endpoint.path, "page", "1000"), endpoint.key, admin)), 0)
+			for _, query := range [][]string{{"page", "-1"}, {"page", "2147483647"}, {"page", "2", "page_token", pageToken("1")}} {
+				api.ExpectError(invalidArgument, "page", "GET", with(endpoint.path, query...), admin, nil)
+			}
+
 			beyond := api.Expect(200, "GET", with(endpoint.path, "page_token", pageToken("1000")), admin, nil)
 			if beyond.Len(endpoint.key) != 0 || beyond.Get(endpoint.key) == nil || beyond.Text("next_page_token") != "" {
 				t.Errorf("a page beyond the end = %s", beyond.Raw)
