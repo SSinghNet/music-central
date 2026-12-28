@@ -7,6 +7,7 @@ import (
 	"time"
 
 	centralv1 "github.com/SSinghNet/music-contracts/gen/go/music/central/v1"
+	"github.com/google/uuid"
 	"google.golang.org/genproto/googleapis/api/annotations"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -84,7 +85,7 @@ func TestEveryOperationChecksAccess(t *testing.T) {
 		t.Fatal(err)
 	}
 	sign := func(user string, at time.Time) string {
-		token, _, err := signer.Sign(api.Data.Users[user], at)
+		token, _, err := signer.Sign(api.Data.Users[user], uuid.New(), at)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -200,6 +201,12 @@ func TestUnknownIDsAreNotFound(t *testing.T) {
 		{"PATCH", "/v1/lists/" + absentID + "/items/" + absentID, object{"position": 1}},
 		{"DELETE", "/v1/lists/" + absentID + "/items/" + absentID, nil},
 		{"PATCH", "/v1/admin/users/" + absentID, object{"display_name": "x"}},
+		{"GET", "/v1/admin/users/" + absentID, nil},
+		{"DELETE", "/v1/admin/users/" + absentID + "/login-block", nil},
+		{"PATCH", "/v1/admin/artists/" + absentID, object{"name": "x"}},
+		{"DELETE", "/v1/admin/releases/" + absentID, nil},
+		{"POST", "/v1/admin/pending/" + absentID + "/restore", object{}},
+		{"DELETE", "/v1/me/sessions/" + absentID, nil},
 		{"DELETE", "/v1/admin/reviews/" + absentID, nil},
 		{"GET", "/v1/nothing-here", nil},
 	} {

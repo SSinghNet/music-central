@@ -110,7 +110,7 @@ SELECT id, source, object_key, shown, created_at FROM covers WHERE id = @id;
 DELETE FROM covers WHERE id = @id AND release_id = @release_id RETURNING object_key;
 
 -- name: LockArtistImage :one
-SELECT image_key, image_source_url FROM artists WHERE id = @id FOR UPDATE;
+SELECT image_key, image_source_url, ('image' = ANY(edited_fields))::boolean AS image_edited FROM artists WHERE id = @id FOR UPDATE;
 
 -- name: ReplaceArtistImageSource :exec
 UPDATE artists
@@ -144,3 +144,17 @@ SET picture_key = @picture_key
 FROM (SELECT users.id, users.picture_key FROM users WHERE users.id = @id FOR UPDATE) AS previous
 WHERE users.id = previous.id
 RETURNING previous.picture_key;
+
+-- name: SetArtistImageByHand :exec
+UPDATE artists
+SET image_key = @image_key, image_source_url = '', image_due_at = NULL,
+    image_author = @image_author, image_license = @image_license, image_license_url = @image_license_url, image_page_url = @image_page_url,
+    edited_fields = ARRAY(SELECT DISTINCT field FROM unnest(edited_fields || 'image'::text) AS field ORDER BY field)
+WHERE id = @id;
+
+-- name: PutEveryReleaseCoverUnused :exec
+INSERT INTO unused_images (object_key, delete_after)
+SELECT covers.object_key, now()
+FROM covers
+WHERE covers.release_id = @release_id
+ON CONFLICT (object_key) DO NOTHING;

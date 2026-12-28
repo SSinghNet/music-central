@@ -293,18 +293,19 @@ func (q *Queries) ListCovers(ctx context.Context, releaseID uuid.UUID) ([]ListCo
 }
 
 const lockArtistImage = `-- name: LockArtistImage :one
-SELECT image_key, image_source_url FROM artists WHERE id = $1 FOR UPDATE
+SELECT image_key, image_source_url, ('image' = ANY(edited_fields))::boolean AS image_edited FROM artists WHERE id = $1 FOR UPDATE
 `
 
 type LockArtistImageRow struct {
 	ImageKey       string
 	ImageSourceUrl string
+	ImageEdited    bool
 }
 
 func (q *Queries) LockArtistImage(ctx context.Context, id uuid.UUID) (LockArtistImageRow, error) {
 	row := q.db.QueryRow(ctx, lockArtistImage, id)
 	var i LockArtistImageRow
-	err := row.Scan(&i.ImageKey, &i.ImageSourceUrl)
+	err := row.Scan(&i.ImageKey, &i.ImageSourceUrl, &i.ImageEdited)
 	return i, err
 }
 
@@ -348,6 +349,19 @@ type ParkMissingCoverParams struct {
 
 func (q *Queries) ParkMissingCover(ctx context.Context, arg ParkMissingCoverParams) error {
 	_, err := q.db.Exec(ctx, parkMissingCover, arg.ID, arg.ReleaseID, arg.DelaySeconds)
+	return err
+}
+
+const putEveryReleaseCoverUnused = `-- name: PutEveryReleaseCoverUnused :exec
+INSERT INTO unused_images (object_key, delete_after)
+SELECT covers.object_key, now()
+FROM covers
+WHERE covers.release_id = $1
+ON CONFLICT (object_key) DO NOTHING
+`
+
+func (q *Queries) PutEveryReleaseCoverUnused(ctx context.Context, releaseID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, putEveryReleaseCoverUnused, releaseID)
 	return err
 }
 
@@ -437,6 +451,35 @@ func (q *Queries) SetArtistImage(ctx context.Context, arg SetArtistImageParams) 
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const setArtistImageByHand = `-- name: SetArtistImageByHand :exec
+UPDATE artists
+SET image_key = $1, image_source_url = '', image_due_at = NULL,
+    image_author = $2, image_license = $3, image_license_url = $4, image_page_url = $5,
+    edited_fields = ARRAY(SELECT DISTINCT field FROM unnest(edited_fields || 'image'::text) AS field ORDER BY field)
+WHERE id = $6
+`
+
+type SetArtistImageByHandParams struct {
+	ImageKey        string
+	ImageAuthor     string
+	ImageLicense    string
+	ImageLicenseUrl string
+	ImagePageUrl    string
+	ID              uuid.UUID
+}
+
+func (q *Queries) SetArtistImageByHand(ctx context.Context, arg SetArtistImageByHandParams) error {
+	_, err := q.db.Exec(ctx, setArtistImageByHand,
+		arg.ImageKey,
+		arg.ImageAuthor,
+		arg.ImageLicense,
+		arg.ImageLicenseUrl,
+		arg.ImagePageUrl,
+		arg.ID,
+	)
+	return err
 }
 
 const setCoverArtURL = `-- name: SetCoverArtURL :exec

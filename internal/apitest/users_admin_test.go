@@ -173,3 +173,35 @@ func TestAdminDeletesAReview(t *testing.T) {
 	equal(t, "reviews", texts(api.Items(reviews, "reviews", ""), "id"), texts(before[1:], "id"))
 	api.ExpectError(notFound, "", "DELETE", path, admin, nil)
 }
+
+func TestAdminFindsUsers(t *testing.T) {
+	t.Parallel()
+	api := Start(t, nil)
+	admin := api.Login("admin")
+	api.Expect(200, "POST", "/v1/admin/users", admin, object{"username": "sam_1", "password": Password, "display_name": "Björk Samson"})
+	for query, want := range map[string][]string{
+		"": {"admin", "avery", "blake", "casey", "drew", "robin", "sam_1"}, "AVE": {"avery"}, "bjork": {"sam_1"}, "sam bjo": {"sam_1"},
+		"_": {"sam_1"}, "%": {}, "nobody": {}, "  ": {"admin", "avery", "blake", "casey", "drew", "robin", "sam_1"},
+	} {
+		found := api.Expect(200, "GET", with("/v1/admin/users", "q", query), admin, nil)
+		equal(t, "users for "+query, texts(items(found, "users"), "profile.username"), want)
+		equal(t, "total for "+query, found.Get("total_size"), len(want))
+	}
+	api.ExpectError(invalidArgument, "q", "GET", with("/v1/admin/users", "q", strings.Repeat("x", 201)), admin, nil)
+	api.ExpectError(invalidArgument, "q", "GET", "/v1/admin/users?q=a%00", admin, nil)
+}
+
+func TestAdminReadsAndEditsOneUser(t *testing.T) {
+	t.Parallel()
+	api := Start(t, nil)
+	admin, path := api.Login("admin"), "/v1/admin/users/"+api.User("robin")
+	got := api.Expect(200, "GET", path, admin, nil)
+	equal(t, "username", got.Text("user.profile.username"), "robin")
+	equal(t, "disabled", got.Get("user.disabled"), true)
+	equal(t, "blocked until", got.Get("user.login_blocked_until"), nil)
+	equal(t, "bio", api.Expect(200, "PATCH", path, admin, object{"bio": " Hello "}).Text("user.profile.bio"), "Hello")
+	equal(t, "bio after another change", api.Expect(200, "PATCH", path, admin, object{"display_name": "Rob"}).Text("user.profile.bio"), "Hello")
+	equal(t, "cleared bio", api.Expect(200, "PATCH", path, admin, object{"bio": ""}).Text("user.profile.bio"), "")
+	api.ExpectError(invalidArgument, "bio", "PATCH", path, admin, object{"bio": strings.Repeat("x", 2001)})
+	api.Expect(501, "DELETE", path+"/picture", admin, nil)
+}

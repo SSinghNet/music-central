@@ -223,7 +223,7 @@ func (w *Worker) FetchOneArtistImage(ctx context.Context) (bool, error) {
 
 func SetArtistImageSource(ctx context.Context, q *db.Queries, id uuid.UUID, artist *metadatav1.Artist) error {
 	current, err := q.LockArtistImage(ctx, id)
-	if err != nil || current.ImageSourceUrl == artist.GetImageUrl() {
+	if err != nil || current.ImageEdited || current.ImageSourceUrl == artist.GetImageUrl() {
 		return err
 	}
 	if err := Discard(ctx, q, current.ImageKey); err != nil {

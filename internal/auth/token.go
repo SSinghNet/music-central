@@ -34,25 +34,39 @@ func (s *Signer) DeriveKey(purpose string) ([]byte, error) {
 	return hkdf.Key(sha256.New, s.secret, nil, issuer+" "+purpose, sha256.Size)
 }
 
-func (s *Signer) Sign(userID uuid.UUID, now time.Time) (string, time.Time, error) {
+type claims struct {
+	jwt.RegisteredClaims
+	SessionID string `json:"sid,omitempty"`
+}
+
+func (s *Signer) Sign(userID, sessionID uuid.UUID, now time.Time) (string, time.Time, error) {
 	expires := now.Add(AccessTokenLifetime)
-	token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.RegisteredClaims{
-		Issuer:    issuer,
-		Subject:   userID.String(),
-		IssuedAt:  jwt.NewNumericDate(now),
-		ExpiresAt: jwt.NewNumericDate(expires),
+	token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims{
+		RegisteredClaims: jwt.RegisteredClaims{
+			Issuer:    issuer,
+			Subject:   userID.String(),
+			IssuedAt:  jwt.NewNumericDate(now),
+			ExpiresAt: jwt.NewNumericDate(expires),
+		},
+		SessionID: sessionID.String(),
 	}).SignedString(s.secret)
 	return token, expires, err
 }
 
-func (s *Signer) Verify(token string) (uuid.UUID, error) {
-	var claims jwt.RegisteredClaims
-	_, err := jwt.ParseWithClaims(token, &claims, func(*jwt.Token) (any, error) { return s.secret, nil },
+func (s *Signer) Verify(token string) (userID, sessionID uuid.UUID, err error) {
+	var found claims
+	_, err = jwt.ParseWithClaims(token, &found, func(*jwt.Token) (any, error) { return s.secret, nil },
 		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}), jwt.WithIssuer(issuer), jwt.WithExpirationRequired())
 	if err != nil {
-		return uuid.Nil, err
+		return uuid.Nil, uuid.Nil, err
 	}
-	return uuid.Parse(claims.Subject)
+	if found.SessionID != "" {
+		if sessionID, err = uuid.Parse(found.SessionID); err != nil {
+			return uuid.Nil, uuid.Nil, err
+		}
+	}
+	userID, err = uuid.Parse(found.Subject)
+	return userID, sessionID, err
 }
 
 func NewRefreshToken() string { return rand.Text() + rand.Text() }

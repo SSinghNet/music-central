@@ -32,3 +32,21 @@ DELETE FROM refresh_tokens WHERE user_id = @user_id;
 
 -- name: DeleteExpiredRefreshTokens :exec
 DELETE FROM refresh_tokens WHERE user_id = @user_id AND expires_at < now();
+
+-- name: ListSessions :many
+SELECT session_id, max(created_at)::timestamptz AS last_used_at, (count(*) OVER ())::integer AS total
+FROM refresh_tokens
+WHERE user_id = @user_id
+GROUP BY session_id
+HAVING bool_or(used_at IS NULL AND expires_at > now())
+ORDER BY last_used_at DESC, session_id DESC
+LIMIT @row_limit OFFSET @row_offset;
+
+-- name: DeleteUserSession :execrows
+DELETE FROM refresh_tokens WHERE user_id = @user_id AND session_id = @session_id;
+
+-- name: DeleteOtherSessions :one
+WITH ended AS (
+    DELETE FROM refresh_tokens WHERE user_id = @user_id AND session_id <> @session_id RETURNING session_id, used_at, expires_at
+)
+SELECT count(DISTINCT session_id) FILTER (WHERE used_at IS NULL AND expires_at > now())::integer FROM ended;

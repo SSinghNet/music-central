@@ -2,7 +2,6 @@ package catalog
 
 import (
 	"context"
-	"strings"
 
 	pb "github.com/SSinghNet/music-contracts/gen/go/music/central/v1"
 	"github.com/google/uuid"
@@ -173,8 +172,12 @@ func (s *Service) ListTags(ctx context.Context, req *pb.ListTagsRequest) (*pb.Li
 	if err != nil {
 		return nil, err
 	}
+	if _, known := pb.TagSort_name[int32(req.GetSort())]; !known {
+		return nil, api.Invalid("sort", "is unknown")
+	}
+	mostReleases := req.GetSort() == pb.TagSort_TAG_SORT_MOST_RELEASES
 	found, err := api.ListIDs(page, func(limit, offset int32) ([]db.ListTagIDsRow, error) {
-		return s.queries.ListTagIDs(ctx, db.ListTagIDsParams{RowLimit: limit, RowOffset: offset})
+		return s.queries.ListTagIDs(ctx, db.ListTagIDsParams{MostReleases: mostReleases, RowLimit: limit, RowOffset: offset})
 	})
 	if err != nil {
 		return nil, err
@@ -217,12 +220,9 @@ func (s *Service) Search(ctx context.Context, req *pb.SearchRequest) (*pb.Search
 		}
 		wanted[t] = true
 	}
-	patterns, err := s.queries.SearchWords(ctx, strings.Fields(query))
+	patterns, err := store.SearchPatterns(ctx, s.queries, query)
 	if err != nil {
 		return nil, err
-	}
-	for i, word := range patterns {
-		patterns[i] = "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(word) + "%"
 	}
 
 	params := func(limit, offset int32) db.SearchReleaseIDsParams {

@@ -49,7 +49,14 @@ func (s *Service) AddCover(ctx context.Context, req *pb.AddCoverRequest) (*pb.Ad
 	if err != nil {
 		return nil, err
 	}
-	key, err := s.saveCover(ctx, user.ID, req)
+	var source imageSource
+	switch image := req.GetImage().(type) {
+	case *pb.AddCoverRequest_UploadId:
+		source.uploadID = &image.UploadId
+	case *pb.AddCoverRequest_Url:
+		source.url = &image.Url
+	}
+	key, err := s.saveImage(ctx, images.Cover, user.ID, source)
 	if err != nil {
 		return nil, err
 	}
@@ -68,24 +75,26 @@ func (s *Service) AddCover(ctx context.Context, req *pb.AddCoverRequest) (*pb.Ad
 	return &pb.AddCoverResponse{Cover: s.coverMessage(cover)}, nil
 }
 
-func (s *Service) saveCover(ctx context.Context, userID uuid.UUID, req *pb.AddCoverRequest) (string, error) {
-	switch image := req.GetImage().(type) {
-	case *pb.AddCoverRequest_UploadId:
-		uploadID, err := api.ParseID("upload_id", image.UploadId)
+type imageSource struct{ uploadID, url *string }
+
+func (s *Service) saveImage(ctx context.Context, kind images.Kind, userID uuid.UUID, source imageSource) (string, error) {
+	switch {
+	case source.uploadID != nil:
+		uploadID, err := api.ParseID("upload_id", *source.uploadID)
 		if err != nil {
 			return "", err
 		}
-		key, err := s.images.SaveUpload(ctx, images.Cover, userID, uploadID)
+		key, err := s.images.SaveUpload(ctx, kind, userID, uploadID)
 		return key, images.Explain("upload_id", err)
-	case *pb.AddCoverRequest_Url:
-		address, err := api.Text("url", image.Url, 1, longestURL)
+	case source.url != nil:
+		address, err := api.Text("url", *source.url, 1, longestURL)
 		if err != nil {
 			return "", err
 		}
 		if err := images.CheckURL(address); err != nil {
 			return "", api.Invalid("url", "%v", err)
 		}
-		key, err := s.images.SaveURL(ctx, images.Cover, address)
+		key, err := s.images.SaveURL(ctx, kind, address)
 		return key, images.Explain("url", err)
 	default:
 		return "", api.Invalid("image", "is required: give an upload_id or a url")

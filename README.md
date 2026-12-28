@@ -14,7 +14,7 @@ go run ./cmd/server
 
 HTTP listens on `PORT` (8082) and gRPC on `GRPC_PORT` (9091). Migrations run at startup. `GET /healthz` includes the database.
 
-After 10 failed logins, a username is blocked from logging in until 15 minutes after the first failure. Setting a new password for the user lifts the block.
+After 10 failed logins, a username is blocked from logging in until 15 minutes after the first failure. An admin can lift the block with `DELETE /v1/admin/users/{id}/login-block`, and setting a new password lifts it too.
 
 | Variable | Purpose |
 | --- | --- |
@@ -46,7 +46,17 @@ The web app sends `refresh_token_in_cookie: true` when it logs in. The refresh t
 
 1. `POST /v1/uploads` with the `content_type` (JPEG, PNG, WebP or GIF) and `size_bytes`, up to 20 MB.
 2. `PUT` the file to `upload_url` within 15 minutes, with the returned `headers`.
-3. Send the `upload_id` to `PUT /v1/me/picture` or `POST /v1/admin/releases/{id}/covers`.
+3. Send the `upload_id` to `PUT /v1/me/picture`, `POST /v1/admin/releases/{id}/covers` or `PUT /v1/admin/artists/{id}/image`.
+
+## Edit tracks
+
+`PATCH /v1/admin/releases/{id}` takes `media`, with one entry for each medium to change. An entry lists every track of its medium once, by its present `position`. The order of the list becomes the order of the tracks. `title` and `duration` are optional, and a duration of `0s` clears it.
+
+```json
+{"media": {"values": [{"position": 1, "tracks": [{"position": 2, "title": "Now first"}, {"position": 1, "duration": "185s"}]}]}}
+```
+
+Positions and printed numbers, such as `A1`, stay in place, and the tracks move between them.
 
 ## Test data
 

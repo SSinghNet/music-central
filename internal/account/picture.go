@@ -7,6 +7,7 @@ import (
 
 	pb "github.com/SSinghNet/music-contracts/gen/go/music/central/v1"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/SSinghNet/music-central/internal/api"
@@ -58,7 +59,7 @@ func (s *Service) SetPicture(ctx context.Context, req *pb.SetPictureRequest) (*p
 	if err != nil {
 		return nil, images.Explain("upload_id", err)
 	}
-	if err := s.replacePicture(ctx, user.ID, key); err != nil {
+	if err := replacePicture(ctx, s.pool, user.ID, key); err != nil {
 		return nil, err
 	}
 	profile, err := Profile(ctx, s.queries, s.view, user.ID)
@@ -76,11 +77,15 @@ func (s *Service) DeletePicture(ctx context.Context, _ *pb.DeletePictureRequest)
 	if s.images == nil {
 		return nil, images.ErrNotSetUp
 	}
-	return &pb.DeletePictureResponse{}, s.replacePicture(ctx, user.ID, "")
+	return &pb.DeletePictureResponse{}, replacePicture(ctx, s.pool, user.ID, "")
 }
 
-func (s *Service) replacePicture(ctx context.Context, userID uuid.UUID, key string) error {
-	return database.InTransaction(ctx, s.pool, func(q *db.Queries) error {
+func RemovePicture(ctx context.Context, pool *pgxpool.Pool, userID uuid.UUID) error {
+	return replacePicture(ctx, pool, userID, "")
+}
+
+func replacePicture(ctx context.Context, pool *pgxpool.Pool, userID uuid.UUID, key string) error {
+	return database.InTransaction(ctx, pool, func(q *db.Queries) error {
 		if key != "" {
 			if err := images.Use(ctx, q, key); err != nil {
 				return err
@@ -88,7 +93,7 @@ func (s *Service) replacePicture(ctx context.Context, userID uuid.UUID, key stri
 		}
 		previous, err := q.SetPicture(ctx, db.SetPictureParams{ID: userID, PictureKey: key})
 		if err != nil {
-			return err
+			return api.OrNotFound(err, "user")
 		}
 		return images.Discard(ctx, q, previous)
 	})

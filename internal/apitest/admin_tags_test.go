@@ -129,6 +129,9 @@ func TestAdminEndpointsNeedAnAdmin(t *testing.T) {
 		{"POST", "releases/" + release + "/metadata-diff/apply"}, {"PATCH", "releases/" + release}, {"POST", "releases/" + release + "/rematch"},
 		{"POST", "releases/" + release + "/tags"}, {"DELETE", "releases/" + release + "/tags/" + tag},
 		{"PATCH", "tags/" + tag}, {"DELETE", "tags/" + tag}, {"POST", "tags/" + tag + "/merge"}, {"GET", "ingest"},
+		{"POST", "pending/dismiss"}, {"POST", "pending/" + adminMissing + "/restore"}, {"DELETE", "releases/" + release},
+		{"PATCH", "artists/" + adminMissing}, {"PUT", "artists/" + adminMissing + "/image"}, {"DELETE", "artists/" + adminMissing + "/image"},
+		{"GET", "users/" + adminMissing}, {"DELETE", "users/" + adminMissing + "/picture"}, {"DELETE", "users/" + adminMissing + "/login-block"},
 	} {
 		a.Expect(401, endpoint.method, "/v1/admin/"+endpoint.path, "", nil)
 		a.Expect(403, endpoint.method, "/v1/admin/"+endpoint.path, user, nil)

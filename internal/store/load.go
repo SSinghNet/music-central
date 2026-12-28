@@ -12,6 +12,8 @@ import (
 	"github.com/SSinghNet/music-central/internal/database/db"
 )
 
+const mostListCovers = 4
+
 type View struct{ ImagesURL string }
 
 func (v View) ImageURL(key string) string {
@@ -167,11 +169,20 @@ func (v View) Lists(ctx context.Context, q *db.Queries, ids []uuid.UUID) ([]*cen
 	if err != nil {
 		return nil, err
 	}
+	covers, err := q.ListCoverKeys(ctx, db.ListCoverKeysParams{ListIds: ids, MostCovers: mostListCovers})
+	if err != nil {
+		return nil, err
+	}
 	lists := map[uuid.UUID]*centralv1.List{}
 	for _, row := range rows {
 		lists[row.ID] = &centralv1.List{
 			Id: row.ID.String(), User: users[row.UserID], Name: row.Name, Description: row.Description, ItemCount: row.ItemCount,
 			CreatedAt: timestamppb.New(row.CreatedAt), UpdatedAt: timestamppb.New(row.UpdatedAt),
+		}
+	}
+	for _, cover := range covers {
+		if address := v.ImageURL(cover.ObjectKey); address != "" && lists[cover.ListID] != nil {
+			lists[cover.ListID].CoverUrls = append(lists[cover.ListID].CoverUrls, address)
 		}
 	}
 	return inOrder(ids, lists), nil

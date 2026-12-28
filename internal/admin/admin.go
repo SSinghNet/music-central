@@ -44,11 +44,46 @@ func (s *Service) ListUsers(ctx context.Context, req *pb.ListUsersRequest) (*pb.
 	if err != nil {
 		return nil, err
 	}
-	users, found, err := account.Users(ctx, s.queries, s.view, page)
+	search, err := api.Text("q", req.GetQ(), 0, longestQuery)
+	if err != nil {
+		return nil, err
+	}
+	users, found, err := account.Users(ctx, s.queries, s.view, search, page)
 	if err != nil {
 		return nil, err
 	}
 	return &pb.ListUsersResponse{Users: users, NextPageToken: found.Next, TotalSize: found.Total}, nil
+}
+
+func (s *Service) GetUserAccount(ctx context.Context, req *pb.GetUserAccountRequest) (*pb.GetUserAccountResponse, error) {
+	id, err := api.ParseID("id", req.GetId())
+	if err != nil {
+		return nil, err
+	}
+	user, err := account.User(ctx, s.queries, s.view, id)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.GetUserAccountResponse{User: user}, nil
+}
+
+func (s *Service) DeleteUserPicture(ctx context.Context, req *pb.DeleteUserPictureRequest) (*pb.DeleteUserPictureResponse, error) {
+	if s.images == nil {
+		return nil, images.ErrNotSetUp
+	}
+	id, err := api.ParseID("id", req.GetId())
+	if err != nil {
+		return nil, err
+	}
+	return &pb.DeleteUserPictureResponse{}, account.RemovePicture(ctx, s.pool, id)
+}
+
+func (s *Service) LiftLoginBlock(ctx context.Context, req *pb.LiftLoginBlockRequest) (*pb.LiftLoginBlockResponse, error) {
+	id, err := api.ParseID("id", req.GetId())
+	if err != nil {
+		return nil, err
+	}
+	return &pb.LiftLoginBlockResponse{}, account.LiftLoginBlock(ctx, s.queries, id)
 }
 
 func (s *Service) CreateUser(ctx context.Context, req *pb.CreateUserRequest) (*pb.CreateUserResponse, error) {
@@ -76,7 +111,7 @@ func (s *Service) UpdateUser(ctx context.Context, req *pb.UpdateUserRequest) (*p
 		return nil, status.Error(codes.FailedPrecondition, "you cannot disable your own account")
 	}
 	if err := account.UpdateUser(ctx, s.pool, id, account.UserChange{
-		Username: req.Username, DisplayName: req.DisplayName, Password: req.Password, Disabled: req.Disabled,
+		Username: req.Username, DisplayName: req.DisplayName, Bio: req.Bio, Password: req.Password, Disabled: req.Disabled,
 	}); err != nil {
 		return nil, err
 	}

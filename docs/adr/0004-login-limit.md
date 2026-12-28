@@ -18,5 +18,5 @@ Nothing stopped someone from guessing passwords without end. Hosting is not chos
 
 ## Consequences
 
-- Someone can block another user from logging in by failing on purpose. Open sessions keep working, and an admin can lift the block by setting a new password.
+- Someone can block another user from logging in by failing on purpose. Open sessions keep working, and an admin can lift the block.
 - One password tried across many usernames is not limited. A limit by address can be added once hosting is chosen.

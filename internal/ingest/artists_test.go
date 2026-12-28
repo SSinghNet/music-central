@@ -7,6 +7,7 @@ import (
 	metadatav1 "github.com/SSinghNet/music-contracts/gen/go/music/metadata/v1"
 	"github.com/google/uuid"
 
+	"github.com/SSinghNet/music-central/internal/database/db"
 	"github.com/SSinghNet/music-central/internal/store"
 )
 
@@ -125,5 +126,52 @@ func TestArtistBioSurvivesAGap(t *testing.T) {
 	}
 	if got := save(&metadatav1.Artist{}); got != "|" {
 		t.Errorf("after the bio was removed = %q", got)
+	}
+}
+
+func TestHandEditsSurviveArtistLookups(t *testing.T) {
+	h := start(t)
+	h.timing.ArtistRetry = 0
+	h.consume(TopicReleases, "event-1", scraped(nil))
+	credits, err := h.queries.ReleaseCredits(t.Context(), []uuid.UUID{h.releaseID()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := credits[0].ArtistID
+	h.metadata.artistURL = "https://example.com/photo"
+	name, bio, empty := "By Hand", "My words.", ""
+	if _, err := h.queries.UpdateArtist(t.Context(), db.UpdateArtistParams{ID: id, Name: &name, EditedFields: []string{"name"}}); err != nil {
+		t.Fatal(err)
+	}
+	h.metadata.artistGaps = []metadatav1.Source{metadatav1.Source_SOURCE_WIKIPEDIA}
+	h.describe(true)
+	saved, err := h.queries.GetArtist(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.Name != name || saved.SortName != "Name, Canonical" || saved.Country != "GB" {
+		t.Errorf("after editing the name = %+v", saved)
+	}
+
+	if _, err := h.queries.UpdateArtist(t.Context(), db.UpdateArtistParams{
+		ID: id, SortName: &empty, BioText: &bio, BioSourceUrl: &empty, BioLicense: &empty, EditedFields: []string{"sort_name", "bio"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.queries.SetArtistImageByHand(t.Context(), db.SetArtistImageByHandParams{ID: id}); err != nil {
+		t.Fatal(err)
+	}
+	h.metadata.artistGaps = nil
+	h.describe(true)
+	h.describe(false)
+	if saved, err = h.queries.GetArtist(t.Context(), id); err != nil {
+		t.Fatal(err)
+	}
+	image, err := h.queries.LockArtistImage(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.Name != name || saved.SortName != "" || saved.BioText != bio || saved.BioLicense != "" || saved.Country != "GB" || image.ImageSourceUrl != "" {
+		t.Errorf("after editing everything = %+v, photo = %+v", saved, image)
 	}
 }

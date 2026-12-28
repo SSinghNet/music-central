@@ -10,8 +10,9 @@ func TestMe(t *testing.T) {
 	api := Start(t, nil)
 	token := api.Login("avery")
 	me := api.Expect(200, "GET", "/v1/me", token, nil)
-	equal(t, "me", me.Body, object{"admin": false, "profile": object{
+	equal(t, "me", me.Body, object{"admin": false, "listened_count": 12, "profile": object{
 		"id": api.User("avery"), "username": "avery", "display_name": "Avery", "bio": "Mostly Radiohead.", "picture_url": "",
+		"review_count": 12, "list_count": 2,
 	}})
 	equal(t, "admin", api.Expect(200, "GET", "/v1/me", api.Login("admin"), nil).Get("admin"), true)
 }
@@ -107,5 +108,6 @@ func TestUserProfile(t *testing.T) {
 	api := Start(t, nil)
 	equal(t, "profile", api.Expect(200, "GET", "/v1/users/"+api.User("blake"), "", nil).Body, object{"profile": object{
 		"id": api.User("blake"), "username": "blake", "display_name": "Blake 🎧", "bio": "Electronic music, and Björk.", "picture_url": "",
+		"review_count": 6, "list_count": 1,
 	}})
 }

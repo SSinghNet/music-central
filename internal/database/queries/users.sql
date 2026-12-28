@@ -20,11 +20,21 @@ SELECT id, password_hash FROM users WHERE lower(username) = lower(@username) AND
 -- name: LockUserWithPassword :one
 SELECT id FROM users WHERE id = @id AND password_hash = @password_hash AND NOT disabled FOR NO KEY UPDATE;
 
+-- name: LockUser :one
+SELECT id FROM users WHERE id = @id FOR NO KEY UPDATE;
+
 -- name: PasswordHash :one
 SELECT password_hash FROM users WHERE id = @id;
 
 -- name: GetUser :one
-SELECT id, username, display_name, bio, picture_key, admin, disabled, created_at FROM users WHERE id = @id;
+SELECT users.id, users.username, users.display_name, users.bio, users.picture_key, users.admin, users.disabled, users.created_at,
+       (SELECT count(*) FROM reviews WHERE reviews.user_id = users.id)::integer AS review_count,
+       (SELECT count(*) FROM lists WHERE lists.user_id = users.id)::integer AS list_count,
+       login_attempts.expires_at AS login_blocked_until
+FROM users
+LEFT JOIN login_attempts
+    ON login_attempts.username = lower(users.username) AND login_attempts.attempts >= @most_attempts AND login_attempts.expires_at > now()
+WHERE users.id = @id;
 
 -- name: UserIDByUsername :one
 SELECT id FROM users WHERE lower(username) = lower(@username);
@@ -33,9 +43,16 @@ SELECT id FROM users WHERE lower(username) = lower(@username);
 SELECT id, username, display_name, picture_key FROM users WHERE id = ANY(@ids::uuid[]);
 
 -- name: ListUsers :many
-SELECT id, username, display_name, bio, picture_key, admin, disabled, created_at, (count(*) OVER ())::integer AS total
+SELECT users.id, users.username, users.display_name, users.bio, users.picture_key, users.admin, users.disabled, users.created_at,
+       (SELECT count(*) FROM reviews WHERE reviews.user_id = users.id)::integer AS review_count,
+       (SELECT count(*) FROM lists WHERE lists.user_id = users.id)::integer AS list_count,
+       login_attempts.expires_at AS login_blocked_until,
+       (count(*) OVER ())::integer AS total
 FROM users
-ORDER BY username
+LEFT JOIN login_attempts
+    ON login_attempts.username = lower(users.username) AND login_attempts.attempts >= @most_attempts AND login_attempts.expires_at > now()
+WHERE cardinality(@patterns::text[]) = 0 OR search_text(users.username || ' ' || users.display_name) LIKE ALL(@patterns::text[])
+ORDER BY users.username
 LIMIT @row_limit OFFSET @row_offset;
 
 -- name: UpdateProfile :exec
@@ -48,6 +65,7 @@ WHERE id = @id;
 UPDATE users
 SET username = coalesce(sqlc.narg(username), username),
     display_name = coalesce(sqlc.narg(display_name), display_name),
+    bio = coalesce(sqlc.narg(bio), bio),
     disabled = coalesce(sqlc.narg(disabled), disabled)
 WHERE id = @id;
 

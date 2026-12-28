@@ -105,3 +105,46 @@ DELETE FROM release_tags WHERE release_id = @release_id AND source = 'manual';
 DELETE FROM releases
 WHERE releases.id = @id
   AND NOT EXISTS (SELECT 1 FROM covers WHERE covers.release_id = releases.id AND covers.source = 'admin');
+
+-- name: ReleaseUses :one
+SELECT (SELECT count(*) FROM reviews WHERE reviews.release_id = @release_id::uuid)::integer AS reviews,
+       (SELECT count(*) FROM listened WHERE listened.release_id = @release_id::uuid)::integer AS listened,
+       (SELECT count(*) FROM list_items WHERE list_items.release_id = @release_id::uuid)::integer AS list_items,
+       (SELECT count(*)
+        FROM pending_items
+        WHERE pending_items.release_id = @release_id::uuid AND pending_items.kind <> 'missing_cover'
+          AND pending_items.status IN ('retrying', 'escalated'))::integer AS pending_items;
+
+-- name: DismissResolvedMentions :exec
+UPDATE pending_items
+SET status = 'dismissed', release_id = NULL
+WHERE release_id = @release_id AND topic = 'releases' AND kind = 'unmatched_release';
+
+-- name: DismissMentions :exec
+INSERT INTO pending_items (id, kind, status, topic, message_key, payload)
+SELECT uuidv7(), 'unmatched_release', 'dismissed', 'releases', new_music.event_id,
+       jsonb_build_object(
+           'id', new_music.event_id, 'name', releases.title,
+           'artists', to_jsonb(ARRAY(SELECT release_artists.name FROM release_artists WHERE release_artists.release_id = releases.id ORDER BY release_artists.position)),
+           'publish_date', new_music.publish_date, 'link', new_music.link, 'source', new_music.source,
+           'release_type', CASE WHEN releases.type = 'track' THEN 'track' ELSE 'album' END, 'special', new_music.special_label)
+FROM new_music
+JOIN releases ON releases.id = new_music.release_id
+WHERE new_music.release_id = @release_id
+ON CONFLICT (topic, message_key) WHERE topic <> '' AND NOT malformed DO NOTHING;
+
+-- name: DeleteRelease :exec
+DELETE FROM releases WHERE id = @id;
+
+-- name: DeleteMediumTracks :exec
+DELETE FROM tracks WHERE release_id = @release_id AND medium_position = @medium_position;
+
+-- name: UpdateArtist :execrows
+UPDATE artists
+SET name = coalesce(sqlc.narg(name), name),
+    sort_name = coalesce(sqlc.narg(sort_name), sort_name),
+    bio_text = coalesce(sqlc.narg(bio_text), bio_text),
+    bio_source_url = coalesce(sqlc.narg(bio_source_url), bio_source_url),
+    bio_license = coalesce(sqlc.narg(bio_license), bio_license),
+    edited_fields = ARRAY(SELECT DISTINCT field FROM unnest(edited_fields || @edited_fields::text[]) AS field ORDER BY field)
+WHERE id = @id;

@@ -85,12 +85,35 @@ func (q *Queries) DeleteManualReleaseTags(ctx context.Context, releaseID uuid.UU
 	return err
 }
 
+const deleteMediumTracks = `-- name: DeleteMediumTracks :exec
+DELETE FROM tracks WHERE release_id = $1 AND medium_position = $2
+`
+
+type DeleteMediumTracksParams struct {
+	ReleaseID      uuid.UUID
+	MediumPosition int32
+}
+
+func (q *Queries) DeleteMediumTracks(ctx context.Context, arg DeleteMediumTracksParams) error {
+	_, err := q.db.Exec(ctx, deleteMediumTracks, arg.ReleaseID, arg.MediumPosition)
+	return err
+}
+
 const deleteMusicBrainzReleaseTags = `-- name: DeleteMusicBrainzReleaseTags :exec
 DELETE FROM release_tags WHERE release_id = $1 AND source = 'musicbrainz'
 `
 
 func (q *Queries) DeleteMusicBrainzReleaseTags(ctx context.Context, releaseID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteMusicBrainzReleaseTags, releaseID)
+	return err
+}
+
+const deleteRelease = `-- name: DeleteRelease :exec
+DELETE FROM releases WHERE id = $1
+`
+
+func (q *Queries) DeleteRelease(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteRelease, id)
 	return err
 }
 
@@ -159,6 +182,36 @@ func (q *Queries) DeleteTag(ctx context.Context, id uuid.UUID) (int64, error) {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const dismissMentions = `-- name: DismissMentions :exec
+INSERT INTO pending_items (id, kind, status, topic, message_key, payload)
+SELECT uuidv7(), 'unmatched_release', 'dismissed', 'releases', new_music.event_id,
+       jsonb_build_object(
+           'id', new_music.event_id, 'name', releases.title,
+           'artists', to_jsonb(ARRAY(SELECT release_artists.name FROM release_artists WHERE release_artists.release_id = releases.id ORDER BY release_artists.position)),
+           'publish_date', new_music.publish_date, 'link', new_music.link, 'source', new_music.source,
+           'release_type', CASE WHEN releases.type = 'track' THEN 'track' ELSE 'album' END, 'special', new_music.special_label)
+FROM new_music
+JOIN releases ON releases.id = new_music.release_id
+WHERE new_music.release_id = $1
+ON CONFLICT (topic, message_key) WHERE topic <> '' AND NOT malformed DO NOTHING
+`
+
+func (q *Queries) DismissMentions(ctx context.Context, releaseID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, dismissMentions, releaseID)
+	return err
+}
+
+const dismissResolvedMentions = `-- name: DismissResolvedMentions :exec
+UPDATE pending_items
+SET status = 'dismissed', release_id = NULL
+WHERE release_id = $1 AND topic = 'releases' AND kind = 'unmatched_release'
+`
+
+func (q *Queries) DismissResolvedMentions(ctx context.Context, releaseID *uuid.UUID) error {
+	_, err := q.db.Exec(ctx, dismissResolvedMentions, releaseID)
+	return err
 }
 
 const lockListsWithRelease = `-- name: LockListsWithRelease :exec
@@ -328,6 +381,35 @@ func (q *Queries) PutManualReleaseTag(ctx context.Context, arg PutManualReleaseT
 	return err
 }
 
+const releaseUses = `-- name: ReleaseUses :one
+SELECT (SELECT count(*) FROM reviews WHERE reviews.release_id = $1::uuid)::integer AS reviews,
+       (SELECT count(*) FROM listened WHERE listened.release_id = $1::uuid)::integer AS listened,
+       (SELECT count(*) FROM list_items WHERE list_items.release_id = $1::uuid)::integer AS list_items,
+       (SELECT count(*)
+        FROM pending_items
+        WHERE pending_items.release_id = $1::uuid AND pending_items.kind <> 'missing_cover'
+          AND pending_items.status IN ('retrying', 'escalated'))::integer AS pending_items
+`
+
+type ReleaseUsesRow struct {
+	Reviews      int32
+	Listened     int32
+	ListItems    int32
+	PendingItems int32
+}
+
+func (q *Queries) ReleaseUses(ctx context.Context, releaseID uuid.UUID) (ReleaseUsesRow, error) {
+	row := q.db.QueryRow(ctx, releaseUses, releaseID)
+	var i ReleaseUsesRow
+	err := row.Scan(
+		&i.Reviews,
+		&i.Listened,
+		&i.ListItems,
+		&i.PendingItems,
+	)
+	return i, err
+}
+
 const rematchConflicts = `-- name: RematchConflicts :one
 SELECT (SELECT count(*)
         FROM reviews AS moving
@@ -367,6 +449,43 @@ type RenameTagParams struct {
 
 func (q *Queries) RenameTag(ctx context.Context, arg RenameTagParams) (int64, error) {
 	result, err := q.db.Exec(ctx, renameTag, arg.Name, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const updateArtist = `-- name: UpdateArtist :execrows
+UPDATE artists
+SET name = coalesce($1, name),
+    sort_name = coalesce($2, sort_name),
+    bio_text = coalesce($3, bio_text),
+    bio_source_url = coalesce($4, bio_source_url),
+    bio_license = coalesce($5, bio_license),
+    edited_fields = ARRAY(SELECT DISTINCT field FROM unnest(edited_fields || $6::text[]) AS field ORDER BY field)
+WHERE id = $7
+`
+
+type UpdateArtistParams struct {
+	Name         *string
+	SortName     *string
+	BioText      *string
+	BioSourceUrl *string
+	BioLicense   *string
+	EditedFields []string
+	ID           uuid.UUID
+}
+
+func (q *Queries) UpdateArtist(ctx context.Context, arg UpdateArtistParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateArtist,
+		arg.Name,
+		arg.SortName,
+		arg.BioText,
+		arg.BioSourceUrl,
+		arg.BioLicense,
+		arg.EditedFields,
+		arg.ID,
+	)
 	if err != nil {
 		return 0, err
 	}
