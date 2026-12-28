@@ -142,6 +142,7 @@ func TestLookedUpArtistsKeepOnlyWebLinks(t *testing.T) {
 		Bio:         &metadatav1.SourcedText{Text: "A band.", SourceUrl: script},
 		ImageUrl:    "https://example.com/photo",
 		ImageCredit: &metadatav1.ImageCredit{Author: "Ann", License: "CC BY 4.0", LicenseUrl: script, SourceUrl: "https://example.com/page"},
+		Links:       []*metadatav1.Link{{Type: "bad", Url: script}, {Type: "official homepage", Url: "https://example.com/home"}},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -151,6 +152,13 @@ func TestLookedUpArtistsKeepOnlyWebLinks(t *testing.T) {
 	}
 	if saved.BioText != "A band." || saved.BioSourceUrl != "" || saved.ImageAuthor != "Ann" || saved.ImageLicenseUrl != "" || saved.ImagePageUrl != "https://example.com/page" {
 		t.Errorf("saved = %+v", saved)
+	}
+	artist, err := store.View{}.Artist(t.Context(), h.queries, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if links := artist.GetLinks(); len(links) != 1 || links[0].GetUrl() != "https://example.com/home" {
+		t.Errorf("links = %v", links)
 	}
 }
 
