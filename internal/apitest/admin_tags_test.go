@@ -105,16 +105,18 @@ func TestAdminOppositeMergesKeepOneTag(t *testing.T) {
 func TestAdminIngestStatus(t *testing.T) {
 	a := startAdmin(t, nil)
 	got := a.do(200, "GET", "ingest", nil)
-	if got.Len("lag") != 0 || got.Len("sources") != 5 || got.Get("retrying_count") != 1.0 || got.Get("escalated_count") != 3.0 ||
+	if got.Len("lag") != 0 || got.Get("lag_unavailable") != true || got.Len("sources") != 5 || got.Get("retrying_count") != 1.0 || got.Get("escalated_count") != 3.0 ||
 		got.Text("sources.2.source") != "Pitchfork" || got.Text("sources.2.releases") != "3" {
 		t.Errorf("status = %s", got.Raw)
 	}
 	a = startAdmin(t, adminLag{topics: []*centralv1.TopicLag{{Topic: "releases", Messages: 7}}})
-	if got := a.do(200, "GET", "ingest", nil); got.Text("lag.0.topic") != "releases" || got.Text("lag.0.messages") != "7" {
+	if got := a.do(200, "GET", "ingest", nil); got.Text("lag.0.topic") != "releases" || got.Text("lag.0.messages") != "7" || got.Get("lag_unavailable") != false {
 		t.Errorf("lag = %s", got.Raw)
 	}
 	a = startAdmin(t, adminLag{err: errors.New("no broker")})
-	a.do(503, "GET", "ingest", nil)
+	if got := a.do(200, "GET", "ingest", nil); got.Get("lag_unavailable") != true || got.Len("lag") != 0 || got.Len("sources") != 5 || got.Get("escalated_count") != 3.0 {
+		t.Errorf("status without Kafka = %s", got.Raw)
+	}
 }
 
 func TestAdminEndpointsNeedAnAdmin(t *testing.T) {

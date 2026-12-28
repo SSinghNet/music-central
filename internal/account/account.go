@@ -58,6 +58,11 @@ func (s *Service) Login(ctx context.Context, req *pb.LoginRequest) (*pb.LoginRes
 	if req.GetPassword() == "" {
 		return nil, api.Invalid("password", "is required")
 	}
+	if req.GetRefreshTokenInCookie() {
+		if err := checkJSON(ctx); err != nil {
+			return nil, err
+		}
+	}
 	username := strings.ToLower(strings.TrimSpace(req.GetUsername()))
 	if len(req.GetPassword()) > longestPassword*4 || !usernames.MatchString(username) {
 		return nil, errLogin
@@ -108,7 +113,10 @@ func (s *Service) Login(ctx context.Context, req *pb.LoginRequest) (*pb.LoginRes
 }
 
 func (s *Service) RefreshToken(ctx context.Context, req *pb.RefreshTokenRequest) (*pb.RefreshTokenResponse, error) {
-	token, inCookie := chooseRefreshToken(ctx, req.GetRefreshToken())
+	token, inCookie, err := chooseRefreshToken(ctx, req.GetRefreshToken())
+	if err != nil {
+		return nil, err
+	}
 	if token == "" {
 		return nil, errRefresh
 	}
@@ -166,12 +174,15 @@ func (s *Service) rotate(ctx context.Context, token string) (*pb.Tokens, error) 
 }
 
 func (s *Service) Logout(ctx context.Context, req *pb.LogoutRequest) (*pb.LogoutResponse, error) {
-	token, inCookie := chooseRefreshToken(ctx, req.GetRefreshToken())
+	token, inCookie, err := chooseRefreshToken(ctx, req.GetRefreshToken())
+	if err != nil {
+		return nil, err
+	}
 	if token == "" && !inCookie {
 		return &pb.LogoutResponse{}, nil
 	}
 	hash := auth.HashRefreshToken(token)
-	err := database.InTransaction(ctx, s.pool, func(q *db.Queries) error {
+	err = database.InTransaction(ctx, s.pool, func(q *db.Queries) error {
 		if _, err := q.LockTokenOwner(ctx, hash); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}

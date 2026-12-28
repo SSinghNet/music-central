@@ -258,6 +258,40 @@ func (q *Queries) LockListOwner(ctx context.Context, id uuid.UUID) (uuid.UUID, e
 	return user_id, err
 }
 
+const releaseListItems = `-- name: ReleaseListItems :many
+SELECT list_id, id FROM list_items WHERE release_id = $1 AND list_id = ANY($2::uuid[])
+`
+
+type ReleaseListItemsParams struct {
+	ReleaseID uuid.UUID
+	ListIds   []uuid.UUID
+}
+
+type ReleaseListItemsRow struct {
+	ListID uuid.UUID
+	ID     uuid.UUID
+}
+
+func (q *Queries) ReleaseListItems(ctx context.Context, arg ReleaseListItemsParams) ([]ReleaseListItemsRow, error) {
+	rows, err := q.db.Query(ctx, releaseListItems, arg.ReleaseID, arg.ListIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ReleaseListItemsRow
+	for rows.Next() {
+		var i ReleaseListItemsRow
+		if err := rows.Scan(&i.ListID, &i.ID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setListItemPosition = `-- name: SetListItemPosition :exec
 UPDATE list_items SET position = $1 WHERE id = $2
 `

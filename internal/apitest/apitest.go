@@ -80,7 +80,8 @@ type API struct {
 	Data *seed.Data
 	Conn *grpc.ClientConn
 
-	cookie string
+	cookie      string
+	contentType string
 }
 
 func Start(t testing.TB, metadata metadatav1.MetadataServiceClient) *API {
@@ -186,6 +187,9 @@ func (a *API) Call(method, path, token string, body any) Response {
 	}
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	if a.contentType != "" {
+		req.Header.Set("Content-Type", a.contentType)
 	}
 	if a.cookie != "" {
 		req.Header.Set("Cookie", a.cookie)

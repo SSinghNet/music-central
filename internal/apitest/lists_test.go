@@ -243,3 +243,35 @@ func TestConcurrentChangesKeepPositionsWhole(t *testing.T) {
 	equal(t, "statuses of duplicate adds", statuses, []int{200, 409, 409, 409, 409})
 	api.ListContents(list)
 }
+
+func TestMyListsShowWhichHoldARelease(t *testing.T) {
+	t.Parallel()
+	api := Start(t, nil)
+	user, token := api.CreateUser("lister")
+	equal(t, "lists of a new user", api.Expect(200, "GET", "/v1/me/lists", token, nil).Get("lists"), []any{})
+	first := api.NewList(token, "blue", "dummy")
+	api.NewList(token, "blue")
+	third := api.NewList(token, "kid-a", "dummy")
+	api.NewList(api.Login("drew"), "dummy")
+	api.Expect(200, "PATCH", "/v1/lists/"+first, token, object{"name": "Changed last"})
+
+	itemOf := func(list string) string {
+		ids, keys := api.ListContents(list)
+		return ids[slices.Index(keys, "dummy")]
+	}
+	path := "/v1/me/lists?release_id=" + api.Release("dummy")
+	mine := api.Items(path, "lists", token)
+	equal(t, "order", texts(mine, "list.id"), texts(api.Items("/v1/users/"+user+"/lists", "lists", ""), "id"))
+	equal(t, "items with the release", texts(mine, "item_id"), []string{itemOf(first), itemOf(third), ""})
+	equal(t, "list", mine[0].Get("list"), api.Expect(200, "GET", "/v1/lists/"+first, "", nil).Get("list"))
+	for size := range 3 {
+		equal(t, "items in pages", texts(api.Walk(path, "lists", token, size+1), "item_id"), texts(mine, "item_id"))
+	}
+	equal(t, "items without a release", texts(api.Items("/v1/me/lists", "lists", token), "item_id"), []string{"", "", ""})
+	equal(t, "items of a release in no list", texts(api.Items("/v1/me/lists?release_id="+api.Release("loveless"), "lists", token), "item_id"), []string{"", "", ""})
+	api.ExpectError(invalidArgument, "release_id", "GET", "/v1/me/lists?release_id=x", token, nil)
+	api.ExpectError(notFound, "", "GET", "/v1/me/lists?release_id="+absentID, token, nil)
+	api.ExpectError(invalidArgument, "page_size", "GET", "/v1/me/lists?page_size=-1", token, nil)
+	api.ExpectError(invalidArgument, "page_token", "GET", "/v1/me/lists?page_token=!", token, nil)
+	api.ExpectError(unauthenticated, "", "GET", "/v1/me/lists", "", nil)
+}

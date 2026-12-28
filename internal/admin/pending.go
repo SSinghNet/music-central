@@ -61,11 +61,37 @@ func (s *Service) ListPendingItems(ctx context.Context, req *pb.ListPendingItems
 	if err != nil {
 		return nil, err
 	}
-	resp := &pb.ListPendingItemsResponse{NextPageToken: found.Next, TotalSize: found.Total}
+	var rows []db.PendingItem
 	for _, row := range found.Rows {
-		resp.Items = append(resp.Items, pendingMessage(row.PendingItem))
+		rows = append(rows, row.PendingItem)
 	}
-	return resp, nil
+	items, err := s.pendingWithReleases(ctx, s.queries, rows...)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.ListPendingItemsResponse{Items: items, NextPageToken: found.Next, TotalSize: found.Total}, nil
+}
+
+func (s *Service) pendingWithReleases(ctx context.Context, q *db.Queries, rows ...db.PendingItem) ([]*pb.PendingItem, error) {
+	var releaseIDs []uuid.UUID
+	for _, row := range rows {
+		if row.ReleaseID != nil {
+			releaseIDs = append(releaseIDs, *row.ReleaseID)
+		}
+	}
+	releases, err := s.view.SummariesByID(ctx, q, releaseIDs)
+	if err != nil {
+		return nil, err
+	}
+	var items []*pb.PendingItem
+	for _, row := range rows {
+		item := pendingMessage(row)
+		if row.ReleaseID != nil {
+			item.Release = releases[*row.ReleaseID]
+		}
+		items = append(items, item)
+	}
+	return items, nil
 }
 
 func (s *Service) GetPendingItem(ctx context.Context, req *pb.GetPendingItemRequest) (*pb.GetPendingItemResponse, error) {
@@ -81,7 +107,11 @@ func (s *Service) GetPendingItem(ctx context.Context, req *pb.GetPendingItemRequ
 	if err != nil {
 		return nil, err
 	}
-	item := pendingMessage(row)
+	items, err := s.pendingWithReleases(ctx, s.queries, row)
+	if err != nil {
+		return nil, err
+	}
+	item := items[0]
 	resp := &pb.GetPendingItemResponse{Item: item}
 	for _, attempt := range attempts {
 		resp.Attempts = append(resp.Attempts, &pb.RetryAttempt{AttemptedAt: timestamppb.New(attempt.AttemptedAt), Error: attempt.Error})
@@ -92,6 +122,7 @@ func (s *Service) GetPendingItem(ctx context.Context, req *pb.GetPendingItemRequ
 	}
 	if resp.Candidates, err = s.match(ctx, original); err != nil {
 		log.Printf("candidates for pending item %s: %v", id, err)
+		resp.CandidatesUnavailable = true
 	}
 	return resp, nil
 }
@@ -203,8 +234,15 @@ func (s *Service) RetryPendingItem(ctx context.Context, req *pb.RetryPendingItem
 			return err
 		}
 		row, err := q.AdminGetPendingItem(ctx, id)
-		item = pendingMessage(row)
-		return err
+		if err != nil {
+			return err
+		}
+		items, err := s.pendingWithReleases(ctx, q, row)
+		if err != nil {
+			return err
+		}
+		item = items[0]
+		return nil
 	})
 	if err != nil {
 		return nil, err

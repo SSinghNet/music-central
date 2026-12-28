@@ -123,17 +123,44 @@ func TestAdminGetsCandidatesAndAttempts(t *testing.T) {
 		t.Errorf("attempts = %s", got.Raw)
 	}
 	radiohead := a.release(a.Release("ok-computer")).Text("release.artist_credits.0.artist_id")
-	if got.Len("candidates") != 2 || got.Get("candidates.0.confidence") != 0.7 || got.Text("candidates.0.musicbrainz.edition_id") != adminNewEdition ||
+	if got.Get("candidates_unavailable") != false || got.Len("candidates") != 2 || got.Get("candidates.0.confidence") != 0.7 || got.Text("candidates.0.musicbrainz.edition_id") != adminNewEdition ||
 		got.Text("candidates.0.edition_note") != "Deluxe" || got.Text("candidates.0.type") != "RELEASE_TYPE_ALBUM" || got.Text("candidates.1.type") != "RELEASE_TYPE_TRACK" ||
 		got.Text("candidates.0.artist_credits.0.artist_id") != "" || got.Text("candidates.0.artist_credits.1.artist_id") != radiohead {
 		t.Errorf("candidates = %s", got.Raw)
 	}
 	a.metadata.fail(codes.Unavailable, "busy")
-	if got := a.do(200, "GET", "pending/"+id, nil); got.Len("candidates") != 0 || got.Len("attempts") != 3 {
+	if got := a.do(200, "GET", "pending/"+id, nil); got.Get("candidates_unavailable") != true || got.Len("candidates") != 0 || got.Len("attempts") != 3 {
 		t.Errorf("without music-metadata = %s", got.Raw)
+	}
+	a.metadata.err, a.metadata.matches = nil, nil
+	if got := a.do(200, "GET", "pending/"+id, nil); got.Get("candidates_unavailable") != false || got.Len("candidates") != 0 {
+		t.Errorf("without candidates = %s", got.Raw)
 	}
 	a.do(404, "GET", "pending/"+adminMissing, nil)
 	a.do(400, "GET", "pending/nope", nil)
+}
+
+func TestAdminPendingItemsShowTheirRelease(t *testing.T) {
+	a := startAdmin(t, nil)
+	want := map[string]string{}
+	for _, key := range []string{"dummy", "blue"} {
+		release := a.Data.Releases[key]
+		id := a.addPending(db.InsertPendingItemParams{Kind: "review_without_score", Status: "escalated", Topic: "legacy-albums", MessageKey: key, ReleaseID: &release, Payload: []byte(`{"review": "Text"}`)})
+		want[id] = release.String()
+	}
+	found := 0
+	for _, item := range items(a.do(200, "GET", "pending?page_size=100", nil), "items") {
+		equal(t, "release of a listed item", item.Text("release.id"), item.Text("release_id"))
+		if release, ok := want[item.Text("id")]; ok {
+			found++
+			equal(t, "release ID", item.Text("release.id"), release)
+			equal(t, "release", item.Get("release.title"), a.release(release).Get("release.title"))
+			equal(t, "release of one item", a.do(200, "GET", "pending/"+item.Text("id"), nil).Get("item.release"), item.Get("release"))
+			equal(t, "release of a retried item", a.do(200, "POST", "pending/"+item.Text("id")+"/retry", nil).Get("item.release"), item.Get("release"))
+		}
+	}
+	equal(t, "items found", found, 2)
+	equal(t, "release of an unmatched item", a.do(200, "GET", "pending/"+a.findPending("Unreleased Demo"), nil).Get("item.release"), nil)
 }
 
 func TestAdminResolvesPendingItem(t *testing.T) {

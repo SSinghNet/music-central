@@ -19,6 +19,12 @@ const clearedCookie = "refresh_token=; Path=/v1/auth; Max-Age=0; HttpOnly; Secur
 func (a *API) withCookies(header string) *API {
 	copied := *a
 	copied.cookie = header
+	return copied.sending("application/json; charset=utf-8")
+}
+
+func (a *API) sending(contentType string) *API {
+	copied := *a
+	copied.contentType = contentType
 	return &copied
 }
 
@@ -48,7 +54,7 @@ func (a *API) keptCookie(resp Response) string {
 
 func (a *API) loginWithCookie(username string) string {
 	a.t.Helper()
-	return a.keptCookie(a.Call("POST", "/v1/auth/login", "", object{"username": username, "password": Password, "refresh_token_in_cookie": true}))
+	return a.keptCookie(a.sending("application/json").Call("POST", "/v1/auth/login", "", object{"username": username, "password": Password, "refresh_token_in_cookie": true}))
 }
 
 func setCookies(resp Response) []string { return resp.Header.Values("Set-Cookie") }
@@ -129,7 +135,7 @@ func TestRefreshCookieIsSecureUnlessTurnedOff(t *testing.T) {
 	t.Parallel()
 	for _, insecure := range []bool{false, true} {
 		api := StartWith(t, server.Dependencies{InsecureCookies: insecure})
-		resp := api.Expect(200, "POST", "/v1/auth/login", "", object{"username": "avery", "password": Password, "refresh_token_in_cookie": true})
+		resp := api.sending("application/json").Expect(200, "POST", "/v1/auth/login", "", object{"username": "avery", "password": Password, "refresh_token_in_cookie": true})
 		api.keptCookie(resp)
 		equal(t, "secure", (&http.Response{Header: resp.Header}).Cookies()[0].Secure, !insecure)
 	}
@@ -145,18 +151,40 @@ func TestRefreshCookieOverPlainGRPC(t *testing.T) {
 	t.Parallel()
 	api := Start(t, nil)
 	client := centralv1.NewAccountServiceClient(api.Conn)
-	login, err := client.Login(t.Context(), &centralv1.LoginRequest{Username: "avery", Password: Password, RefreshTokenInCookie: true})
-	if err != nil {
-		t.Fatal(err)
+	_, err := client.Login(t.Context(), &centralv1.LoginRequest{Username: "avery", Password: Password, RefreshTokenInCookie: true})
+	equal(t, "login that asks for a cookie", status.Code(err), codes.InvalidArgument)
+	login, err := client.Login(t.Context(), &centralv1.LoginRequest{Username: "avery", Password: Password})
+	if err != nil || login.GetTokens().GetRefreshToken() == "" {
+		t.Errorf("login = %v with a token: %v", err, login.GetTokens().GetRefreshToken() != "")
 	}
-	equal(t, "refresh token in the message", login.GetTokens().GetRefreshToken(), "")
 	refresh := func(ctx context.Context) codes.Code {
 		_, err := client.RefreshToken(ctx, &centralv1.RefreshTokenRequest{})
 		return status.Code(err)
 	}
 	equal(t, "without metadata", refresh(t.Context()), codes.Unauthenticated)
 	for _, value := range []string{"", "=;;=", "refresh_token=unknown", "refresh_token=\"; Path=/"} {
-		ctx := metadata.AppendToOutgoingContext(t.Context(), "grpcgateway-cookie", value, "grpcgateway-cookie", "refresh_token=other")
+		ctx := metadata.AppendToOutgoingContext(t.Context(), "grpcgateway-cookie", value, "grpcgateway-cookie", "refresh_token=other", "grpcgateway-content-type", "application/json")
 		equal(t, "with made-up metadata", refresh(ctx), codes.Unauthenticated)
 	}
+}
+
+func TestRefreshCookieNeedsJSON(t *testing.T) {
+	t.Parallel()
+	api := Start(t, nil)
+	token := api.loginWithCookie("avery")
+	login := object{"username": "avery", "password": Password, "refresh_token_in_cookie": true}
+	for _, contentType := range []string{"", "text/plain", "application/x-www-form-urlencoded", "multipart/form-data; boundary=x", "text/plain; x=application/json", "nonsense;;"} {
+		browser := api.withRefreshCookie(token).sending(contentType)
+		for path, body := range map[string]object{"login": login, "refresh": {}, "logout": {}} {
+			refused := browser.ExpectError(invalidArgument, "", "POST", "/v1/auth/"+path, "", body)
+			equal(t, "cookies of "+path+" as "+contentType, len(setCookies(refused)), 0)
+		}
+		withoutCookie := api.sending(contentType)
+		inBody := withoutCookie.Expect(200, "POST", "/v1/auth/login", "", object{"username": "avery", "password": Password}).Text("tokens.refresh_token")
+		refreshed := browser.Refresh(inBody)
+		equal(t, "status of a token in the body as "+contentType, refreshed.Status, 200)
+		browser.Expect(200, "POST", "/v1/auth/logout", "", object{"refresh_token": refreshed.Text("tokens.refresh_token")})
+		equal(t, "status without any token as "+contentType, withoutCookie.Refresh("").Status, 401)
+	}
+	api.keptCookie(api.withRefreshCookie(token).Refresh(""))
 }

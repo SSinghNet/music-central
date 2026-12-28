@@ -40,7 +40,7 @@ Images are converted one at a time. A hostile file can use several hundred MB of
 
 `POST /v1/auth/login` returns an access token and a refresh token. `POST /v1/auth/refresh` exchanges the refresh token for new ones, and `POST /v1/auth/logout` ends the session. Both take `refresh_token` in the body.
 
-The web app sends `refresh_token_in_cookie: true` when it logs in. The refresh token is then in an `HttpOnly` cookie, and `refresh_token` in the response is empty. Refresh and logout use the cookie when the body has no token. Run one refresh at a time, because using an old token ends the session. See ADR 7.
+The web app sends `refresh_token_in_cookie: true` when it logs in. The refresh token is then in an `HttpOnly` cookie, and `refresh_token` in the response is empty. Refresh and logout use the cookie when the body has no token. These calls need `Content-Type: application/json`, so send `{}` as the body of refresh and logout. Run one refresh at a time, because using an old token ends the session. See ADR 7.
 
 ## Upload an image
 
