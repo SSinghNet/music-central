@@ -48,7 +48,7 @@ func operations(t testing.TB) []operation {
 	for _, file := range []protoreflect.FileDescriptor{
 		centralv1.File_music_central_v1_account_proto, centralv1.File_music_central_v1_catalog_proto,
 		centralv1.File_music_central_v1_library_proto, centralv1.File_music_central_v1_admin_proto,
-		centralv1.File_music_central_v1_spotify_proto,
+		centralv1.File_music_central_v1_spotify_proto, centralv1.File_music_central_v1_social_proto,
 	} {
 		for i := range file.Services().Len() {
 			service := file.Services().Get(i)
@@ -207,6 +207,9 @@ func TestUnknownIDsAreNotFound(t *testing.T) {
 		{"DELETE", "/v1/admin/releases/" + absentID, nil},
 		{"POST", "/v1/admin/pending/" + absentID + "/restore", object{}},
 		{"DELETE", "/v1/me/sessions/" + absentID, nil},
+		{"GET", "/v1/users/" + absentID + "/following", nil},
+		{"GET", "/v1/users/" + absentID + "/followers", nil},
+		{"GET", "/v1/users/" + absentID + "/statistics", nil},
 		{"DELETE", "/v1/admin/reviews/" + absentID, nil},
 		{"GET", "/v1/nothing-here", nil},
 	} {

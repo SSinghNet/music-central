@@ -133,7 +133,8 @@ func Users(ctx context.Context, q *db.Queries, view store.View, search string, p
 		users = append(users, userMessage(view, db.GetUserRow{
 			ID: row.ID, Username: row.Username, DisplayName: row.DisplayName, Bio: row.Bio, PictureKey: row.PictureKey,
 			Admin: row.Admin, Disabled: row.Disabled, CreatedAt: row.CreatedAt,
-			ReviewCount: row.ReviewCount, ListCount: row.ListCount, LoginBlockedUntil: row.LoginBlockedUntil,
+			ReviewCount: row.ReviewCount, ListCount: row.ListCount,
+			FollowerCount: row.FollowerCount, FollowingCount: row.FollowingCount, LoginBlockedUntil: row.LoginBlockedUntil,
 		}))
 	}
 	return users, found, nil
@@ -172,6 +173,7 @@ func userMessage(view store.View, row db.GetUserRow) *pb.User {
 		Profile: &pb.Profile{
 			Id: row.ID.String(), Username: row.Username, DisplayName: row.DisplayName, Bio: row.Bio, PictureUrl: view.ImageURL(row.PictureKey),
 			ReviewCount: row.ReviewCount, ListCount: row.ListCount,
+			FollowerCount: row.FollowerCount, FollowingCount: row.FollowingCount,
 		},
 		Admin: row.Admin, Disabled: row.Disabled, CreatedAt: timestamppb.New(row.CreatedAt),
 	}

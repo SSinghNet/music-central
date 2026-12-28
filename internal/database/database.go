@@ -22,6 +22,11 @@ func InTransaction(ctx context.Context, pool *pgxpool.Pool, work func(*db.Querie
 	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error { return work(db.New(tx)) })
 }
 
+func InSnapshot(ctx context.Context, pool *pgxpool.Pool, work func(*db.Queries) error) error {
+	options := pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
+	return pgx.BeginTxFunc(ctx, pool, options, func(tx pgx.Tx) error { return work(db.New(tx)) })
+}
+
 func Open(ctx context.Context, url string) (*pgxpool.Pool, error) {
 	pool, err := pgxpool.New(ctx, url)
 	if err != nil {

@@ -72,3 +72,17 @@ func ExpireRefreshTokens(t testing.TB, pool *pgxpool.Pool) {
 		t.Fatal(err)
 	}
 }
+
+func AddReviews(t testing.TB, pool *pgxpool.Pool, userID uuid.UUID, count, textLength int) {
+	t.Helper()
+	if _, err := pool.Exec(t.Context(), `
+		WITH added AS (
+			INSERT INTO releases (id, release_group_id, title, type, release_date)
+			SELECT uuidv7(), gen_random_uuid(), 'Generated ' || n, 'album', (1960 + n % 60)::text FROM generate_series(1, $2::integer) AS n
+			RETURNING id
+		)
+		INSERT INTO reviews (id, user_id, release_id, score, text_markdown, created_at)
+		SELECT uuidv7(), $1, id, 50, repeat('a', $3::integer), now() - (row_number() OVER () / 3) * interval '1 hour' FROM added`, userID, count, textLength); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -50,7 +50,7 @@ func ContractAccess() map[string]Access {
 	for _, file := range []protoreflect.FileDescriptor{
 		centralv1.File_music_central_v1_account_proto, centralv1.File_music_central_v1_catalog_proto,
 		centralv1.File_music_central_v1_library_proto, centralv1.File_music_central_v1_admin_proto,
-		centralv1.File_music_central_v1_spotify_proto,
+		centralv1.File_music_central_v1_spotify_proto, centralv1.File_music_central_v1_social_proto,
 	} {
 		services := file.Services()
 		for i := range services.Len() {

@@ -31,6 +31,7 @@ import (
 	"github.com/SSinghNet/music-central/internal/images"
 	"github.com/SSinghNet/music-central/internal/library"
 	"github.com/SSinghNet/music-central/internal/resolve"
+	"github.com/SSinghNet/music-central/internal/social"
 	"github.com/SSinghNet/music-central/internal/spotify"
 	"github.com/SSinghNet/music-central/internal/store"
 )
@@ -67,6 +68,7 @@ func NewGRPC(deps Dependencies) (*grpc.Server, error) {
 	pb.RegisterLibraryServiceServer(srv, library.NewService(pool, view))
 	pb.RegisterAdminServiceServer(srv, admin.NewService(pool, resolver, deps.Metadata, deps.Completer, deps.Lag, view, deps.Images))
 	pb.RegisterSpotifyServiceServer(srv, spotifyService)
+	pb.RegisterSocialServiceServer(srv, social.NewService(pool, view))
 	grpc_health_v1.RegisterHealthServer(srv, &healthServer{pool: pool})
 	reflection.Register(srv)
 	return srv, nil
@@ -89,6 +91,7 @@ func NewGateway(ctx context.Context, conn *grpc.ClientConn) (http.Handler, error
 	)
 	for _, register := range []func(context.Context, *runtime.ServeMux, *grpc.ClientConn) error{
 		pb.RegisterAccountServiceHandler, pb.RegisterCatalogServiceHandler, pb.RegisterLibraryServiceHandler, pb.RegisterAdminServiceHandler, pb.RegisterSpotifyServiceHandler,
+		pb.RegisterSocialServiceHandler,
 	} {
 		if err := register(ctx, mux, conn); err != nil {
 			return nil, err

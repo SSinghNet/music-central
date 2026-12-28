@@ -30,9 +30,10 @@ func TestMyReleaseStates(t *testing.T) {
 
 	states := api.Items(statesOf(neither, both, absentID, strings.ToUpper(both), reviewed, listened, neither), "states", mine)
 	equal(t, "releases", texts(states, "release_id"), []string{neither, both, reviewed, listened})
-	for i, want := range []struct{ listened, reviewed bool }{{false, false}, {true, true}, {true, true}, {true, false}} {
+	for i, want := range []struct{ listened, reviewed, marked bool }{{}, {true, true, true}, {true, true, false}, {true, false, true}} {
 		equal(t, fmt.Sprint(i, " is listened to"), states[i].Get("listened_at") != nil, want.listened)
 		equal(t, fmt.Sprint(i, " is reviewed"), states[i].Get("review") != nil, want.reviewed)
+		equal(t, fmt.Sprint(i, " is marked"), states[i].Get("marked"), want.marked)
 	}
 	review := states[1]
 	for path, want := range map[string]any{
@@ -46,6 +47,11 @@ func TestMyReleaseStates(t *testing.T) {
 	theirs := api.Items(statesOf(neither, listened), "states", other)
 	equal(t, "score seen by its owner", theirs[0].Get("review.score"), 1)
 	equal(t, "mark seen by someone else", theirs[1].Get("listened_at"), nil)
+	equal(t, "someone else's mark", theirs[1].Get("marked"), false)
+	api.Expect(200, "DELETE", "/v1/releases/"+both+"/listened", mine, nil)
+	unmarked := api.Items(statesOf(both), "states", mine)[0]
+	equal(t, "marked after removing the mark", unmarked.Get("marked"), false)
+	equal(t, "listened to because of the review", unmarked.Get("listened_at"), unmarked.Get("review.created_at"))
 	equal(t, "states of unknown releases", len(api.Items(statesOf(absentID), "states", mine)), 0)
 }
 

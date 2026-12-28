@@ -30,6 +30,8 @@ SELECT password_hash FROM users WHERE id = @id;
 SELECT users.id, users.username, users.display_name, users.bio, users.picture_key, users.admin, users.disabled, users.created_at,
        (SELECT count(*) FROM reviews WHERE reviews.user_id = users.id)::integer AS review_count,
        (SELECT count(*) FROM lists WHERE lists.user_id = users.id)::integer AS list_count,
+       (SELECT count(*) FROM follows WHERE follows.followed_id = users.id)::integer AS follower_count,
+       (SELECT count(*) FROM follows WHERE follows.follower_id = users.id)::integer AS following_count,
        login_attempts.expires_at AS login_blocked_until
 FROM users
 LEFT JOIN login_attempts
@@ -46,6 +48,8 @@ SELECT id, username, display_name, picture_key FROM users WHERE id = ANY(@ids::u
 SELECT users.id, users.username, users.display_name, users.bio, users.picture_key, users.admin, users.disabled, users.created_at,
        (SELECT count(*) FROM reviews WHERE reviews.user_id = users.id)::integer AS review_count,
        (SELECT count(*) FROM lists WHERE lists.user_id = users.id)::integer AS list_count,
+       (SELECT count(*) FROM follows WHERE follows.followed_id = users.id)::integer AS follower_count,
+       (SELECT count(*) FROM follows WHERE follows.follower_id = users.id)::integer AS following_count,
        login_attempts.expires_at AS login_blocked_until,
        (count(*) OVER ())::integer AS total
 FROM users

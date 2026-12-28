@@ -54,6 +54,8 @@ const getUser = `-- name: GetUser :one
 SELECT users.id, users.username, users.display_name, users.bio, users.picture_key, users.admin, users.disabled, users.created_at,
        (SELECT count(*) FROM reviews WHERE reviews.user_id = users.id)::integer AS review_count,
        (SELECT count(*) FROM lists WHERE lists.user_id = users.id)::integer AS list_count,
+       (SELECT count(*) FROM follows WHERE follows.followed_id = users.id)::integer AS follower_count,
+       (SELECT count(*) FROM follows WHERE follows.follower_id = users.id)::integer AS following_count,
        login_attempts.expires_at AS login_blocked_until
 FROM users
 LEFT JOIN login_attempts
@@ -77,6 +79,8 @@ type GetUserRow struct {
 	CreatedAt         time.Time
 	ReviewCount       int32
 	ListCount         int32
+	FollowerCount     int32
+	FollowingCount    int32
 	LoginBlockedUntil *time.Time
 }
 
@@ -94,6 +98,8 @@ func (q *Queries) GetUser(ctx context.Context, arg GetUserParams) (GetUserRow, e
 		&i.CreatedAt,
 		&i.ReviewCount,
 		&i.ListCount,
+		&i.FollowerCount,
+		&i.FollowingCount,
 		&i.LoginBlockedUntil,
 	)
 	return i, err
@@ -129,6 +135,8 @@ const listUsers = `-- name: ListUsers :many
 SELECT users.id, users.username, users.display_name, users.bio, users.picture_key, users.admin, users.disabled, users.created_at,
        (SELECT count(*) FROM reviews WHERE reviews.user_id = users.id)::integer AS review_count,
        (SELECT count(*) FROM lists WHERE lists.user_id = users.id)::integer AS list_count,
+       (SELECT count(*) FROM follows WHERE follows.followed_id = users.id)::integer AS follower_count,
+       (SELECT count(*) FROM follows WHERE follows.follower_id = users.id)::integer AS following_count,
        login_attempts.expires_at AS login_blocked_until,
        (count(*) OVER ())::integer AS total
 FROM users
@@ -157,6 +165,8 @@ type ListUsersRow struct {
 	CreatedAt         time.Time
 	ReviewCount       int32
 	ListCount         int32
+	FollowerCount     int32
+	FollowingCount    int32
 	LoginBlockedUntil *time.Time
 	Total             int32
 }
@@ -186,6 +196,8 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUse
 			&i.CreatedAt,
 			&i.ReviewCount,
 			&i.ListCount,
+			&i.FollowerCount,
+			&i.FollowingCount,
 			&i.LoginBlockedUntil,
 			&i.Total,
 		); err != nil {

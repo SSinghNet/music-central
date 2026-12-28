@@ -7,7 +7,6 @@ import (
 	pb "github.com/SSinghNet/music-contracts/gen/go/music/central/v1"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/SSinghNet/music-central/internal/account"
 	"github.com/SSinghNet/music-central/internal/api"
@@ -219,26 +218,7 @@ func chartsTracks(kind pb.ChartKind) (bool, error) {
 }
 
 func (s *Service) reviews(ctx context.Context, rows []db.Review) ([]*pb.Review, error) {
-	var userIDs, releaseIDs []uuid.UUID
-	for _, row := range rows {
-		userIDs, releaseIDs = append(userIDs, row.UserID), append(releaseIDs, row.ReleaseID)
-	}
-	users, err := s.view.Users(ctx, s.queries, userIDs)
-	if err != nil {
-		return nil, err
-	}
-	releases, err := s.view.SummariesByID(ctx, s.queries, releaseIDs)
-	if err != nil {
-		return nil, err
-	}
-	var reviews []*pb.Review
-	for _, row := range rows {
-		reviews = append(reviews, &pb.Review{
-			Id: row.ID.String(), User: users[row.UserID], Release: releases[row.ReleaseID], Score: row.Score, TextMarkdown: row.TextMarkdown,
-			CreatedAt: timestamppb.New(row.CreatedAt), UpdatedAt: timestamppb.New(row.UpdatedAt),
-		})
-	}
-	return reviews, nil
+	return s.view.Reviews(ctx, s.queries, rows)
 }
 
 func (s *Service) userPage(ctx context.Context, rawID string, size int32, token string) (uuid.UUID, api.Page, error) {
