@@ -407,6 +407,7 @@ const releaseUses = `-- name: ReleaseUses :one
 SELECT (SELECT count(*) FROM reviews WHERE reviews.release_id = $1::uuid)::integer AS reviews,
        (SELECT count(*) FROM listened WHERE listened.release_id = $1::uuid)::integer AS listened,
        (SELECT count(*) FROM list_items WHERE list_items.release_id = $1::uuid)::integer AS list_items,
+       (SELECT count(*) FROM to_listen WHERE to_listen.release_id = $1::uuid)::integer AS to_listen,
        (SELECT count(*)
         FROM pending_items
         WHERE pending_items.release_id = $1::uuid AND pending_items.kind <> 'missing_cover'
@@ -417,6 +418,7 @@ type ReleaseUsesRow struct {
 	Reviews      int32
 	Listened     int32
 	ListItems    int32
+	ToListen     int32
 	PendingItems int32
 }
 
@@ -427,6 +429,7 @@ func (q *Queries) ReleaseUses(ctx context.Context, releaseID uuid.UUID) (Release
 		&i.Reviews,
 		&i.Listened,
 		&i.ListItems,
+		&i.ToListen,
 		&i.PendingItems,
 	)
 	return i, err

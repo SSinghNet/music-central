@@ -27,6 +27,7 @@ func TestReleaseSummariesHaveTheTagsOfTheRelease(t *testing.T) {
 	album, untagged := api.Release("ok-computer"), api.Release("dummy")
 	api.follow(blake, api.User("avery"))
 	api.Expect(200, "PUT", "/v1/releases/"+album+"/listened", avery, nil)
+	api.Expect(200, "PUT", "/v1/releases/"+album+"/to-listen", avery, nil)
 	review := api.Items("/v1/releases/"+album+"/reviews", "reviews", "")[0].Text("id")
 	tags := map[string]any{}
 	for _, id := range api.Data.Releases {
@@ -50,6 +51,7 @@ func TestReleaseSummariesHaveTheTagsOfTheRelease(t *testing.T) {
 		{"/v1/lists/" + api.List("night") + "/items", ""},
 		{"/v1/me/feed", blake},
 		{"/v1/me/listened", avery},
+		{"/v1/me/to-listen", avery},
 		{"/v1/me/release-states?release_ids=" + album, avery},
 		{"/v1/admin/pending", admin},
 	} {

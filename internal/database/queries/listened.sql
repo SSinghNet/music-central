@@ -1,4 +1,5 @@
 -- name: MarkListened :exec
+WITH heard AS (DELETE FROM to_listen WHERE to_listen.user_id = @user_id AND to_listen.release_id = @release_id)
 INSERT INTO listened (user_id, release_id) VALUES (@user_id, @release_id) ON CONFLICT DO NOTHING;
 
 -- name: UnmarkListened :execrows
@@ -17,10 +18,11 @@ ORDER BY listened_at DESC, release_id DESC
 LIMIT @row_limit OFFSET @row_offset;
 
 -- name: ListenedAt :many
-SELECT releases.id AS release_id, listened.marked_at, reviews.created_at AS reviewed_at
+SELECT releases.id AS release_id, listened.marked_at, reviews.created_at AS reviewed_at, to_listen.saved_at
 FROM releases
 LEFT JOIN listened ON listened.release_id = releases.id AND listened.user_id = @user_id
 LEFT JOIN reviews ON reviews.release_id = releases.id AND reviews.user_id = @user_id
+LEFT JOIN to_listen ON to_listen.release_id = releases.id AND to_listen.user_id = @user_id
 WHERE releases.id = ANY(@release_ids::uuid[]);
 
 -- name: CopyListened :exec

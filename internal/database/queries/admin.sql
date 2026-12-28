@@ -110,6 +110,7 @@ WHERE releases.id = @id
 SELECT (SELECT count(*) FROM reviews WHERE reviews.release_id = @release_id::uuid)::integer AS reviews,
        (SELECT count(*) FROM listened WHERE listened.release_id = @release_id::uuid)::integer AS listened,
        (SELECT count(*) FROM list_items WHERE list_items.release_id = @release_id::uuid)::integer AS list_items,
+       (SELECT count(*) FROM to_listen WHERE to_listen.release_id = @release_id::uuid)::integer AS to_listen,
        (SELECT count(*)
         FROM pending_items
         WHERE pending_items.release_id = @release_id::uuid AND pending_items.kind <> 'missing_cover'

@@ -87,6 +87,9 @@ func TestLegacyReviewWithoutAScoreWaitsForTheAdmin(t *testing.T) {
 				t.Errorf("tags = %v", got)
 			}
 			h.counts(map[string]int{"reviews": 0})
+			if err := h.queries.SaveToListen(t.Context(), db.SaveToListenParams{UserID: h.reviewer, ReleaseID: release}); err != nil {
+				t.Fatal(err)
+			}
 
 			for _, bad := range []*int32{nil, score(101), score(-1)} {
 				err := h.complete(item.ID, release, bad)
@@ -102,7 +105,7 @@ func TestLegacyReviewWithoutAScoreWaitsForTheAdmin(t *testing.T) {
 			if reviews := h.reviews(); len(reviews) != 1 || reviews[0].Score != 0 || reviews[0].TextMarkdown != "Review text" || reviews[0].CreatedAt.Year() != 2024 {
 				t.Errorf("reviews = %+v", reviews)
 			}
-			h.counts(map[string]int{"legacy_albums": 1})
+			h.counts(map[string]int{"legacy_albums": 1, "to_listen": 0})
 		})
 	}
 }
