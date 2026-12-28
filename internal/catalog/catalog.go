@@ -186,6 +186,21 @@ func (s *Service) ListTags(ctx context.Context, req *pb.ListTagsRequest) (*pb.Li
 	return &pb.ListTagsResponse{Tags: tags, NextPageToken: found.Next, TotalSize: found.Total}, nil
 }
 
+func (s *Service) GetTag(ctx context.Context, req *pb.GetTagRequest) (*pb.GetTagResponse, error) {
+	id, err := api.ParseID("id", req.GetId())
+	if err != nil {
+		return nil, err
+	}
+	tags, err := store.Tags(ctx, s.queries, []uuid.UUID{id})
+	if err != nil {
+		return nil, err
+	}
+	if len(tags) == 0 {
+		return nil, api.NotFound("tag")
+	}
+	return &pb.GetTagResponse{Tag: tags[0]}, nil
+}
+
 func (s *Service) Search(ctx context.Context, req *pb.SearchRequest) (*pb.SearchResponse, error) {
 	query, err := api.Text("q", req.GetQ(), 1, maxQueryLength)
 	if err != nil {
