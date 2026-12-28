@@ -3,10 +3,13 @@ package database
 import (
 	"context"
 	"embed"
+	"errors"
 	"fmt"
 	"io/fs"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
@@ -15,11 +18,23 @@ import (
 	"github.com/SSinghNet/music-central/internal/database/db"
 )
 
+const (
+	fewestConnections = 16
+	mostAttempts      = 3
+	deadlockDetected  = "40P01"
+)
+
 //go:embed migrations/*.sql
 var migrations embed.FS
 
 func InTransaction(ctx context.Context, pool *pgxpool.Pool, work func(*db.Queries) error) error {
-	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error { return work(db.New(tx)) })
+	for attempt := 1; ; attempt++ {
+		err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error { return work(db.New(tx)) })
+		var failure *pgconn.PgError
+		if attempt == mostAttempts || !errors.As(err, &failure) || failure.Code != deadlockDetected {
+			return err
+		}
+	}
 }
 
 func InSnapshot(ctx context.Context, pool *pgxpool.Pool, work func(*db.Queries) error) error {
@@ -28,7 +43,14 @@ func InSnapshot(ctx context.Context, pool *pgxpool.Pool, work func(*db.Queries) 
 }
 
 func Open(ctx context.Context, url string) (*pgxpool.Pool, error) {
-	pool, err := pgxpool.New(ctx, url)
+	config, err := pgxpool.ParseConfig(url)
+	if err != nil {
+		return nil, err
+	}
+	if !strings.Contains(url, "pool_max_conns") {
+		config.MaxConns = max(config.MaxConns, fewestConnections)
+	}
+	pool, err := pgxpool.NewWithConfig(ctx, config)
 	if err != nil {
 		return nil, err
 	}

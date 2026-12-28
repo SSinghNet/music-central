@@ -2,6 +2,8 @@ package database_test
 
 import (
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/google/uuid"
@@ -161,5 +163,70 @@ func TestRematchQueriesKeepLegacyRowsAndAdminCovers(t *testing.T) {
 	var legacy uuid.UUID
 	if err := pool.QueryRow(t.Context(), `SELECT release_id FROM legacy_albums WHERE legacy_id = 412`).Scan(&legacy); err != nil || legacy != right {
 		t.Errorf("legacy album is on %v, err = %v", legacy, err)
+	}
+}
+
+func TestDeadlockedTransactionsAreRunAgain(t *testing.T) {
+	pool := databasetest.Open(t, "")
+	if err := database.Migrate(t.Context(), pool); err != nil {
+		t.Fatal(err)
+	}
+	artists := []uuid.UUID{uuid.New(), uuid.New()}
+	for _, id := range artists {
+		if _, err := db.New(pool).UpsertArtist(t.Context(), db.UpsertArtistParams{ID: id, MusicbrainzID: id, Name: "x"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var holding sync.WaitGroup
+	holding.Add(2)
+	results := make(chan error, 2)
+	var runs atomic.Int32
+	for i := range 2 {
+		go func() {
+			first := true
+			results <- database.InTransaction(t.Context(), pool, func(q *db.Queries) error {
+				runs.Add(1)
+				for step, id := range []uuid.UUID{artists[i], artists[1-i]} {
+					if _, err := q.UpsertArtist(t.Context(), db.UpsertArtistParams{ID: id, MusicbrainzID: id, Name: "x"}); err != nil {
+						return err
+					}
+					if step == 0 && first {
+						first = false
+						holding.Done()
+						holding.Wait()
+					}
+				}
+				return nil
+			})
+		}()
+	}
+	for range 2 {
+		if err := <-results; err != nil {
+			t.Error(err)
+		}
+	}
+	if runs.Load() != 3 {
+		t.Errorf("runs = %d", runs.Load())
+	}
+}
+
+func TestPoolLeavesRoomForSlowRequests(t *testing.T) {
+	address := databasetest.URL(t)
+	separator := "?"
+	if strings.Contains(address, "?") {
+		separator = "&"
+	}
+	for url, enough := range map[string]func(int32) bool{
+		address:                                  func(most int32) bool { return most >= 16 },
+		address + separator + "pool_max_conns=3": func(most int32) bool { return most == 3 },
+	} {
+		pool, err := database.Open(t.Context(), url)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer pool.Close()
+		if most := pool.Config().MaxConns; !enough(most) {
+			t.Errorf("most connections = %d", most)
+		}
 	}
 }
