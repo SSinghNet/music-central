@@ -18,8 +18,8 @@ After 10 failed logins, a username is blocked from logging in until 15 minutes a
 
 | Variable | Purpose |
 | --- | --- |
-| `DATABASE_URL` | Postgres. Required |
-| `JWT_SECRET` | Signs access tokens. Required, at least 32 characters |
+| `DATABASE_URL` | Postgres. Required. Up to 16 connections are used, or one per CPU core if that is more. `pool_max_conns` in the address changes that |
+| `JWT_SECRET` | Signs access tokens. Required, at least 32 characters. The default in `docker-compose.yml` is public, so it is refused unless `INSECURE_COOKIES` is `true` |
 | `INSECURE_COOKIES` | `true` leaves `Secure` out of the refresh token cookie. For local use over plain HTTP |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | Creates the admin account if there is none |
 | `METADATA_ADDRESS` | gRPC `host:port` of `music-metadata`. Defaults to `localhost:9090` |
@@ -64,7 +64,7 @@ Positions and printed numbers, such as `A1`, stay in place, and the tracks move 
 
 - `musicbrainz_id` is the recording for a track, and the release group for everything else.
 - A cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets an apostrophe in front, because a spreadsheet could run it as a formula.
-- A file over 128 MB is refused. The whole file is held in memory a few times while it is sent.
+- A file over 128 MB is refused. The whole file is held in memory a few times while it is sent, up to about 900 MB for the largest, so one export runs at a time. Others wait up to 30 seconds and then get status 429.
 
 ## Test data
 

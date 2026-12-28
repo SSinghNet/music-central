@@ -35,6 +35,13 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	insecureCookies := os.Getenv("INSECURE_COOKIES") == "true"
+	if auth.IsPublished(os.Getenv("JWT_SECRET")) {
+		if !insecureCookies {
+			return errors.New("JWT_SECRET is the public default from docker-compose.yml, so anyone could sign in as the admin: set your own")
+		}
+		log.Print("WARNING: JWT_SECRET is the public default, so anyone who can reach this server can sign in as the admin. Never deploy this")
+	}
 	signer, err := auth.NewSigner(os.Getenv("JWT_SECRET"))
 	if err != nil {
 		return err
@@ -69,7 +76,7 @@ func run() error {
 	defer metadataConn.Close()
 	metadata := metadatav1.NewMetadataServiceClient(metadataConn)
 	completer := ingest.Completer{LegacyReviewer: os.Getenv("LEGACY_REVIEWER")}
-	deps := server.Dependencies{Pool: db, Signer: signer, Metadata: metadata, Completer: completer, InsecureCookies: os.Getenv("INSECURE_COOKIES") == "true"}
+	deps := server.Dependencies{Pool: db, Signer: signer, Metadata: metadata, Completer: completer, InsecureCookies: insecureCookies}
 	var brokers []string
 	if list := os.Getenv("KAFKA_BROKERS"); list != "" {
 		brokers = strings.Split(list, ",")
@@ -106,11 +113,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	httpSrv := &http.Server{
-		Addr:              ":" + cmp.Or(os.Getenv("PORT"), "8082"),
-		Handler:           gateway,
-		ReadHeaderTimeout: 5 * time.Second,
-	}
+	httpSrv := server.NewHTTP(":"+cmp.Or(os.Getenv("PORT"), "8082"), gateway)
 
 	failed := make(chan error, 3)
 	go func() {

@@ -17,13 +17,14 @@ import (
 
 type Service struct {
 	pb.UnimplementedSocialServiceServer
-	pool    *pgxpool.Pool
-	queries *db.Queries
-	view    store.View
+	pool     *pgxpool.Pool
+	queries  *db.Queries
+	view     store.View
+	counting api.Slots
 }
 
 func NewService(pool *pgxpool.Pool, view store.View) *Service {
-	return &Service{pool: pool, queries: db.New(pool), view: view}
+	return &Service{pool: pool, queries: db.New(pool), view: view, counting: api.NewSlots(concurrentStatistics)}
 }
 
 func (s *Service) FollowUser(ctx context.Context, req *pb.FollowUserRequest) (*pb.FollowUserResponse, error) {

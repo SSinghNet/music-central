@@ -15,8 +15,9 @@ import (
 )
 
 const (
-	mostRanked  = 10
-	scoreRanges = 10
+	mostRanked           = 10
+	concurrentStatistics = 2
+	scoreRanges          = 10
 )
 
 func (s *Service) GetUserStatistics(ctx context.Context, req *pb.GetUserStatisticsRequest) (*pb.GetUserStatisticsResponse, error) {
@@ -31,6 +32,11 @@ func (s *Service) GetUserStatistics(ctx context.Context, req *pb.GetUserStatisti
 	if req.GetYear() != 0 {
 		period.FromTime, period.ToTime = startOf(int(req.GetYear())), startOf(int(req.GetYear())+1)
 	}
+	release, err := s.counting.Take(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 	resp := &pb.GetUserStatisticsResponse{}
 	err = database.InSnapshot(ctx, s.pool, func(q *db.Queries) error {
 		exists, err := q.UserExists(ctx, id)
