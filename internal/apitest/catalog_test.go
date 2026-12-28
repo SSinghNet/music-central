@@ -92,6 +92,19 @@ func TestTags(t *testing.T) {
 	equal(t, "highest score", api.Keys(texts(api.Items(path+"?sort=RELEASE_SORT_HIGHEST_SCORE", "releases", ""), "id")), []string{"archangel", "burial", "rival-dealer"})
 }
 
+func TestTag(t *testing.T) {
+	t.Parallel()
+	api := Start(t, nil)
+	id := api.Tag("dubstep")
+	tag := api.Expect(200, "GET", "/v1/tags/"+id, "", nil)
+	equal(t, "id", tag.Text("tag.id"), id)
+	equal(t, "name", tag.Text("tag.name"), "dubstep")
+	equal(t, "release_count", tag.Get("tag.release_count"), 3)
+	missing := api.ExpectError(notFound, "", "GET", "/v1/tags/"+absentID, "", nil)
+	equal(t, "message for a missing tag", missing.Text("message"), "tag not found")
+	api.ExpectError(invalidArgument, "id", "GET", "/v1/tags/not-an-id", "", nil)
+}
+
 func TestReleaseFiltersCombine(t *testing.T) {
 	t.Parallel()
 	api := Start(t, nil)
