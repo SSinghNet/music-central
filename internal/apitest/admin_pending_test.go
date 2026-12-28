@@ -302,3 +302,59 @@ func TestAdminResolvingTwoItemsToOneReleaseSavesItOnce(t *testing.T) {
 		}
 	}
 }
+
+func TestAdminGetsCandidatesOnTheirOwn(t *testing.T) {
+	a := startAdmin(t, nil)
+	id := a.findPending(`Untitled 7"`)
+	path := "pending/" + id
+	a.metadata.matches = []*metadatav1.ReleaseMatch{{Release: &metadatav1.ReleaseSummary{Id: adminLovelessGroup, Title: "Loveless"}, Confidence: 0.7}}
+	whole := a.do(200, "GET", path, nil)
+	lookups := a.metadata.lookups
+	without := a.do(200, "GET", path+"?without_candidates=true", nil)
+	equal(t, "lookups without candidates", a.metadata.lookups, lookups)
+	if without.Len("candidates") != 0 || without.Get("candidates_unavailable") != false {
+		t.Errorf("without candidates = %s", without.Raw)
+	}
+	equal(t, "item", without.Get("item"), whole.Get("item"))
+	equal(t, "attempts", without.Get("attempts"), whole.Get("attempts"))
+	if own := a.do(200, "GET", path+"/candidates", nil); own.Len("candidates") != 1 || own.Text("candidates.0.title") != "Loveless" {
+		t.Errorf("candidates = %s", own.Raw)
+	}
+	equal(t, "candidates", a.do(200, "GET", path+"/candidates", nil).Get("candidates"), whole.Get("candidates"))
+
+	for code, want := range map[codes.Code]int{codes.Unavailable: 503, codes.DeadlineExceeded: 503, codes.Internal: 500} {
+		a.metadata.fail(code, "the upstream message")
+		if got := a.do(want, "GET", path+"/candidates", nil); strings.Contains(got.Raw, "upstream") {
+			t.Errorf("error = %s", got.Raw)
+		}
+		a.do(200, "GET", path+"?without_candidates=true", nil)
+	}
+	a.do(200, "POST", path+"/dismiss", nil)
+	equal(t, "candidates of a dismissed item", a.do(200, "GET", path+"/candidates", nil).Get("candidates"), []any{})
+	a.do(404, "GET", "pending/"+adminMissing+"/candidates", nil)
+	a.do(400, "GET", "pending/nope/candidates", nil)
+}
+
+func TestAdminPendingFilters(t *testing.T) {
+	a := startAdmin(t, nil)
+	for i, item := range []db.InsertPendingItemParams{
+		{Topic: "releases", Payload: []byte(`{"name": "x", "source": "Never Matched"}`)},
+		{Topic: "releases", Payload: []byte(`{"name": "y", "source": "Never Matched"}`)},
+		{Topic: "releases", Payload: []byte(`{"source": ""}`)},
+		{Topic: "releases", Payload: []byte(`{"source": ["list"]}`)},
+		{Topic: "releases", Payload: []byte(`{"source": null}`)},
+		{Topic: "releases", Payload: []byte(`"text"`)},
+		{Topic: "releases"},
+		{Topic: "legacy-albums", Payload: []byte(`{"source": "Old site"}`)},
+	} {
+		item.Kind, item.Status, item.MessageKey = "unmatched_release", "escalated", strconv.Itoa(i)
+		a.addPending(item)
+	}
+	sources, _ := a.do(200, "GET", "pending/filters", nil).Get("sources").([]any)
+	equal(t, "sources", sources, []string{"Bandcamp", "Never Matched", "Stereogum"})
+	for _, source := range sources {
+		if len(items(a.do(200, "GET", with("pending", "sources", source.(string)), nil), "items")) == 0 {
+			t.Errorf("no pending items from %s", source)
+		}
+	}
+}

@@ -11,6 +11,12 @@ WHERE (cardinality(@kinds::text[]) = 0 OR kind = ANY(@kinds::text[]))
 ORDER BY created_at DESC, id DESC
 LIMIT @row_limit OFFSET @row_offset;
 
+-- name: AdminPendingSources :many
+SELECT DISTINCT (payload ->> 'source')::text AS source
+FROM pending_items
+WHERE topic = 'releases' AND jsonb_typeof(payload -> 'source') = 'string' AND payload ->> 'source' <> ''
+ORDER BY source;
+
 -- name: AdminGetPendingItem :one
 SELECT id, kind, status, topic, message_key, payload, malformed, release_id, retry_count, next_retry_at, created_at
 FROM pending_items

@@ -39,6 +39,7 @@ type adminMetadata struct {
 	mu         sync.Mutex
 	releases   map[string]*metadatav1.Release
 	recordings map[string]*metadatav1.Recording
+	editions   map[string][]*metadatav1.EditionSummary
 	matches    []*metadatav1.ReleaseMatch
 	match      *metadatav1.ReleaseMatch
 	found      *metadatav1.SearchResponse
@@ -131,6 +132,19 @@ func (m *adminMetadata) GetTrack(ctx context.Context, req *metadatav1.GetTrackRe
 		return nil, status.Error(codes.NotFound, "not found")
 	}
 	return &metadatav1.GetTrackResponse{Recording: proto.CloneOf(recording)}, nil
+}
+
+func (m *adminMetadata) ListEditions(ctx context.Context, req *metadatav1.ListEditionsRequest, _ ...grpc.CallOption) (*metadatav1.ListEditionsResponse, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err := m.lookup(ctx); err != nil {
+		return nil, err
+	}
+	editions, ok := m.editions[req.GetReleaseId()]
+	if !ok {
+		return nil, status.Error(codes.NotFound, "not found")
+	}
+	return &metadatav1.ListEditionsResponse{Editions: editions}, nil
 }
 
 func (m *adminMetadata) MatchRelease(ctx context.Context, req *metadatav1.MatchReleaseRequest, _ ...grpc.CallOption) (*metadatav1.MatchReleaseResponse, error) {
