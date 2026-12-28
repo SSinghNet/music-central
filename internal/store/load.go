@@ -41,11 +41,15 @@ func (v View) SummariesByID(ctx context.Context, q *db.Queries, ids []uuid.UUID)
 	if err != nil {
 		return nil, err
 	}
+	tags, err := releaseTags(ctx, q, ids)
+	if err != nil {
+		return nil, err
+	}
 	for _, row := range rows {
 		summaries[row.ID] = &centralv1.ReleaseSummary{
 			Id: row.ID.String(), Title: row.Title, ArtistCredits: credits[row.ID], Type: ReleaseType(row.Type),
 			ReleaseDate: api.Date(row.ReleaseDate), Disambiguation: row.Disambiguation, EditionNote: row.EditionNote,
-			AverageScore: average(row.AverageScore, row.ReviewCount), CoverUrl: v.ImageURL(row.CoverKey),
+			AverageScore: average(row.AverageScore, row.ReviewCount), CoverUrl: v.ImageURL(row.CoverKey), Tags: tags[row.ID],
 		}
 	}
 	return summaries, nil
@@ -82,13 +86,11 @@ func (v View) Release(ctx context.Context, q *db.Queries, id uuid.UUID) (*centra
 	for _, link := range links {
 		release.Links = append(release.Links, &centralv1.Link{Type: link.Type, Url: link.Url})
 	}
-	tags, err := q.ReleaseTags(ctx, id)
+	tags, err := releaseTags(ctx, q, []uuid.UUID{id})
 	if err != nil {
 		return nil, err
 	}
-	for _, tag := range tags {
-		release.Tags = append(release.Tags, &centralv1.ReleaseTag{Id: tag.ID.String(), Name: tag.Name, Source: TagSource(tag.Source)})
-	}
+	release.Tags = tags[id]
 	if release.Media, err = media(ctx, q, id); err != nil {
 		return nil, err
 	}
@@ -211,6 +213,16 @@ func credits(ctx context.Context, q *db.Queries, ids []uuid.UUID) (map[uuid.UUID
 	for _, row := range rows {
 		byRelease[row.ReleaseID] = append(byRelease[row.ReleaseID],
 			&centralv1.ArtistCredit{ArtistId: row.ArtistID.String(), Name: row.Name, JoinPhrase: row.JoinPhrase})
+	}
+	return byRelease, err
+}
+
+func releaseTags(ctx context.Context, q *db.Queries, ids []uuid.UUID) (map[uuid.UUID][]*centralv1.ReleaseTag, error) {
+	rows, err := q.ReleaseTags(ctx, ids)
+	byRelease := map[uuid.UUID][]*centralv1.ReleaseTag{}
+	for _, row := range rows {
+		byRelease[row.ReleaseID] = append(byRelease[row.ReleaseID],
+			&centralv1.ReleaseTag{Id: row.ID.String(), Name: row.Name, Source: TagSource(row.Source)})
 	}
 	return byRelease, err
 }
