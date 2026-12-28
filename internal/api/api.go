@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -81,6 +82,18 @@ func Text(field, value string, shortest, longest int) (string, error) {
 		return "", Invalid(field, "must have at most %d characters", longest)
 	}
 	return value, nil
+}
+
+func IsWebURL(raw string) bool {
+	parsed, err := url.Parse(raw)
+	return err == nil && parsed.Host != "" && (parsed.Scheme == "http" || parsed.Scheme == "https")
+}
+
+func WebURLOrNone(raw string) string {
+	if IsWebURL(raw) {
+		return raw
+	}
+	return ""
 }
 
 type Page struct {

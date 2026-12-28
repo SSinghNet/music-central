@@ -51,7 +51,7 @@ func saveArtistDetails(ctx context.Context, q *db.Queries, id uuid.UUID, savedNa
 	if err := q.SetArtistDetails(ctx, db.SetArtistDetailsParams{
 		ID: id, Name: cmp.Or(artist.GetName(), savedName), SortName: artist.GetSortName(), Type: store.ArtistTypeName(artist.GetType()), Disambiguation: artist.GetDisambiguation(),
 		Country: artist.GetCountry(), BeginDate: begin, EndDate: end, Ended: artist.GetEnded(),
-		BioText: artist.GetBio().GetText(), BioSourceUrl: artist.GetBio().GetSourceUrl(), BioLicense: artist.GetBio().GetLicense(),
+		BioText: artist.GetBio().GetText(), BioSourceUrl: api.WebURLOrNone(artist.GetBio().GetSourceUrl()), BioLicense: artist.GetBio().GetLicense(),
 		Complete: complete,
 	}); err != nil {
 		return err

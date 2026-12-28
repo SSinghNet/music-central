@@ -232,7 +232,7 @@ func SetArtistImageSource(ctx context.Context, q *db.Queries, id uuid.UUID, arti
 	credit := artist.GetImageCredit()
 	return q.ReplaceArtistImageSource(ctx, db.ReplaceArtistImageSourceParams{
 		ID: id, ImageSourceUrl: artist.GetImageUrl(), ImageAuthor: credit.GetAuthor(), ImageLicense: credit.GetLicense(),
-		ImageLicenseUrl: credit.GetLicenseUrl(), ImagePageUrl: credit.GetSourceUrl(),
+		ImageLicenseUrl: api.WebURLOrNone(credit.GetLicenseUrl()), ImagePageUrl: api.WebURLOrNone(credit.GetSourceUrl()),
 	})
 }
 

@@ -130,6 +130,30 @@ func TestArtistBioSurvivesAGap(t *testing.T) {
 	}
 }
 
+func TestLookedUpArtistsKeepOnlyWebLinks(t *testing.T) {
+	h := start(t)
+	h.consume(TopicReleases, "event-1", scraped(nil))
+	credits, err := h.queries.ReleaseCredits(t.Context(), []uuid.UUID{h.releaseID()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, script := credits[0].ArtistID, "javascript:alert(1)"
+	if err := saveArtistDetails(t.Context(), h.queries, id, "Artist", &metadatav1.Artist{
+		Bio:         &metadatav1.SourcedText{Text: "A band.", SourceUrl: script},
+		ImageUrl:    "https://example.com/photo",
+		ImageCredit: &metadatav1.ImageCredit{Author: "Ann", License: "CC BY 4.0", LicenseUrl: script, SourceUrl: "https://example.com/page"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := h.queries.GetArtist(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.BioText != "A band." || saved.BioSourceUrl != "" || saved.ImageAuthor != "Ann" || saved.ImageLicenseUrl != "" || saved.ImagePageUrl != "https://example.com/page" {
+		t.Errorf("saved = %+v", saved)
+	}
+}
+
 func TestHandEditsSurviveArtistLookups(t *testing.T) {
 	h := start(t)
 	h.timing.ArtistRetry = 0
