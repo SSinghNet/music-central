@@ -86,3 +86,12 @@ func AddReviews(t testing.TB, pool *pgxpool.Pool, userID uuid.UUID, count, textL
 		t.Fatal(err)
 	}
 }
+
+func AddExpiredRefreshToken(t testing.TB, pool *pgxpool.Pool) {
+	t.Helper()
+	if _, err := pool.Exec(t.Context(), `
+		INSERT INTO refresh_tokens (token_hash, user_id, session_id, expires_at, used_at)
+		SELECT 'expired', user_id, session_id, now() - interval '1 day', now() - interval '30 days' FROM refresh_tokens LIMIT 1`); err != nil {
+		t.Fatal(err)
+	}
+}

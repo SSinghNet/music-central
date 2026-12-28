@@ -93,3 +93,15 @@ func TestExpiredSessionsAreNotListed(t *testing.T) {
 	databasetest.ExpireRefreshTokens(t, api.Pool)
 	equal(t, "sessions", len(api.sessions(token)), 0)
 }
+
+func TestRefreshRemovesExpiredTokens(t *testing.T) {
+	t.Parallel()
+	api := Start(t, nil)
+	api.Login("avery")
+	databasetest.ExpireRefreshTokens(t, api.Pool)
+	_, refresh := api.Session("avery")
+	equal(t, "tokens after a login", databasetest.Count(t, api.Pool, "refresh_tokens"), 1)
+	databasetest.AddExpiredRefreshToken(t, api.Pool)
+	equal(t, "refresh", api.Refresh(refresh).Status, 200)
+	equal(t, "tokens after a refresh", databasetest.Count(t, api.Pool, "refresh_tokens"), 2)
+}

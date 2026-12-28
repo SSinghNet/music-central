@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/base64"
@@ -9,6 +10,8 @@ import (
 	"strings"
 
 	"golang.org/x/crypto/argon2"
+
+	"github.com/SSinghNet/music-central/internal/api"
 )
 
 const (
@@ -22,19 +25,21 @@ const (
 )
 
 var (
-	hashing    = make(chan struct{}, concurrentHashes)
+	hashing    = api.NewSlots(concurrentHashes)
 	hashPrefix = fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$", argon2.Version, memoryKiB, iterations, threads)
-	absentUser = HashPassword(rand.Text())
+	absentUser = encode(newSalt(), make([]byte, keyBytes))
 )
 
-func HashPassword(password string) string {
-	salt := make([]byte, saltBytes)
-	rand.Read(salt)
-	return hashPrefix + base64.RawStdEncoding.EncodeToString(salt) + "$" +
-		base64.RawStdEncoding.EncodeToString(derive(password, salt))
+func HashPassword(ctx context.Context, password string) (string, error) {
+	salt := newSalt()
+	key, err := derive(ctx, password, salt)
+	if err != nil {
+		return "", err
+	}
+	return encode(salt, key), nil
 }
 
-func VerifyPassword(hash, password string) (bool, error) {
+func VerifyPassword(ctx context.Context, hash, password string) (bool, error) {
 	rest, ok := strings.CutPrefix(hash, hashPrefix)
 	if !ok {
 		return false, errors.New("password hash has an unknown format")
@@ -45,15 +50,33 @@ func VerifyPassword(hash, password string) (bool, error) {
 	if err := errors.Join(saltErr, keyErr); err != nil {
 		return false, err
 	}
-	return subtle.ConstantTimeCompare(key, derive(password, salt)) == 1, nil
+	found, err := derive(ctx, password, salt)
+	if err != nil {
+		return false, err
+	}
+	return subtle.ConstantTimeCompare(key, found) == 1, nil
 }
 
-func SpendTimeAsIfVerifying(password string) {
-	VerifyPassword(absentUser, password)
+func SpendTimeAsIfVerifying(ctx context.Context, password string) error {
+	_, err := VerifyPassword(ctx, absentUser, password)
+	return err
 }
 
-func derive(password string, salt []byte) []byte {
-	hashing <- struct{}{}
-	defer func() { <-hashing }()
-	return argon2.IDKey([]byte(password), salt, iterations, memoryKiB, threads, keyBytes)
+func newSalt() []byte {
+	salt := make([]byte, saltBytes)
+	rand.Read(salt)
+	return salt
+}
+
+func encode(salt, key []byte) string {
+	return hashPrefix + base64.RawStdEncoding.EncodeToString(salt) + "$" + base64.RawStdEncoding.EncodeToString(key)
+}
+
+func derive(ctx context.Context, password string, salt []byte) ([]byte, error) {
+	release, err := hashing.Take(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	return argon2.IDKey([]byte(password), salt, iterations, memoryKiB, threads, keyBytes), nil
 }

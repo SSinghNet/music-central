@@ -38,9 +38,13 @@ func CreateUser(ctx context.Context, q *db.Queries, user NewUser) (uuid.UUID, er
 	if err != nil {
 		return uuid.Nil, err
 	}
+	hash, err := auth.HashPassword(ctx, user.Password)
+	if err != nil {
+		return uuid.Nil, err
+	}
 	id := uuid.Must(uuid.NewV7())
 	err = q.InsertUser(ctx, db.InsertUserParams{
-		ID: id, Username: username, DisplayName: displayName, Bio: user.Bio, PasswordHash: auth.HashPassword(user.Password), Admin: user.Admin,
+		ID: id, Username: username, DisplayName: displayName, Bio: user.Bio, PasswordHash: hash, Admin: user.Admin,
 	})
 	if api.IsUniqueViolation(err) {
 		return uuid.Nil, status.Error(codes.AlreadyExists, "username is taken")
@@ -90,8 +94,12 @@ func UpdateUser(ctx context.Context, pool *pgxpool.Pool, id uuid.UUID, change Us
 			return err
 		}
 	}
+	var hash string
 	if change.Password != nil {
 		if err := checkPassword("password", *change.Password); err != nil {
+			return err
+		}
+		if hash, err = auth.HashPassword(ctx, *change.Password); err != nil {
 			return err
 		}
 	}
@@ -104,7 +112,7 @@ func UpdateUser(ctx context.Context, pool *pgxpool.Pool, id uuid.UUID, change Us
 			return api.NotFound("user")
 		}
 		if change.Password != nil {
-			return setPassword(ctx, q, id, *change.Password)
+			return setPasswordHash(ctx, q, id, hash)
 		}
 		if change.Disabled != nil && *change.Disabled {
 			return q.DeleteUserSessions(ctx, id)
