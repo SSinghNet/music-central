@@ -3,7 +3,6 @@ package admin
 import (
 	"context"
 	"fmt"
-	"net/url"
 	"strings"
 
 	pb "github.com/SSinghNet/music-contracts/gen/go/music/central/v1"
@@ -218,8 +217,7 @@ func checkURL(field, raw string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	parsed, err := url.Parse(address)
-	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
+	if !api.IsWebURL(address) {
 		return "", api.Invalid(field, "must be an http or https URL")
 	}
 	return address, nil
