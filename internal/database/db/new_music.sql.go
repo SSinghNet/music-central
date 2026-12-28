@@ -164,3 +164,44 @@ func (q *Queries) NewMusicSpecialLabels(ctx context.Context) ([]string, error) {
 	}
 	return items, nil
 }
+
+const releaseNewMusic = `-- name: ReleaseNewMusic :many
+SELECT id, source, link, publish_date, special_label
+FROM new_music
+WHERE release_id = $1
+ORDER BY publish_date DESC, id DESC
+`
+
+type ReleaseNewMusicRow struct {
+	ID           uuid.UUID
+	Source       string
+	Link         string
+	PublishDate  time.Time
+	SpecialLabel string
+}
+
+func (q *Queries) ReleaseNewMusic(ctx context.Context, releaseID uuid.UUID) ([]ReleaseNewMusicRow, error) {
+	rows, err := q.db.Query(ctx, releaseNewMusic, releaseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ReleaseNewMusicRow
+	for rows.Next() {
+		var i ReleaseNewMusicRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Source,
+			&i.Link,
+			&i.PublishDate,
+			&i.SpecialLabel,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

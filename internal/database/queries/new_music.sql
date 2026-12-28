@@ -22,6 +22,12 @@ FROM matching
 ORDER BY matching.publish_date DESC, matching.id DESC
 LIMIT @row_limit OFFSET @row_offset;
 
+-- name: ReleaseNewMusic :many
+SELECT id, source, link, publish_date, special_label
+FROM new_music
+WHERE release_id = @release_id
+ORDER BY publish_date DESC, id DESC;
+
 -- name: NewMusicSources :many
 SELECT DISTINCT source FROM new_music WHERE source <> '' ORDER BY source;
 

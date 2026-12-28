@@ -324,7 +324,8 @@ func TestCommonQueriesUseIndexes(t *testing.T) {
 			_, err := queries.ListNewMusic(t.Context(), db.ListNewMusicParams{Sources: []string{}, SpecialLabels: []string{}, Types: []string{}, RowLimit: 26})
 			return err
 		}},
-		"new music sources": {"new_music_source_idx", func() error { _, err := queries.NewMusicSourceCounts(t.Context()); return err }},
+		"release's new music": {"new_music_release_idx", func() error { _, err := queries.ReleaseNewMusic(t.Context(), id); return err }},
+		"new music sources":   {"new_music_source_idx", func() error { _, err := queries.NewMusicSourceCounts(t.Context()); return err }},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if err := test.run(); !errors.Is(err, errExplained) {
