@@ -208,7 +208,11 @@ func (s *Service) GetMe(ctx context.Context, _ *pb.GetMeRequest) (*pb.GetMeRespo
 	if err != nil {
 		return nil, err
 	}
-	return &pb.GetMeResponse{Profile: profile, Admin: user.Admin}, nil
+	listened, err := s.queries.CountListened(ctx, user.ID)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.GetMeResponse{Profile: profile, Admin: user.Admin, ListenedCount: listened}, nil
 }
 
 func (s *Service) UpdateMe(ctx context.Context, req *pb.UpdateMeRequest) (*pb.UpdateMeResponse, error) {
@@ -267,7 +271,7 @@ func (s *Service) ChangePassword(ctx context.Context, req *pb.ChangePasswordRequ
 
 func (s *Service) issue(ctx context.Context, q *db.Queries, userID, sessionID uuid.UUID) (*pb.Tokens, error) {
 	now := time.Now()
-	access, accessExpires, err := s.signer.Sign(userID, now)
+	access, accessExpires, err := s.signer.Sign(userID, sessionID, now)
 	if err != nil {
 		return nil, err
 	}

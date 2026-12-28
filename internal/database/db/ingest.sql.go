@@ -427,11 +427,13 @@ func (q *Queries) SameReviewExists(ctx context.Context, arg SameReviewExistsPara
 
 const setArtistDetails = `-- name: SetArtistDetails :exec
 UPDATE artists
-SET name = $1, sort_name = $2, disambiguation = $3, country = $4,
+SET name = CASE WHEN 'name' = ANY(edited_fields) THEN name ELSE $1 END,
+    sort_name = CASE WHEN 'sort_name' = ANY(edited_fields) THEN sort_name ELSE $2 END,
+    disambiguation = $3, country = $4,
     begin_date = $5::text, end_date = $6::text, ended = $7,
-    bio_text = CASE WHEN $8::boolean OR $9::text <> '' THEN $9::text ELSE bio_text END,
-    bio_source_url = CASE WHEN $8::boolean OR $9::text <> '' THEN $10::text ELSE bio_source_url END,
-    bio_license = CASE WHEN $8::boolean OR $9::text <> '' THEN $11::text ELSE bio_license END,
+    bio_text = CASE WHEN 'bio' <> ALL(edited_fields) AND ($8::boolean OR $9::text <> '') THEN $9::text ELSE bio_text END,
+    bio_source_url = CASE WHEN 'bio' <> ALL(edited_fields) AND ($8::boolean OR $9::text <> '') THEN $10::text ELSE bio_source_url END,
+    bio_license = CASE WHEN 'bio' <> ALL(edited_fields) AND ($8::boolean OR $9::text <> '') THEN $11::text ELSE bio_license END,
     details_due_at = CASE WHEN $8::boolean THEN NULL ELSE details_due_at END
 WHERE id = $12
 `

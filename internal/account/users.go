@@ -68,6 +68,7 @@ func EnsureAdmin(ctx context.Context, pool *pgxpool.Pool, username, password str
 type UserChange struct {
 	Username    *string
 	DisplayName *string
+	Bio         *string
 	Password    *string
 	Disabled    *bool
 }
@@ -84,13 +85,18 @@ func UpdateUser(ctx context.Context, pool *pgxpool.Pool, id uuid.UUID, change Us
 			return err
 		}
 	}
+	if change.Bio != nil {
+		if *change.Bio, err = api.Text("bio", *change.Bio, 0, longestBio); err != nil {
+			return err
+		}
+	}
 	if change.Password != nil {
 		if err := checkPassword("password", *change.Password); err != nil {
 			return err
 		}
 	}
 	err = database.InTransaction(ctx, pool, func(q *db.Queries) error {
-		updated, err := q.UpdateUser(ctx, db.UpdateUserParams{ID: id, Username: change.Username, DisplayName: change.DisplayName, Disabled: change.Disabled})
+		updated, err := q.UpdateUser(ctx, db.UpdateUserParams{ID: id, Username: change.Username, DisplayName: change.DisplayName, Bio: change.Bio, Disabled: change.Disabled})
 		if err != nil {
 			return err
 		}
@@ -111,9 +117,13 @@ func UpdateUser(ctx context.Context, pool *pgxpool.Pool, id uuid.UUID, change Us
 	return err
 }
 
-func Users(ctx context.Context, q *db.Queries, view store.View, page api.Page) ([]*pb.User, api.Listing[db.ListUsersRow], error) {
+func Users(ctx context.Context, q *db.Queries, view store.View, search string, page api.Page) ([]*pb.User, api.Listing[db.ListUsersRow], error) {
+	patterns, err := store.SearchPatterns(ctx, q, search)
+	if err != nil {
+		return nil, api.Listing[db.ListUsersRow]{}, err
+	}
 	found, err := api.List(page, func(limit, offset int32) ([]db.ListUsersRow, error) {
-		return q.ListUsers(ctx, db.ListUsersParams{RowLimit: limit, RowOffset: offset})
+		return q.ListUsers(ctx, db.ListUsersParams{MostAttempts: mostLoginAttempts, Patterns: patterns, RowLimit: limit, RowOffset: offset})
 	}, func(row db.ListUsersRow) int32 { return row.Total })
 	if err != nil {
 		return nil, found, err
@@ -123,17 +133,26 @@ func Users(ctx context.Context, q *db.Queries, view store.View, page api.Page) (
 		users = append(users, userMessage(view, db.GetUserRow{
 			ID: row.ID, Username: row.Username, DisplayName: row.DisplayName, Bio: row.Bio, PictureKey: row.PictureKey,
 			Admin: row.Admin, Disabled: row.Disabled, CreatedAt: row.CreatedAt,
+			ReviewCount: row.ReviewCount, ListCount: row.ListCount, LoginBlockedUntil: row.LoginBlockedUntil,
 		}))
 	}
 	return users, found, nil
 }
 
 func User(ctx context.Context, q *db.Queries, view store.View, id uuid.UUID) (*pb.User, error) {
-	row, err := q.GetUser(ctx, id)
+	row, err := q.GetUser(ctx, db.GetUserParams{ID: id, MostAttempts: mostLoginAttempts})
 	if err != nil {
 		return nil, api.OrNotFound(err, "user")
 	}
 	return userMessage(view, row), nil
+}
+
+func LiftLoginBlock(ctx context.Context, q *db.Queries, id uuid.UUID) error {
+	exists, err := q.UserExists(ctx, id)
+	if err := api.MustExist(exists, err, "user"); err != nil {
+		return err
+	}
+	return q.ClearLoginAttempts(ctx, id)
 }
 
 func ProfileByUsername(ctx context.Context, q *db.Queries, view store.View, raw string) (*pb.Profile, error) {
@@ -149,8 +168,15 @@ func ProfileByUsername(ctx context.Context, q *db.Queries, view store.View, raw 
 }
 
 func userMessage(view store.View, row db.GetUserRow) *pb.User {
-	return &pb.User{
-		Profile: &pb.Profile{Id: row.ID.String(), Username: row.Username, DisplayName: row.DisplayName, Bio: row.Bio, PictureUrl: view.ImageURL(row.PictureKey)},
-		Admin:   row.Admin, Disabled: row.Disabled, CreatedAt: timestamppb.New(row.CreatedAt),
+	user := &pb.User{
+		Profile: &pb.Profile{
+			Id: row.ID.String(), Username: row.Username, DisplayName: row.DisplayName, Bio: row.Bio, PictureUrl: view.ImageURL(row.PictureKey),
+			ReviewCount: row.ReviewCount, ListCount: row.ListCount,
+		},
+		Admin: row.Admin, Disabled: row.Disabled, CreatedAt: timestamppb.New(row.CreatedAt),
 	}
+	if row.LoginBlockedUntil != nil {
+		user.LoginBlockedUntil = timestamppb.New(*row.LoginBlockedUntil)
+	}
+	return user
 }

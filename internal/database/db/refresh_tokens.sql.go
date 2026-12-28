@@ -21,6 +21,25 @@ func (q *Queries) DeleteExpiredRefreshTokens(ctx context.Context, userID uuid.UU
 	return err
 }
 
+const deleteOtherSessions = `-- name: DeleteOtherSessions :one
+WITH ended AS (
+    DELETE FROM refresh_tokens WHERE user_id = $1 AND session_id <> $2 RETURNING session_id, used_at, expires_at
+)
+SELECT count(DISTINCT session_id) FILTER (WHERE used_at IS NULL AND expires_at > now())::integer FROM ended
+`
+
+type DeleteOtherSessionsParams struct {
+	UserID    uuid.UUID
+	SessionID uuid.UUID
+}
+
+func (q *Queries) DeleteOtherSessions(ctx context.Context, arg DeleteOtherSessionsParams) (int32, error) {
+	row := q.db.QueryRow(ctx, deleteOtherSessions, arg.UserID, arg.SessionID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const deleteSession = `-- name: DeleteSession :exec
 DELETE FROM refresh_tokens WHERE session_id = $1
 `
@@ -38,6 +57,23 @@ WHERE session_id = (SELECT found.session_id FROM refresh_tokens AS found WHERE f
 func (q *Queries) DeleteSessionByToken(ctx context.Context, tokenHash []byte) error {
 	_, err := q.db.Exec(ctx, deleteSessionByToken, tokenHash)
 	return err
+}
+
+const deleteUserSession = `-- name: DeleteUserSession :execrows
+DELETE FROM refresh_tokens WHERE user_id = $1 AND session_id = $2
+`
+
+type DeleteUserSessionParams struct {
+	UserID    uuid.UUID
+	SessionID uuid.UUID
+}
+
+func (q *Queries) DeleteUserSession(ctx context.Context, arg DeleteUserSessionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteUserSession, arg.UserID, arg.SessionID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const deleteUserSessions = `-- name: DeleteUserSessions :exec
@@ -69,6 +105,48 @@ func (q *Queries) InsertRefreshToken(ctx context.Context, arg InsertRefreshToken
 		arg.ExpiresAt,
 	)
 	return err
+}
+
+const listSessions = `-- name: ListSessions :many
+SELECT session_id, max(created_at)::timestamptz AS last_used_at, (count(*) OVER ())::integer AS total
+FROM refresh_tokens
+WHERE user_id = $1
+GROUP BY session_id
+HAVING bool_or(used_at IS NULL AND expires_at > now())
+ORDER BY last_used_at DESC, session_id DESC
+LIMIT $2 OFFSET $3
+`
+
+type ListSessionsParams struct {
+	UserID    uuid.UUID
+	RowLimit  int32
+	RowOffset int32
+}
+
+type ListSessionsRow struct {
+	SessionID  uuid.UUID
+	LastUsedAt time.Time
+	Total      int32
+}
+
+func (q *Queries) ListSessions(ctx context.Context, arg ListSessionsParams) ([]ListSessionsRow, error) {
+	rows, err := q.db.Query(ctx, listSessions, arg.UserID, arg.RowLimit, arg.RowOffset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSessionsRow
+	for rows.Next() {
+		var i ListSessionsRow
+		if err := rows.Scan(&i.SessionID, &i.LastUsedAt, &i.Total); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const lockTokenOwner = `-- name: LockTokenOwner :one

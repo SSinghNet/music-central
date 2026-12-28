@@ -29,12 +29,18 @@ func (q *Queries) InsertReleaseTag(ctx context.Context, arg InsertReleaseTagPara
 }
 
 const listTagIDs = `-- name: ListTagIDs :many
-SELECT id, (count(*) OVER ())::integer AS total FROM tags ORDER BY lower(name) LIMIT $1 OFFSET $2
+SELECT tags.id, (count(*) OVER ())::integer AS total
+FROM tags
+ORDER BY
+    CASE WHEN $1::boolean THEN (SELECT count(*) FROM release_tags WHERE release_tags.tag_id = tags.id) END DESC,
+    lower(tags.name)
+LIMIT $2 OFFSET $3
 `
 
 type ListTagIDsParams struct {
-	RowLimit  int32
-	RowOffset int32
+	MostReleases bool
+	RowLimit     int32
+	RowOffset    int32
 }
 
 type ListTagIDsRow struct {
@@ -43,7 +49,7 @@ type ListTagIDsRow struct {
 }
 
 func (q *Queries) ListTagIDs(ctx context.Context, arg ListTagIDsParams) ([]ListTagIDsRow, error) {
-	rows, err := q.db.Query(ctx, listTagIDs, arg.RowLimit, arg.RowOffset)
+	rows, err := q.db.Query(ctx, listTagIDs, arg.MostReleases, arg.RowLimit, arg.RowOffset)
 	if err != nil {
 		return nil, err
 	}

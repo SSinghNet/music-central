@@ -21,6 +21,18 @@ func (q *Queries) AdminDismissPendingItem(ctx context.Context, id uuid.UUID) err
 	return err
 }
 
+const adminDismissPendingItems = `-- name: AdminDismissPendingItems :execrows
+UPDATE pending_items SET status = 'dismissed', next_retry_at = NULL WHERE id = ANY($1::uuid[]) AND status IN ('retrying', 'escalated')
+`
+
+func (q *Queries) AdminDismissPendingItems(ctx context.Context, ids []uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, adminDismissPendingItems, ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const adminGetPendingItem = `-- name: AdminGetPendingItem :one
 SELECT id, kind, status, topic, message_key, payload, malformed, release_id, retry_count, next_retry_at, created_at
 FROM pending_items
@@ -52,18 +64,26 @@ FROM pending_items
 WHERE (cardinality($1::text[]) = 0 OR kind = ANY($1::text[]))
   AND (cardinality($2::text[]) = 0 OR status = ANY($2::text[]))
   AND (cardinality($3::text[]) = 0 OR (topic = 'releases' AND payload ->> 'source' = ANY($3::text[])))
-  AND ($4::text IS NULL
-       OR to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') COLLATE "C" >= $4::text)
+  AND (cardinality($4::text[]) = 0
+       OR search_text(concat_ws(' ', payload ->> 'name',
+              (SELECT string_agg(artist.name, ' ')
+               FROM jsonb_array_elements_text(CASE WHEN jsonb_typeof(payload -> 'artists') = 'array' THEN payload -> 'artists' ELSE '[]' END) AS artist (name)),
+              (SELECT releases.title FROM releases WHERE releases.id = pending_items.release_id),
+              (SELECT string_agg(release_artists.name, ' ') FROM release_artists WHERE release_artists.release_id = pending_items.release_id)))
+          LIKE ALL($4::text[]))
   AND ($5::text IS NULL
-       OR left(to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD'), length($5::text)) COLLATE "C" <= $5::text)
+       OR to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') COLLATE "C" >= $5::text)
+  AND ($6::text IS NULL
+       OR left(to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD'), length($6::text)) COLLATE "C" <= $6::text)
 ORDER BY created_at DESC, id DESC
-LIMIT $6 OFFSET $7
+LIMIT $7 OFFSET $8
 `
 
 type AdminListPendingItemsParams struct {
 	Kinds       []string
 	Statuses    []string
 	Sources     []string
+	Patterns    []string
 	CreatedFrom *string
 	CreatedTo   *string
 	RowLimit    int32
@@ -80,6 +100,7 @@ func (q *Queries) AdminListPendingItems(ctx context.Context, arg AdminListPendin
 		arg.Kinds,
 		arg.Statuses,
 		arg.Sources,
+		arg.Patterns,
 		arg.CreatedFrom,
 		arg.CreatedTo,
 		arg.RowLimit,
@@ -227,6 +248,15 @@ type AdminResolvePendingItemParams struct {
 
 func (q *Queries) AdminResolvePendingItem(ctx context.Context, arg AdminResolvePendingItemParams) error {
 	_, err := q.db.Exec(ctx, adminResolvePendingItem, arg.ReleaseID, arg.ID)
+	return err
+}
+
+const adminRestorePendingItem = `-- name: AdminRestorePendingItem :exec
+UPDATE pending_items SET status = 'escalated' WHERE id = $1
+`
+
+func (q *Queries) AdminRestorePendingItem(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, adminRestorePendingItem, id)
 	return err
 }
 

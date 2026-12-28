@@ -4,6 +4,13 @@ FROM pending_items
 WHERE (cardinality(@kinds::text[]) = 0 OR kind = ANY(@kinds::text[]))
   AND (cardinality(@statuses::text[]) = 0 OR status = ANY(@statuses::text[]))
   AND (cardinality(@sources::text[]) = 0 OR (topic = 'releases' AND payload ->> 'source' = ANY(@sources::text[])))
+  AND (cardinality(@patterns::text[]) = 0
+       OR search_text(concat_ws(' ', payload ->> 'name',
+              (SELECT string_agg(artist.name, ' ')
+               FROM jsonb_array_elements_text(CASE WHEN jsonb_typeof(payload -> 'artists') = 'array' THEN payload -> 'artists' ELSE '[]' END) AS artist (name)),
+              (SELECT releases.title FROM releases WHERE releases.id = pending_items.release_id),
+              (SELECT string_agg(release_artists.name, ' ') FROM release_artists WHERE release_artists.release_id = pending_items.release_id)))
+          LIKE ALL(@patterns::text[]))
   AND (sqlc.narg(created_from)::text IS NULL
        OR to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') COLLATE "C" >= sqlc.narg(created_from)::text)
   AND (sqlc.narg(created_to)::text IS NULL
@@ -45,6 +52,12 @@ WHERE status = 'escalated' AND kind = 'unmatched_release' AND NOT malformed
 
 -- name: AdminDismissPendingItem :exec
 UPDATE pending_items SET status = 'dismissed', next_retry_at = NULL WHERE id = @id;
+
+-- name: AdminDismissPendingItems :execrows
+UPDATE pending_items SET status = 'dismissed', next_retry_at = NULL WHERE id = ANY(@ids::uuid[]) AND status IN ('retrying', 'escalated');
+
+-- name: AdminRestorePendingItem :exec
+UPDATE pending_items SET status = 'escalated' WHERE id = @id;
 
 -- name: AdminPendingCounts :one
 SELECT (count(*) FILTER (WHERE status = 'retrying'))::integer AS retrying,

@@ -30,6 +30,20 @@ func (q *Queries) CopyListened(ctx context.Context, arg CopyListenedParams) erro
 	return err
 }
 
+const countListened = `-- name: CountListened :one
+SELECT count(*)::integer
+FROM (SELECT listened.release_id FROM listened WHERE listened.user_id = $1
+      UNION
+      SELECT reviews.release_id FROM reviews WHERE reviews.user_id = $1) AS releases
+`
+
+func (q *Queries) CountListened(ctx context.Context, userID uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countListened, userID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const deleteReleaseListened = `-- name: DeleteReleaseListened :exec
 DELETE FROM listened WHERE release_id = $1
 `
@@ -43,6 +57,7 @@ const listListened = `-- name: ListListened :many
 SELECT coalesce(marks.release_id, reviewed.reviewed_id)::uuid AS release_id,
        coalesce(marks.marked_at, reviewed.created_at)::timestamptz AS listened_at,
        (reviewed.reviewed_id IS NOT NULL)::boolean AS reviewed,
+       (marks.release_id IS NOT NULL)::boolean AS marked,
        (count(*) OVER ())::integer AS total
 FROM (SELECT listened.release_id, listened.marked_at FROM listened WHERE listened.user_id = $1) AS marks
 FULL JOIN (SELECT reviews.release_id AS reviewed_id, reviews.created_at FROM reviews WHERE reviews.user_id = $1) AS reviewed
@@ -61,6 +76,7 @@ type ListListenedRow struct {
 	ReleaseID  uuid.UUID
 	ListenedAt time.Time
 	Reviewed   bool
+	Marked     bool
 	Total      int32
 }
 
@@ -77,6 +93,7 @@ func (q *Queries) ListListened(ctx context.Context, arg ListListenedParams) ([]L
 			&i.ReleaseID,
 			&i.ListenedAt,
 			&i.Reviewed,
+			&i.Marked,
 			&i.Total,
 		); err != nil {
 			return nil, err

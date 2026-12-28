@@ -44,6 +44,10 @@ func (s *Service) UpdateRelease(ctx context.Context, req *pb.UpdateReleaseReques
 	if err != nil {
 		return nil, err
 	}
+	media, err := checkMedia(req.GetMedia())
+	if err != nil {
+		return nil, err
+	}
 	err = s.changeRelease(ctx, id, func(q *db.Queries, release db.LockReleasesRow) error {
 		if change.Type != nil && (*change.Type == trackType) != (release.Type == trackType) {
 			return api.Invalid("type", "cannot change between a track and other types")
@@ -57,9 +61,11 @@ func (s *Service) UpdateRelease(ctx context.Context, req *pb.UpdateReleaseReques
 			}
 		}
 		if req.Links != nil {
-			return store.ReplaceLinks(ctx, q, id, links)
+			if err := store.ReplaceLinks(ctx, q, id, links); err != nil {
+				return err
+			}
 		}
-		return nil
+		return editMedia(ctx, q, id, media)
 	})
 	if api.IsForeignKeyViolation(err) {
 		return nil, api.NotFound("artist")
@@ -113,8 +119,12 @@ func releaseChange(id uuid.UUID, req *pb.UpdateReleaseRequest) (change db.Update
 	if change.SetFirstReleaseDate, change.FirstReleaseDate, err = dateChange("first_release_date", req.FirstReleaseDate); err != nil {
 		return change, err
 	}
+	change.SetDuration = req.Duration != nil
+	if change.DurationMs, err = milliseconds("duration", req.Duration); err != nil {
+		return change, err
+	}
 	if req.Description != nil {
-		change.DescriptionText, change.DescriptionSourceUrl, change.DescriptionLicense, err = checkDescription(req.Description)
+		change.DescriptionText, change.DescriptionSourceUrl, change.DescriptionLicense, err = checkSourcedText("description", req.Description)
 	}
 	return change, err
 }
@@ -139,18 +149,18 @@ func checkSecondaryTypes(values []string) ([]string, error) {
 	return checked, nil
 }
 
-func checkDescription(description *pb.SourcedText) (text, sourceURL, license *string, err error) {
+func checkSourcedText(field string, value *pb.SourcedText) (text, sourceURL, license *string, err error) {
 	values := [3]string{}
-	if values[0], err = api.Text("description.text", description.GetText(), 0, longestDescription); err != nil {
+	if values[0], err = api.Text(field+".text", value.GetText(), 0, longestDescription); err != nil {
 		return nil, nil, nil, err
 	}
 	if values[0] != "" {
-		if description.GetSourceUrl() != "" {
-			if values[1], err = checkURL("description.source_url", description.GetSourceUrl()); err != nil {
+		if value.GetSourceUrl() != "" {
+			if values[1], err = checkURL(field+".source_url", value.GetSourceUrl()); err != nil {
 				return nil, nil, nil, err
 			}
 		}
-		if values[2], err = api.Text("description.license", description.GetLicense(), 0, longestLabel); err != nil {
+		if values[2], err = api.Text(field+".license", value.GetLicense(), 0, longestLabel); err != nil {
 			return nil, nil, nil, err
 		}
 	}
@@ -213,6 +223,50 @@ func checkURL(field, raw string) (string, error) {
 		return "", api.Invalid(field, "must be an http or https URL")
 	}
 	return address, nil
+}
+
+func (s *Service) DeleteRelease(ctx context.Context, req *pb.DeleteReleaseRequest) (*pb.DeleteReleaseResponse, error) {
+	id, err := api.ParseID("id", req.GetId())
+	if err != nil {
+		return nil, err
+	}
+	return &pb.DeleteReleaseResponse{}, s.changeRelease(ctx, id, func(q *db.Queries, _ db.LockReleasesRow) error {
+		if err := checkUnused(ctx, q, id); err != nil {
+			return err
+		}
+		if err := q.DismissResolvedMentions(ctx, &id); err != nil {
+			return err
+		}
+		if err := q.DismissMentions(ctx, id); err != nil {
+			return err
+		}
+		if err := q.PutEveryReleaseCoverUnused(ctx, id); err != nil {
+			return err
+		}
+		return q.DeleteRelease(ctx, id)
+	})
+}
+
+func checkUnused(ctx context.Context, q *db.Queries, id uuid.UUID) error {
+	uses, err := q.ReleaseUses(ctx, id)
+	if err != nil {
+		return err
+	}
+	var held []string
+	for _, use := range []struct {
+		what  string
+		count int32
+	}{
+		{"reviews", uses.Reviews}, {"listened marks", uses.Listened}, {"list entries", uses.ListItems}, {"open pending items", uses.PendingItems},
+	} {
+		if use.count > 0 {
+			held = append(held, fmt.Sprintf("%s: %d", use.what, use.count))
+		}
+	}
+	if len(held) > 0 {
+		return status.Errorf(codes.FailedPrecondition, "the release was not deleted, because it is still used (%s)", strings.Join(held, ", "))
+	}
+	return nil
 }
 
 func (s *Service) RematchRelease(ctx context.Context, req *pb.RematchReleaseRequest) (*pb.RematchReleaseResponse, error) {

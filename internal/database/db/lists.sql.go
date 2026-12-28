@@ -114,6 +114,48 @@ func (q *Queries) InsertListItem(ctx context.Context, arg InsertListItemParams) 
 	return err
 }
 
+const listCoverKeys = `-- name: ListCoverKeys :many
+SELECT ranked.list_id, ranked.object_key
+FROM (
+    SELECT list_items.list_id, covers.object_key, row_number() OVER (PARTITION BY list_items.list_id ORDER BY list_items.position) AS place
+    FROM list_items
+    JOIN covers ON covers.release_id = list_items.release_id AND covers.shown
+    WHERE list_items.list_id = ANY($1::uuid[])
+) AS ranked
+WHERE ranked.place <= $2::integer
+ORDER BY ranked.list_id, ranked.place
+`
+
+type ListCoverKeysParams struct {
+	ListIds    []uuid.UUID
+	MostCovers int32
+}
+
+type ListCoverKeysRow struct {
+	ListID    uuid.UUID
+	ObjectKey string
+}
+
+func (q *Queries) ListCoverKeys(ctx context.Context, arg ListCoverKeysParams) ([]ListCoverKeysRow, error) {
+	rows, err := q.db.Query(ctx, listCoverKeys, arg.ListIds, arg.MostCovers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCoverKeysRow
+	for rows.Next() {
+		var i ListCoverKeysRow
+		if err := rows.Scan(&i.ListID, &i.ObjectKey); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listExists = `-- name: ListExists :one
 SELECT EXISTS (SELECT 1 FROM lists WHERE id = $1)
 `

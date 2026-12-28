@@ -152,3 +152,69 @@ func TestRematchCleansUpAfterItself(t *testing.T) {
 		}
 	}
 }
+
+func TestAdminRemovesAPicture(t *testing.T) {
+	api := startWithImages(t)
+	token, admin := api.Login("avery"), api.Login("admin")
+	api.Expect(200, "PUT", "/v1/me/picture", token, object{"upload_id": api.upload(token, imagestest.PNG(t, 20, 10, color.Black))})
+	path := "/v1/admin/users/" + api.User("avery") + "/picture"
+	api.Expect(403, "DELETE", path, token, nil)
+	for range 2 {
+		api.Expect(200, "DELETE", path, admin, nil)
+	}
+	equal(t, "picture", api.Expect(200, "GET", "/v1/me", token, nil).Text("profile.picture_url"), "")
+	api.ExpectError(notFound, "", "DELETE", "/v1/admin/users/"+absentID+"/picture", admin, nil)
+}
+
+func TestAdminSetsAnArtistPhoto(t *testing.T) {
+	api := startWithImages(t)
+	source := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.Write(imagestest.PNG(t, 30, 30, color.Black)) }))
+	t.Cleanup(source.Close)
+	admin, artist := api.Login("admin"), api.Artist("blue")
+	path := "/v1/admin/artists/" + artist + "/image"
+	first := api.Expect(200, "PUT", path, admin, object{
+		"url": source.URL, "credit": object{"author": "Someone", "license": "CC BY 4.0", "license_url": "https://example.com/l", "source_url": "https://example.com/s"},
+	})
+	address := first.Text("artist.image_url")
+	if code, _, _ := imagestest.Get(t, address); code != 200 {
+		t.Errorf("photo = %d", code)
+	}
+	public := api.Expect(200, "GET", "/v1/artists/"+artist, "", nil)
+	equal(t, "public photo", public.Text("artist.image_url"), address)
+	equal(t, "author", public.Text("artist.image_credit.author"), "Someone")
+	equal(t, "license", public.Text("artist.image_credit.license"), "CC BY 4.0")
+	equal(t, "license URL", public.Text("artist.image_credit.license_url"), "https://example.com/l")
+	equal(t, "source URL", public.Text("artist.image_credit.source_url"), "https://example.com/s")
+
+	second := api.Expect(200, "PUT", path, admin, object{"upload_id": api.upload(admin, imagestest.PNG(t, 9, 9, color.White))})
+	if second.Text("artist.image_url") == address || second.Text("artist.image_credit.author") != "" {
+		t.Errorf("second photo = %s", second.Raw)
+	}
+	for field, body := range map[string]object{
+		"url": {"url": "file:///etc/passwd"}, "upload_id": {"upload_id": absentID}, "image": {},
+		"credit.license_url": {"url": source.URL, "credit": object{"license_url": "javascript:alert(1)"}},
+	} {
+		api.ExpectError(invalidArgument, field, "PUT", path, admin, body)
+	}
+	equal(t, "photo after errors", api.Expect(200, "GET", "/v1/artists/"+artist, "", nil).Text("artist.image_url"), second.Text("artist.image_url"))
+	for range 2 {
+		api.Expect(200, "DELETE", path, admin, nil)
+	}
+	removed := api.Expect(200, "GET", "/v1/artists/"+artist, "", nil)
+	equal(t, "removed photo", removed.Text("artist.image_url"), "")
+	equal(t, "removed credit", removed.Get("artist.image_credit"), nil)
+	for _, method := range []string{"PUT", "DELETE"} {
+		api.ExpectError(notFound, "", method, "/v1/admin/artists/"+absentID+"/image", admin, map[string]any{"PUT": object{"url": source.URL}}[method])
+	}
+}
+
+func TestDeletingAReleaseDeletesItsCovers(t *testing.T) {
+	api := startWithImages(t)
+	admin, release := api.Login("admin"), api.AddAlbums(newAlbum{title: "Covered", artist: "Someone"})[0]
+	for _, tint := range []color.Color{color.Black, color.White} {
+		api.Expect(200, "POST", "/v1/admin/releases/"+release+"/covers", admin, object{"upload_id": api.upload(admin, imagestest.PNG(t, 9, 9, tint))})
+	}
+	before := databasetest.Count(t, api.Pool, "unused_images")
+	api.Expect(200, "DELETE", "/v1/admin/releases/"+release, admin, nil)
+	equal(t, "images to delete", databasetest.Count(t, api.Pool, "unused_images"), before+2)
+}

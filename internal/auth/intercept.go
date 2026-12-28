@@ -28,8 +28,9 @@ const (
 )
 
 type User struct {
-	ID    uuid.UUID
-	Admin bool
+	ID        uuid.UUID
+	SessionID uuid.UUID
+	Admin     bool
 }
 
 type userKey struct{}
@@ -98,7 +99,7 @@ func authenticate(ctx context.Context, signer *Signer, queries *db.Queries) (Use
 	if !strings.EqualFold(scheme, "bearer") {
 		return User{}, errSignIn
 	}
-	id, err := signer.Verify(strings.TrimSpace(token))
+	id, sessionID, err := signer.Verify(strings.TrimSpace(token))
 	if err != nil {
 		return User{}, errSignIn
 	}
@@ -106,5 +107,5 @@ func authenticate(ctx context.Context, signer *Signer, queries *db.Queries) (Use
 	if errors.Is(err, pgx.ErrNoRows) {
 		return User{}, errSignIn
 	}
-	return User{ID: id, Admin: admin}, err
+	return User{ID: id, SessionID: sessionID, Admin: admin}, err
 }

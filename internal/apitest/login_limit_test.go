@@ -101,3 +101,27 @@ func TestParallelGuessesCannotPassTheLimit(t *testing.T) {
 	}
 	equal(t, "statuses", counts, map[int]int{401: allowedAttempts, 429: 2 * allowedAttempts})
 }
+
+func TestAdminLiftsTheBlock(t *testing.T) {
+	t.Parallel()
+	api := Start(t, nil)
+	admin := api.Login("admin")
+	session, refresh := api.Session("avery")
+	path := "/v1/admin/users/" + api.User("avery")
+	blockedUntil := func() any { return api.Expect(200, "GET", path, admin, nil).Get("user.login_blocked_until") }
+	api.failLogins("avery", allowedAttempts-1)
+	equal(t, "blocked too early", blockedUntil(), nil)
+	api.failLogins("avery", 1)
+	if until, _ := blockedUntil().(string); time.Until(api.Time(until)) < 14*time.Minute {
+		t.Errorf("blocked until %q", until)
+	}
+	equal(t, "in the list", api.Items("/v1/admin/users?q=avery", "users", admin)[0].Get("login_blocked_until"), blockedUntil())
+	equal(t, "login", api.tryLogin("avery", Password).Status, 429)
+	for range 2 {
+		api.Expect(200, "DELETE", path+"/login-block", admin, nil)
+	}
+	equal(t, "blocked after lifting", blockedUntil(), nil)
+	equal(t, "login after lifting", api.tryLogin("avery", Password).Status, 200)
+	api.Expect(200, "GET", "/v1/me", session, nil)
+	equal(t, "older session", api.Refresh(refresh).Status, 200)
+}

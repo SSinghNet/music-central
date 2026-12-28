@@ -19,6 +19,7 @@ import (
 	"github.com/SSinghNet/music-central/internal/database"
 	"github.com/SSinghNet/music-central/internal/database/db"
 	"github.com/SSinghNet/music-central/internal/resolve"
+	"github.com/SSinghNet/music-central/internal/store"
 )
 
 const (
@@ -30,14 +31,18 @@ const (
 	statusPrefix           = "PENDING_STATUS_"
 	matchTimeout           = 20 * time.Second
 	longestSource          = 200
+	mostDismissed          = 100
 )
 
 func (s *Service) ListPendingItems(ctx context.Context, req *pb.ListPendingItemsRequest) (*pb.ListPendingItemsResponse, error) {
 	if err := checkSources(req.GetSources()); err != nil {
 		return nil, err
 	}
+	query, err := api.Text("q", req.GetQ(), 0, longestQuery)
+	if err != nil {
+		return nil, err
+	}
 	filter := db.AdminListPendingItemsParams{Sources: append([]string{}, req.GetSources()...)}
-	var err error
 	if filter.Kinds, err = enumNames("kinds", kindPrefix, pb.PendingKind_name, req.GetKinds()); err != nil {
 		return nil, err
 	}
@@ -48,6 +53,9 @@ func (s *Service) ListPendingItems(ctx context.Context, req *pb.ListPendingItems
 		return nil, err
 	}
 	if filter.CreatedTo, err = api.DateText("created_to", req.GetCreatedTo()); err != nil {
+		return nil, err
+	}
+	if filter.Patterns, err = store.SearchPatterns(ctx, s.queries, query); err != nil {
 		return nil, err
 	}
 	page, err := api.ParsePage(req.GetPageSize(), req.GetPageToken())
@@ -264,16 +272,9 @@ func (s *Service) RetryPendingItem(ctx context.Context, req *pb.RetryPendingItem
 		if err := q.AdminRetryPendingItem(ctx, id); err != nil {
 			return err
 		}
-		row, err := q.AdminGetPendingItem(ctx, id)
-		if err != nil {
-			return err
-		}
-		items, err := s.pendingWithReleases(ctx, q, row)
-		if err != nil {
-			return err
-		}
-		item = items[0]
-		return nil
+		var err error
+		item, err = s.pendingItem(ctx, q, id)
+		return err
 	})
 	if err != nil {
 		return nil, err
@@ -310,6 +311,70 @@ func (s *Service) DismissPendingItem(ctx context.Context, req *pb.DismissPending
 		return nil, err
 	}
 	return &pb.DismissPendingItemResponse{}, nil
+}
+
+func (s *Service) DismissPendingItems(ctx context.Context, req *pb.DismissPendingItemsRequest) (*pb.DismissPendingItemsResponse, error) {
+	if len(req.GetIds()) == 0 || len(req.GetIds()) > mostDismissed {
+		return nil, api.Invalid("ids", "must have from 1 to %d values", mostDismissed)
+	}
+	var ids []uuid.UUID
+	for _, raw := range req.GetIds() {
+		id, err := api.ParseID("ids", raw)
+		if err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	dismissed, err := s.queries.AdminDismissPendingItems(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.DismissPendingItemsResponse{DismissedCount: int32(dismissed)}, nil
+}
+
+func (s *Service) RestorePendingItem(ctx context.Context, req *pb.RestorePendingItemRequest) (*pb.RestorePendingItemResponse, error) {
+	id, err := api.ParseID("id", req.GetId())
+	if err != nil {
+		return nil, err
+	}
+	var item *pb.PendingItem
+	err = database.InTransaction(ctx, s.pool, func(q *db.Queries) error {
+		row, err := q.AdminLockPendingItem(ctx, id)
+		if err != nil {
+			return api.OrNotFound(err, "pending item")
+		}
+		if row.Status != "dismissed" {
+			return status.Errorf(codes.FailedPrecondition, "pending item is %s, not dismissed", row.Status)
+		}
+		if row.Kind == kindMissingCover {
+			if covered, err := q.HasCover(ctx, *row.ReleaseID); err != nil {
+				return err
+			} else if covered {
+				return status.Error(codes.FailedPrecondition, "the release has a cover now, so nothing is missing")
+			}
+		}
+		if err := q.AdminRestorePendingItem(ctx, id); err != nil {
+			return err
+		}
+		item, err = s.pendingItem(ctx, q, id)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &pb.RestorePendingItemResponse{Item: item}, nil
+}
+
+func (s *Service) pendingItem(ctx context.Context, q *db.Queries, id uuid.UUID) (*pb.PendingItem, error) {
+	row, err := q.AdminGetPendingItem(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	items, err := s.pendingWithReleases(ctx, q, row)
+	if err != nil {
+		return nil, err
+	}
+	return items[0], nil
 }
 
 func (s *Service) changeOpenItem(ctx context.Context, id uuid.UUID, change func(*db.Queries, db.PendingItem) error) error {

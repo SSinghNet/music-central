@@ -51,22 +51,37 @@ func (q *Queries) AdminExists(ctx context.Context) (bool, error) {
 }
 
 const getUser = `-- name: GetUser :one
-SELECT id, username, display_name, bio, picture_key, admin, disabled, created_at FROM users WHERE id = $1
+SELECT users.id, users.username, users.display_name, users.bio, users.picture_key, users.admin, users.disabled, users.created_at,
+       (SELECT count(*) FROM reviews WHERE reviews.user_id = users.id)::integer AS review_count,
+       (SELECT count(*) FROM lists WHERE lists.user_id = users.id)::integer AS list_count,
+       login_attempts.expires_at AS login_blocked_until
+FROM users
+LEFT JOIN login_attempts
+    ON login_attempts.username = lower(users.username) AND login_attempts.attempts >= $1 AND login_attempts.expires_at > now()
+WHERE users.id = $2
 `
 
-type GetUserRow struct {
-	ID          uuid.UUID
-	Username    string
-	DisplayName string
-	Bio         string
-	PictureKey  string
-	Admin       bool
-	Disabled    bool
-	CreatedAt   time.Time
+type GetUserParams struct {
+	MostAttempts int32
+	ID           uuid.UUID
 }
 
-func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (GetUserRow, error) {
-	row := q.db.QueryRow(ctx, getUser, id)
+type GetUserRow struct {
+	ID                uuid.UUID
+	Username          string
+	DisplayName       string
+	Bio               string
+	PictureKey        string
+	Admin             bool
+	Disabled          bool
+	CreatedAt         time.Time
+	ReviewCount       int32
+	ListCount         int32
+	LoginBlockedUntil *time.Time
+}
+
+func (q *Queries) GetUser(ctx context.Context, arg GetUserParams) (GetUserRow, error) {
+	row := q.db.QueryRow(ctx, getUser, arg.MostAttempts, arg.ID)
 	var i GetUserRow
 	err := row.Scan(
 		&i.ID,
@@ -77,6 +92,9 @@ func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (GetUserRow, error)
 		&i.Admin,
 		&i.Disabled,
 		&i.CreatedAt,
+		&i.ReviewCount,
+		&i.ListCount,
+		&i.LoginBlockedUntil,
 	)
 	return i, err
 }
@@ -108,31 +126,48 @@ func (q *Queries) InsertUser(ctx context.Context, arg InsertUserParams) error {
 }
 
 const listUsers = `-- name: ListUsers :many
-SELECT id, username, display_name, bio, picture_key, admin, disabled, created_at, (count(*) OVER ())::integer AS total
+SELECT users.id, users.username, users.display_name, users.bio, users.picture_key, users.admin, users.disabled, users.created_at,
+       (SELECT count(*) FROM reviews WHERE reviews.user_id = users.id)::integer AS review_count,
+       (SELECT count(*) FROM lists WHERE lists.user_id = users.id)::integer AS list_count,
+       login_attempts.expires_at AS login_blocked_until,
+       (count(*) OVER ())::integer AS total
 FROM users
-ORDER BY username
-LIMIT $1 OFFSET $2
+LEFT JOIN login_attempts
+    ON login_attempts.username = lower(users.username) AND login_attempts.attempts >= $1 AND login_attempts.expires_at > now()
+WHERE cardinality($2::text[]) = 0 OR search_text(users.username || ' ' || users.display_name) LIKE ALL($2::text[])
+ORDER BY users.username
+LIMIT $3 OFFSET $4
 `
 
 type ListUsersParams struct {
-	RowLimit  int32
-	RowOffset int32
+	MostAttempts int32
+	Patterns     []string
+	RowLimit     int32
+	RowOffset    int32
 }
 
 type ListUsersRow struct {
-	ID          uuid.UUID
-	Username    string
-	DisplayName string
-	Bio         string
-	PictureKey  string
-	Admin       bool
-	Disabled    bool
-	CreatedAt   time.Time
-	Total       int32
+	ID                uuid.UUID
+	Username          string
+	DisplayName       string
+	Bio               string
+	PictureKey        string
+	Admin             bool
+	Disabled          bool
+	CreatedAt         time.Time
+	ReviewCount       int32
+	ListCount         int32
+	LoginBlockedUntil *time.Time
+	Total             int32
 }
 
 func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUsersRow, error) {
-	rows, err := q.db.Query(ctx, listUsers, arg.RowLimit, arg.RowOffset)
+	rows, err := q.db.Query(ctx, listUsers,
+		arg.MostAttempts,
+		arg.Patterns,
+		arg.RowLimit,
+		arg.RowOffset,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -149,6 +184,9 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUse
 			&i.Admin,
 			&i.Disabled,
 			&i.CreatedAt,
+			&i.ReviewCount,
+			&i.ListCount,
+			&i.LoginBlockedUntil,
 			&i.Total,
 		); err != nil {
 			return nil, err
@@ -159,6 +197,17 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUse
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockUser = `-- name: LockUser :one
+SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE
+`
+
+func (q *Queries) LockUser(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockUser, id)
+	var id_2 uuid.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
 }
 
 const lockUserWithPassword = `-- name: LockUserWithPassword :one
@@ -233,13 +282,15 @@ const updateUser = `-- name: UpdateUser :execrows
 UPDATE users
 SET username = coalesce($1, username),
     display_name = coalesce($2, display_name),
-    disabled = coalesce($3, disabled)
-WHERE id = $4
+    bio = coalesce($3, bio),
+    disabled = coalesce($4, disabled)
+WHERE id = $5
 `
 
 type UpdateUserParams struct {
 	Username    *string
 	DisplayName *string
+	Bio         *string
 	Disabled    *bool
 	ID          uuid.UUID
 }
@@ -248,6 +299,7 @@ func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (int64, 
 	result, err := q.db.Exec(ctx, updateUser,
 		arg.Username,
 		arg.DisplayName,
+		arg.Bio,
 		arg.Disabled,
 		arg.ID,
 	)

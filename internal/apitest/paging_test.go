@@ -28,6 +28,7 @@ func TestPagingVisitsEveryRowOnce(t *testing.T) {
 		{"/v1/artists/" + api.Artist("kid-a") + "/releases", "releases", "id", 7},
 		{"/v1/artists", "artists", "id", 17},
 		{"/v1/tags", "tags", "id", 10},
+		{"/v1/tags?sort=TAG_SORT_MOST_RELEASES", "tags", "id", 10},
 		{"/v1/tags/" + api.Tag("alternative rock") + "/releases", "releases", "id", 7},
 		{"/v1/search?q=radiohead&types=SEARCH_TYPE_RELEASE", "releases", "id", 7},
 		{"/v1/search?q=a&types=SEARCH_TYPE_ARTIST", "artists", "id", 0},
