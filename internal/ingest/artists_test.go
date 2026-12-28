@@ -193,3 +193,34 @@ func TestAGuestIsDescribedOnceCreditedOnARelease(t *testing.T) {
 		t.Errorf("fetched %v", h.metadata.artists)
 	}
 }
+
+func TestResetFieldsAreLookedUpAgain(t *testing.T) {
+	h := start(t)
+	h.consume(TopicReleases, "event-1", scraped(nil))
+	h.describe(true)
+	credits, err := h.queries.ReleaseCredits(t.Context(), []uuid.UUID{h.releaseID()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := credits[0].ArtistID
+	before, err := h.queries.GetArtist(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	name, sortName := "By Hand", "Hand, By"
+	if _, err := h.queries.UpdateArtist(t.Context(), db.UpdateArtistParams{ID: id, Name: &name, SortName: &sortName, EditedFields: []string{"name", "sort_name"}}); err != nil {
+		t.Fatal(err)
+	}
+	h.describe(false)
+	if err := h.queries.ResetArtistFields(t.Context(), db.ResetArtistFieldsParams{ID: id, Fields: []string{"sort_name"}}); err != nil {
+		t.Fatal(err)
+	}
+	h.describe(true)
+	after, err := h.queries.GetArtist(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.Name != name || after.SortName != before.SortName {
+		t.Errorf("after the reset the artist is %q, %q", after.Name, after.SortName)
+	}
+}
