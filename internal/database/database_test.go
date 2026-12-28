@@ -1,6 +1,8 @@
 package database_test
 
 import (
+	"context"
+	"errors"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -8,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/SSinghNet/music-central/internal/database"
 	"github.com/SSinghNet/music-central/internal/database/databasetest"
@@ -228,5 +231,108 @@ func TestPoolLeavesRoomForSlowRequests(t *testing.T) {
 		if most := pool.Config().MaxConns; !enough(most) {
 			t.Errorf("most connections = %d", most)
 		}
+		var plans, jit string
+		if err := pool.QueryRow(t.Context(), `SELECT current_setting('plan_cache_mode'), current_setting('jit')`).Scan(&plans, &jit); err != nil || plans != "force_custom_plan" || jit != "off" {
+			t.Errorf("plans = %q, jit = %q, err = %v", plans, jit, err)
+		}
+	}
+}
+
+type explainer struct {
+	*pgxpool.Pool
+	plan string
+}
+
+func (e *explainer) Query(ctx context.Context, query string, args ...any) (pgx.Rows, error) {
+	rows, err := e.Pool.Query(ctx, "EXPLAIN "+query, args...)
+	if err != nil {
+		return nil, err
+	}
+	lines, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, err
+	}
+	e.plan = strings.Join(lines, "\n")
+	return nil, errExplained
+}
+
+func (e *explainer) QueryRow(ctx context.Context, query string, args ...any) pgx.Row {
+	_, err := e.Query(ctx, query, args...)
+	return failedRow{err}
+}
+
+type failedRow struct{ err error }
+
+func (r failedRow) Scan(...any) error { return r.err }
+
+var errExplained = errors.New("explained")
+
+func TestCommonQueriesUseIndexes(t *testing.T) {
+	pool := databasetest.Open(t, "")
+	if err := database.Migrate(t.Context(), pool); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(t.Context(), `
+		INSERT INTO artists (id, musicbrainz_id, name) SELECT gen_random_uuid(), gen_random_uuid(), md5(n::text) FROM generate_series(1, 20000) AS n;
+		INSERT INTO releases (id, release_group_id, title, type, release_date)
+			SELECT gen_random_uuid(), gen_random_uuid(), md5(n::text), 'album', to_char(1900 + n % 100, 'FM0000') FROM generate_series(1, 20000) AS n;
+		INSERT INTO release_artists (release_id, position, artist_id, name)
+			SELECT release.id, 1, artist.id, artist.name
+			FROM (SELECT id, row_number() OVER () AS n FROM releases) AS release
+			JOIN (SELECT id, name, row_number() OVER () AS n FROM artists) AS artist ON artist.n = release.n;
+		INSERT INTO new_music (id, event_id, release_id, source, link, publish_date)
+			SELECT gen_random_uuid(), id::text, id, 'Pitchfork', '', now() - random() * interval '1 year' FROM releases;
+		INSERT INTO users (id, username, display_name, password_hash) VALUES (gen_random_uuid(), 'sam', 'Sam', 'x');
+		INSERT INTO reviews (id, user_id, release_id, score, text_markdown) SELECT gen_random_uuid(), users.id, releases.id, 50, repeat('x', 1000) FROM users, releases;`,
+		pgx.QueryExecModeSimpleProtocol); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(t.Context(), "VACUUM ANALYZE"); err != nil {
+		t.Fatal(err)
+	}
+	explained := &explainer{Pool: pool}
+	queries, id := db.New(explained), uuid.New()
+	list := func(change func(*db.ListReleaseIDsParams)) error {
+		params := db.ListReleaseIDsParams{Types: []string{}, RowLimit: 26}
+		change(&params)
+		_, err := queries.ListReleaseIDs(t.Context(), params)
+		return err
+	}
+	for name, test := range map[string]struct {
+		index string
+		run   func() error
+	}{
+		"newest releases":   {"releases_newest_idx", func() error { return list(func(p *db.ListReleaseIDsParams) { p.Sort = "newest" }) }},
+		"oldest releases":   {"releases_release_date_idx", func() error { return list(func(p *db.ListReleaseIDsParams) { p.Sort = "oldest" }) }},
+		"releases by title": {"releases_title_idx", func() error { return list(func(p *db.ListReleaseIDsParams) { p.Sort = "title" }) }},
+		"added releases":    {"releases_created_idx", func() error { return list(func(p *db.ListReleaseIDsParams) { p.Sort = "recently_added" }) }},
+		"best releases":     {"reviews_release_score_idx", func() error { return list(func(p *db.ListReleaseIDsParams) { p.Sort = "highest_score" }) }},
+		"artist's releases": {"release_artists_artist_idx", func() error { return list(func(p *db.ListReleaseIDsParams) { p.Sort, p.ArtistID = "newest", &id }) }},
+		"tag's releases":    {"release_tags", func() error { return list(func(p *db.ListReleaseIDsParams) { p.Sort, p.TagID = "newest", &id }) }},
+		"by MusicBrainz ID": {"releases_edition_idx", func() error {
+			return list(func(p *db.ListReleaseIDsParams) { p.Sort, p.MusicbrainzID = "newest", &id })
+		}},
+		"release search": {"releases_title_search_idx", func() error {
+			_, err := queries.SearchReleaseIDs(t.Context(), db.SearchReleaseIDsParams{Patterns: []string{"%love%", "%me%"}, Query: "love me", RowLimit: 26})
+			return err
+		}},
+		"artist search": {"artists_name_search_idx", func() error {
+			_, err := queries.SearchArtistIDs(t.Context(), db.SearchArtistIDsParams{Patterns: []string{"%love%"}, Query: "love", RowLimit: 26})
+			return err
+		}},
+		"new music": {"new_music_publish_date_idx", func() error {
+			_, err := queries.ListNewMusic(t.Context(), db.ListNewMusicParams{Sources: []string{}, SpecialLabels: []string{}, Types: []string{}, RowLimit: 26})
+			return err
+		}},
+		"new music sources": {"new_music_source_idx", func() error { _, err := queries.NewMusicSourceCounts(t.Context()); return err }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if err := test.run(); !errors.Is(err, errExplained) {
+				t.Fatal(err)
+			}
+			if !strings.Contains(explained.plan, test.index) || strings.Contains(explained.plan, "Seq Scan on releases") {
+				t.Errorf("plan without %s:\n%s", test.index, explained.plan)
+			}
+		})
 	}
 }

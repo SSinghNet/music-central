@@ -50,6 +50,11 @@ func Open(ctx context.Context, url string) (*pgxpool.Pool, error) {
 	if !strings.Contains(url, "pool_max_conns") {
 		config.MaxConns = max(config.MaxConns, fewestConnections)
 	}
+	for setting, value := range map[string]string{"jit": "off", "plan_cache_mode": "force_custom_plan"} {
+		if _, chosen := config.ConnConfig.RuntimeParams[setting]; !chosen {
+			config.ConnConfig.RuntimeParams[setting] = value
+		}
+	}
 	pool, err := pgxpool.NewWithConfig(ctx, config)
 	if err != nil {
 		return nil, err

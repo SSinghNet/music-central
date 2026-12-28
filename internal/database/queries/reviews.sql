@@ -36,7 +36,7 @@ FROM reviews
 JOIN releases ON releases.id = reviews.release_id
 WHERE reviews.user_id = @user_id AND left(releases.release_date::text, 4) = @year::text
   AND (releases.type IN ('track', 'single')) = @tracks::boolean
-ORDER BY reviews.score DESC, search_text(releases.title), releases.id
+ORDER BY reviews.score DESC, releases.title_search, releases.id
 LIMIT @row_limit OFFSET @row_offset;
 
 -- name: UserChartYears :many

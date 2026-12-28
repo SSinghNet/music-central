@@ -34,7 +34,7 @@ SET details_due_at = now() + make_interval(secs => $1)
 WHERE id = (
     SELECT due.id
     FROM artists AS due
-    WHERE due.details_due_at <= now() AND EXISTS (SELECT 1 FROM release_artists WHERE release_artists.artist_id = due.id)
+    WHERE due.credited AND due.details_due_at <= now() AND EXISTS (SELECT 1 FROM release_artists WHERE release_artists.artist_id = due.id)
     ORDER BY due.details_due_at
     LIMIT 1
     FOR UPDATE SKIP LOCKED

@@ -187,23 +187,26 @@ func (q *Queries) InsertMedium(ctx context.Context, arg InsertMediumParams) erro
 }
 
 const insertReleaseCredit = `-- name: InsertReleaseCredit :exec
+WITH credited AS (
+    UPDATE artists SET credited = true WHERE artists.id = $1 AND NOT artists.credited
+)
 INSERT INTO release_artists (release_id, position, artist_id, name, join_phrase)
-VALUES ($1, $2, $3, $4, $5)
+VALUES ($2, $3, $1, $4, $5)
 `
 
 type InsertReleaseCreditParams struct {
+	ArtistID   uuid.UUID
 	ReleaseID  uuid.UUID
 	Position   int32
-	ArtistID   uuid.UUID
 	Name       string
 	JoinPhrase string
 }
 
 func (q *Queries) InsertReleaseCredit(ctx context.Context, arg InsertReleaseCreditParams) error {
 	_, err := q.db.Exec(ctx, insertReleaseCredit,
+		arg.ArtistID,
 		arg.ReleaseID,
 		arg.Position,
-		arg.ArtistID,
 		arg.Name,
 		arg.JoinPhrase,
 	)
@@ -322,26 +325,31 @@ func (q *Queries) InsertTrackRelease(ctx context.Context, arg InsertTrackRelease
 }
 
 const listReleaseIDs = `-- name: ListReleaseIDs :many
-SELECT releases.id, (count(*) OVER ())::integer AS total
-FROM releases
-WHERE ($1::uuid IS NULL
-       OR EXISTS (SELECT 1 FROM release_artists WHERE release_artists.release_id = releases.id AND release_artists.artist_id = $1))
-  AND ($2::uuid IS NULL
-       OR EXISTS (SELECT 1 FROM release_tags WHERE release_tags.release_id = releases.id AND release_tags.tag_id = $2))
-  AND ($3::uuid IS NULL
-       OR $3 IN (releases.release_group_id, releases.edition_id, releases.recording_id))
-  AND (cardinality($4::text[]) = 0 OR releases.type = ANY($4::text[]))
-  AND ($5::text IS NULL
-       OR releases.release_date::text COLLATE "C" >= left($5::text, length(releases.release_date::text)))
-  AND ($6::text IS NULL
-       OR left(releases.release_date::text, length($6::text)) COLLATE "C" <= $6::text)
+WITH matching AS NOT MATERIALIZED (
+    SELECT releases.id, releases.title_search, releases.release_date, releases.created_at
+    FROM releases
+    WHERE ($1::uuid IS NULL
+           OR releases.id = ANY(ARRAY(SELECT release_artists.release_id FROM release_artists WHERE release_artists.artist_id = $1)))
+      AND ($2::uuid IS NULL
+           OR releases.id = ANY(ARRAY(SELECT release_tags.release_id FROM release_tags WHERE release_tags.tag_id = $2)))
+      AND ($3::uuid IS NULL
+           OR $3 IN (releases.release_group_id, releases.edition_id, releases.recording_id))
+      AND (cardinality($4::text[]) = 0 OR releases.type = ANY($4::text[]))
+      AND ($5::text IS NULL
+           OR releases.release_date::text COLLATE "C" >= left($5::text, length(releases.release_date::text)))
+      AND ($6::text IS NULL
+           OR left(releases.release_date::text, length($6::text)) COLLATE "C" <= $6::text)
+)
+SELECT matching.id, (SELECT count(*) FROM matching AS counted)::integer AS total
+FROM matching
+LEFT JOIN (SELECT reviews.release_id, avg(reviews.score) AS average FROM reviews GROUP BY reviews.release_id) AS scores ON scores.release_id = matching.id
 ORDER BY
-    CASE WHEN $7::text = 'newest' THEN releases.release_date::text END COLLATE "C" DESC NULLS LAST,
-    CASE WHEN $7::text = 'oldest' THEN releases.release_date::text END COLLATE "C" ASC NULLS LAST,
-    CASE WHEN $7::text = 'title' THEN search_text(releases.title) END ASC,
-    CASE WHEN $7::text = 'highest_score' THEN (SELECT avg(reviews.score) FROM reviews WHERE reviews.release_id = releases.id) END DESC NULLS LAST,
-    CASE WHEN $7::text = 'recently_added' THEN releases.created_at END DESC,
-    releases.id DESC
+    CASE WHEN $7::text = 'newest' THEN matching.release_date::text END COLLATE "C" DESC NULLS LAST,
+    CASE WHEN $7::text = 'oldest' THEN matching.release_date::text END COLLATE "C" ASC NULLS LAST,
+    CASE WHEN $7::text = 'title' THEN matching.title_search END ASC,
+    CASE WHEN $7::text = 'highest_score' THEN scores.average END DESC NULLS LAST,
+    CASE WHEN $7::text = 'recently_added' THEN matching.created_at END DESC,
+    matching.id DESC
 LIMIT $8 OFFSET $9
 `
 
