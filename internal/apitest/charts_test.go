@@ -90,3 +90,52 @@ func TestAlbumsChartApartFromTracksAndSingles(t *testing.T) {
 		api.ExpectError(invalidArgument, "", "GET", path+"&kind="+kind, "", nil)
 	}
 }
+
+func TestChartYears(t *testing.T) {
+	t.Parallel()
+	api := Start(t, nil)
+	user, token := api.CreateUser("charter")
+	path := "/v1/users/" + user + "/chart-years"
+	equal(t, "years without reviews", api.Expect(200, "GET", path, "", nil).Get("years"), []any{})
+
+	added := api.AddAlbums(
+		newAlbum{"first", "Charts", &date.Date{Year: 1980}}, newAlbum{"same year", "Charts", &date.Date{Year: 1980, Month: 12, Day: 31}},
+		newAlbum{"newest", "Charts", &date.Date{Year: 2020, Month: 2}}, newAlbum{"oldest", "Charts", &date.Date{Year: 987}},
+		newAlbum{"undated", "Charts", nil}, newAlbum{"single", "Charts", &date.Date{Year: 1999}},
+		newAlbum{"reissue", "Charts", &date.Date{Year: 1970}}, newAlbum{"not reviewed", "Charts", &date.Date{Year: 2001}},
+	)
+	admin := api.Login("admin")
+	api.Expect(200, "PATCH", "/v1/admin/releases/"+added[5], admin, object{"type": "RELEASE_TYPE_SINGLE"})
+	api.Expect(200, "PATCH", "/v1/admin/releases/"+added[6], admin, object{"release_date": object{"year": 2009}})
+	api.Change(func(ctx context.Context, q *db.Queries) error {
+		id, err := store.SaveTrack(ctx, q, &metadatav1.Recording{
+			Id: uuid.NewString(), Title: "track", FirstReleaseDate: &date.Date{Year: 2010},
+			ArtistCredits: []*metadatav1.ArtistCredit{{ArtistId: uuid.NewString(), Name: "Charts"}},
+		}, uuid.NewString())
+		added = append(added, id.String())
+		return err
+	})
+	for i, id := range added {
+		if i != 7 {
+			api.Expect(200, "PUT", "/v1/releases/"+id+"/review", token, object{"score": 0})
+		}
+	}
+	api.Expect(200, "PUT", "/v1/releases/"+added[7]+"/review", api.Login("drew"), object{"score": 100})
+
+	for query, want := range map[string][]int{
+		"": {2020, 2009, 1980, 987}, "?kind=CHART_KIND_UNSPECIFIED": {2020, 2009, 1980, 987}, "?kind=CHART_KIND_ALBUM": {2020, 2009, 1980, 987},
+		"?kind=CHART_KIND_TRACK": {2010, 1999},
+	} {
+		equal(t, "years"+query, api.Expect(200, "GET", path+query, "", nil).Get("years"), want)
+		for _, year := range want {
+			if len(api.Items(with("/v1/users/"+user+"/charts"+query, "year", fmt.Sprint(year)), "entries", "")) == 0 {
+				t.Errorf("the chart%s of %d is empty", query, year)
+			}
+		}
+	}
+	for _, kind := range []string{"9", "album"} {
+		api.ExpectError(invalidArgument, "", "GET", path+"?kind="+kind, "", nil)
+	}
+	api.ExpectError(invalidArgument, "user_id", "GET", "/v1/users/x/chart-years", "", nil)
+	api.ExpectError(notFound, "", "GET", "/v1/users/"+absentID+"/chart-years", "", nil)
+}

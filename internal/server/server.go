@@ -49,6 +49,8 @@ type Dependencies struct {
 	Spotify   *spotify.App
 	Images    *images.Library
 	ImagesURL string
+
+	InsecureCookies bool
 }
 
 func NewGRPC(deps Dependencies) (*grpc.Server, error) {
@@ -59,7 +61,7 @@ func NewGRPC(deps Dependencies) (*grpc.Server, error) {
 		return nil, err
 	}
 	srv := grpc.NewServer(grpc.MaxRecvMsgSize(maxRequestBytes), grpc.ChainUnaryInterceptor(translateErrors, auth.Intercept(signer, db.New(pool))))
-	pb.RegisterAccountServiceServer(srv, account.NewService(pool, signer, view, deps.Images))
+	pb.RegisterAccountServiceServer(srv, account.NewService(pool, signer, view, deps.Images, deps.InsecureCookies))
 	pb.RegisterCatalogServiceServer(srv, catalog.NewService(db.New(pool), view))
 	pb.RegisterLibraryServiceServer(srv, library.NewService(pool, view))
 	pb.RegisterAdminServiceServer(srv, admin.NewService(pool, resolver, deps.Metadata, deps.Completer, deps.Lag, view, deps.Images))
@@ -80,6 +82,7 @@ func NewGateway(ctx context.Context, conn *grpc.ClientConn) (http.Handler, error
 			MarshalOptions:   protojson.MarshalOptions{UseProtoNames: true, EmitDefaultValues: true},
 			UnmarshalOptions: protojson.UnmarshalOptions{DiscardUnknown: true},
 		}),
+		runtime.WithOutgoingHeaderMatcher(outgoingHeader),
 		runtime.WithMiddlewares(rejectInvalidUTF8),
 		runtime.WithHealthzEndpoint(grpc_health_v1.NewHealthClient(conn)),
 	)
@@ -91,6 +94,13 @@ func NewGateway(ctx context.Context, conn *grpc.ClientConn) (http.Handler, error
 		}
 	}
 	return http.MaxBytesHandler(mux, maxRequestBytes), nil
+}
+
+func outgoingHeader(key string) (string, bool) {
+	if key == "set-cookie" {
+		return "Set-Cookie", true
+	}
+	return runtime.MetadataHeaderPrefix + key, true
 }
 
 func rejectInvalidUTF8(next runtime.HandlerFunc) runtime.HandlerFunc {

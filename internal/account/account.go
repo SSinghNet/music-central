@@ -43,10 +43,12 @@ type Service struct {
 	signer  *auth.Signer
 	view    store.View
 	images  *images.Library
+
+	insecureCookies bool
 }
 
-func NewService(pool *pgxpool.Pool, signer *auth.Signer, view store.View, library *images.Library) *Service {
-	return &Service{pool: pool, queries: db.New(pool), signer: signer, view: view, images: library}
+func NewService(pool *pgxpool.Pool, signer *auth.Signer, view store.View, library *images.Library, insecureCookies bool) *Service {
+	return &Service{pool: pool, queries: db.New(pool), signer: signer, view: view, images: library, insecureCookies: insecureCookies}
 }
 
 func (s *Service) Login(ctx context.Context, req *pb.LoginRequest) (*pb.LoginResponse, error) {
@@ -97,14 +99,38 @@ func (s *Service) Login(ctx context.Context, req *pb.LoginRequest) (*pb.LoginRes
 	if err != nil {
 		return nil, err
 	}
+	if req.GetRefreshTokenInCookie() {
+		if err := s.moveToCookie(ctx, tokens); err != nil {
+			return nil, err
+		}
+	}
 	return &pb.LoginResponse{Tokens: tokens}, nil
 }
 
 func (s *Service) RefreshToken(ctx context.Context, req *pb.RefreshTokenRequest) (*pb.RefreshTokenResponse, error) {
-	if req.GetRefreshToken() == "" {
-		return nil, api.Invalid("refresh_token", "is required")
+	token, inCookie := chooseRefreshToken(ctx, req.GetRefreshToken())
+	if token == "" {
+		return nil, errRefresh
 	}
-	hash := auth.HashRefreshToken(req.GetRefreshToken())
+	tokens, err := s.rotate(ctx, token)
+	if inCookie && errors.Is(err, errRefresh) {
+		if err := s.clearCookie(ctx); err != nil {
+			return nil, err
+		}
+	}
+	if err != nil {
+		return nil, err
+	}
+	if inCookie {
+		if err := s.moveToCookie(ctx, tokens); err != nil {
+			return nil, err
+		}
+	}
+	return &pb.RefreshTokenResponse{Tokens: tokens}, nil
+}
+
+func (s *Service) rotate(ctx context.Context, token string) (*pb.Tokens, error) {
+	hash := auth.HashRefreshToken(token)
 	var tokens *pb.Tokens
 	reused := false
 	err := database.InTransaction(ctx, s.pool, func(q *db.Queries) error {
@@ -136,20 +162,30 @@ func (s *Service) RefreshToken(ctx context.Context, req *pb.RefreshTokenRequest)
 	if reused {
 		return nil, errRefresh
 	}
-	return &pb.RefreshTokenResponse{Tokens: tokens}, nil
+	return tokens, nil
 }
 
 func (s *Service) Logout(ctx context.Context, req *pb.LogoutRequest) (*pb.LogoutResponse, error) {
-	if req.GetRefreshToken() == "" {
-		return nil, api.Invalid("refresh_token", "is required")
+	token, inCookie := chooseRefreshToken(ctx, req.GetRefreshToken())
+	if token == "" && !inCookie {
+		return &pb.LogoutResponse{}, nil
 	}
-	hash := auth.HashRefreshToken(req.GetRefreshToken())
-	return &pb.LogoutResponse{}, database.InTransaction(ctx, s.pool, func(q *db.Queries) error {
+	hash := auth.HashRefreshToken(token)
+	err := database.InTransaction(ctx, s.pool, func(q *db.Queries) error {
 		if _, err := q.LockTokenOwner(ctx, hash); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
 		return q.DeleteSessionByToken(ctx, hash)
 	})
+	if err != nil {
+		return nil, err
+	}
+	if inCookie {
+		if err := s.clearCookie(ctx); err != nil {
+			return nil, err
+		}
+	}
+	return &pb.LogoutResponse{}, nil
 }
 
 func (s *Service) GetMe(ctx context.Context, _ *pb.GetMeRequest) (*pb.GetMeResponse, error) {

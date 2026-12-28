@@ -159,8 +159,9 @@ func (s *Service) ListUserCharts(ctx context.Context, req *pb.ListUserChartsRequ
 	if req.GetYear() < 1 || req.GetYear() > 9999 {
 		return nil, api.Invalid("year", "is required and must be from 1 to 9999")
 	}
-	if _, known := pb.ChartKind_name[int32(req.GetKind())]; !known {
-		return nil, api.Invalid("kind", "must be album or track")
+	tracks, err := chartsTracks(req.GetKind())
+	if err != nil {
+		return nil, err
 	}
 	id, page, err := s.userPage(ctx, req.GetUserId(), req.GetPageSize(), req.GetPageToken())
 	if err != nil {
@@ -168,7 +169,7 @@ func (s *Service) ListUserCharts(ctx context.Context, req *pb.ListUserChartsRequ
 	}
 	found, err := api.List(page, func(limit, offset int32) ([]db.UserChartRow, error) {
 		return s.queries.UserChart(ctx, db.UserChartParams{
-			UserID: id, Year: fmt.Sprintf("%04d", req.GetYear()), Tracks: req.GetKind() == pb.ChartKind_CHART_KIND_TRACK,
+			UserID: id, Year: fmt.Sprintf("%04d", req.GetYear()), Tracks: tracks,
 			RowLimit: limit, RowOffset: offset,
 		})
 	}, func(row db.UserChartRow) int32 { return row.Total })
@@ -188,6 +189,33 @@ func (s *Service) ListUserCharts(ctx context.Context, req *pb.ListUserChartsRequ
 		resp.Entries = append(resp.Entries, &pb.ChartEntry{Rank: row.Rank, Release: releases[row.ID], Score: row.Score})
 	}
 	return resp, nil
+}
+
+func (s *Service) ListUserChartYears(ctx context.Context, req *pb.ListUserChartYearsRequest) (*pb.ListUserChartYearsResponse, error) {
+	tracks, err := chartsTracks(req.GetKind())
+	if err != nil {
+		return nil, err
+	}
+	id, err := api.ParseID("user_id", req.GetUserId())
+	if err != nil {
+		return nil, err
+	}
+	exists, err := s.queries.UserExists(ctx, id)
+	if err := api.MustExist(exists, err, "user"); err != nil {
+		return nil, err
+	}
+	years, err := s.queries.UserChartYears(ctx, db.UserChartYearsParams{UserID: id, Tracks: tracks})
+	if err != nil {
+		return nil, err
+	}
+	return &pb.ListUserChartYearsResponse{Years: years}, nil
+}
+
+func chartsTracks(kind pb.ChartKind) (bool, error) {
+	if _, known := pb.ChartKind_name[int32(kind)]; !known {
+		return false, api.Invalid("kind", "must be album or track")
+	}
+	return kind == pb.ChartKind_CHART_KIND_TRACK, nil
 }
 
 func (s *Service) reviews(ctx context.Context, rows []db.Review) ([]*pb.Review, error) {

@@ -149,7 +149,7 @@ func TestRefreshTokensRotate(t *testing.T) {
 	equal(t, "status of the newest token after reuse", api.Refresh(third.Text("tokens.refresh_token")).Status, 401)
 	equal(t, "status of another session", api.Refresh(other).Status, 200)
 
-	api.ExpectError(invalidArgument, "refresh_token", "POST", "/v1/auth/refresh", "", object{})
+	api.ExpectError(unauthenticated, "", "POST", "/v1/auth/refresh", "", object{})
 	for _, token := range []string{"unknown", "\x00", "🎧", strings.ToLower(other), strings.Repeat("x", 100_000)} {
 		api.ExpectError(unauthenticated, "", "POST", "/v1/auth/refresh", "", object{"refresh_token": token})
 	}
@@ -198,7 +198,7 @@ func TestLogout(t *testing.T) {
 	equal(t, "status of another session", api.Refresh(other).Status, 200)
 	api.Expect(200, "POST", "/v1/auth/logout", "", object{"refresh_token": second})
 	api.Expect(200, "POST", "/v1/auth/logout", "", object{"refresh_token": "unknown"})
-	api.ExpectError(invalidArgument, "refresh_token", "POST", "/v1/auth/logout", "", object{})
+	api.Expect(200, "POST", "/v1/auth/logout", "", object{})
 }
 
 func TestNoSessionSurvivesARevocationThatRacesWithIt(t *testing.T) {

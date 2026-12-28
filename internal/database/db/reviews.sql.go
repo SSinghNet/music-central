@@ -229,6 +229,40 @@ func (q *Queries) UserChart(ctx context.Context, arg UserChartParams) ([]UserCha
 	return items, nil
 }
 
+const userChartYears = `-- name: UserChartYears :many
+SELECT DISTINCT left(releases.release_date::text, 4)::integer AS year
+FROM reviews
+JOIN releases ON releases.id = reviews.release_id
+WHERE reviews.user_id = $1 AND releases.release_date IS NOT NULL
+  AND (releases.type IN ('track', 'single')) = $2::boolean
+ORDER BY year DESC
+`
+
+type UserChartYearsParams struct {
+	UserID uuid.UUID
+	Tracks bool
+}
+
+func (q *Queries) UserChartYears(ctx context.Context, arg UserChartYearsParams) ([]int32, error) {
+	rows, err := q.db.Query(ctx, userChartYears, arg.UserID, arg.Tracks)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int32
+	for rows.Next() {
+		var year int32
+		if err := rows.Scan(&year); err != nil {
+			return nil, err
+		}
+		items = append(items, year)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const userReleaseReviews = `-- name: UserReleaseReviews :many
 SELECT id, user_id, release_id, score, text_markdown, created_at, updated_at
 FROM reviews
