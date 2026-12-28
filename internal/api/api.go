@@ -169,7 +169,9 @@ func List[T any](page Page, query func(limit, offset int32) ([]T, error), total 
 	}
 	if len(rows) > int(page.Limit) {
 		listing.Rows = rows[:page.Limit]
-		listing.Next = base64.RawURLEncoding.EncodeToString([]byte(strconv.Itoa(int(page.Offset + page.Limit))))
+		if next := page.Offset + page.Limit; next <= maxOffset {
+			listing.Next = base64.RawURLEncoding.EncodeToString([]byte(strconv.Itoa(int(next))))
+		}
 	}
 	return listing, nil
 }

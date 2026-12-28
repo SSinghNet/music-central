@@ -6,10 +6,79 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/SSinghNet/music-central/internal/database/db"
 	"github.com/SSinghNet/music-central/internal/store"
 )
+
+func (a *API) expectNumberedPages(path, key, id, token string, whole []string) {
+	a.t.Helper()
+	for _, size := range []int{2, 3} {
+		var numbered []string
+		for number := 1; len(numbered) < len(whole); number++ {
+			rows := texts(a.Items(with(path, "page_size", fmt.Sprint(size), "page", fmt.Sprint(number)), key, token), id)
+			if len(rows) == 0 {
+				break
+			}
+			numbered = append(numbered, rows...)
+		}
+		equal(a.t, fmt.Sprintf("rows of %s by page number with page_size %d", path, size), numbered, whole)
+	}
+}
+
+func TestPrivateAndAdminListsHavePageNumbers(t *testing.T) {
+	t.Parallel()
+	api := Start(t, nil)
+	admin := api.Login("admin")
+	user, token := api.CreateUser("pager")
+	for range 3 {
+		api.Login("pager")
+	}
+	for _, key := range []string{"blue", "homogenic", "vespertine", "dummy"} {
+		api.Expect(200, "PUT", "/v1/releases/"+api.Release(key)+"/listened", token, nil)
+		api.Expect(200, "PUT", "/v1/releases/"+api.Release(key)+"/to-listen", token, nil)
+		api.Expect(200, "POST", "/v1/lists", token, object{"name": key})
+	}
+	for i := range 4 {
+		friend, friendToken := api.CreateUser(fmt.Sprintf("friend-%d", i))
+		api.follow(token, friend)
+		api.follow(friendToken, user)
+	}
+	api.Change(func(ctx context.Context, q *db.Queries) error {
+		for i := range 4 {
+			if err := q.SaveFinishedScrapeJob(ctx, db.SaveFinishedScrapeJobParams{
+				ID: fmt.Sprintf("job %d", i), Status: "completed", Pages: 1, Sources: []byte("[]"), FinishedAt: time.Now().Add(time.Duration(i) * time.Minute),
+			}); err != nil {
+				return err
+			}
+			if err := q.InsertPendingItem(ctx, db.InsertPendingItemParams{
+				ID: uuid.Must(uuid.NewV7()), Kind: "unmatched_release", Status: "escalated", Topic: "releases", MessageKey: fmt.Sprintf("paged %d", i), Payload: []byte("{}"),
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	for _, list := range []struct{ path, key, id, token string }{
+		{"/v1/me/listened", "releases", "release.id", token},
+		{"/v1/me/to-listen", "releases", "release.id", token},
+		{"/v1/me/lists", "lists", "list.id", token},
+		{"/v1/me/sessions", "sessions", "id", token},
+		{"/v1/users/" + user + "/following", "users", "id", token},
+		{"/v1/users/" + user + "/followers", "users", "id", token},
+		{"/v1/admin/pending", "items", "id", admin},
+		{"/v1/admin/scrape-jobs", "jobs", "id", admin},
+	} {
+		whole := texts(api.Walk(list.path, list.key, list.token, 100), list.id)
+		if len(whole) < 4 || slices.Contains(whole, "") {
+			t.Errorf("%s = %q, want at least 4 rows with IDs", list.path, whole)
+		}
+		api.expectNumberedPages(list.path, list.key, list.id, list.token, whole)
+	}
+}
 
 func TestPagingVisitsEveryRowOnce(t *testing.T) {
 	t.Parallel()
@@ -59,17 +128,7 @@ func TestPagingVisitsEveryRowOnce(t *testing.T) {
 			equal(t, "rows with no page_size", texts(api.Items(endpoint.path, endpoint.key, admin), endpoint.id), firstPage)
 			equal(t, "rows with page_size over 100", texts(api.Items(with(endpoint.path, "page_size", "2147483647"), endpoint.key, admin), endpoint.id), whole)
 
-			for _, size := range []int{2, 3} {
-				var numbered []string
-				for number := 1; len(numbered) < len(whole); number++ {
-					rows := texts(api.Items(with(endpoint.path, "page_size", fmt.Sprint(size), "page", fmt.Sprint(number)), endpoint.key, admin), endpoint.id)
-					if len(rows) == 0 {
-						break
-					}
-					numbered = append(numbered, rows...)
-				}
-				equal(t, fmt.Sprintf("rows by page number with page_size %d", size), numbered, whole)
-			}
+			api.expectNumberedPages(endpoint.path, endpoint.key, endpoint.id, admin, whole)
 			equal(t, "rows on page 0", texts(api.Items(with(endpoint.path, "page", "0"), endpoint.key, admin), endpoint.id), firstPage)
 			equal(t, "rows on a page beyond the end", len(api.Items(with(endpoint.path, "page", "1000"), endpoint.key, admin)), 0)
 			for _, query := range [][]string{{"page", "-1"}, {"page", "2147483647"}, {"page", "2", "page_token", pageToken("1")}} {

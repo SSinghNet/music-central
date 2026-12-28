@@ -110,11 +110,23 @@ func AddTag(ctx context.Context, q *db.Queries, releaseID uuid.UUID, name, sourc
 	return q.InsertReleaseTag(ctx, db.InsertReleaseTagParams{ReleaseID: releaseID, TagID: tagID, Source: source})
 }
 
-func saveLinks[L interface {
+type link interface {
 	GetType() string
 	GetUrl() string
-}](ctx context.Context, q *db.Queries, releaseID uuid.UUID, links []L) error {
-	for i, link := range links {
+}
+
+func WebLinks[L link](links []L) []L {
+	var kept []L
+	for _, link := range links {
+		if api.IsWebURL(link.GetUrl()) {
+			kept = append(kept, link)
+		}
+	}
+	return kept
+}
+
+func saveLinks[L link](ctx context.Context, q *db.Queries, releaseID uuid.UUID, links []L) error {
+	for i, link := range WebLinks(links) {
 		if err := q.InsertReleaseLink(ctx, db.InsertReleaseLinkParams{ReleaseID: releaseID, Position: int32(i + 1), Type: link.GetType(), Url: link.GetUrl()}); err != nil {
 			return err
 		}

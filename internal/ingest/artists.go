@@ -64,7 +64,7 @@ func saveArtistDetails(ctx context.Context, q *db.Queries, id uuid.UUID, savedNa
 	if err := q.DeleteArtistLinks(ctx, id); err != nil {
 		return err
 	}
-	for i, link := range artist.GetLinks() {
+	for i, link := range store.WebLinks(artist.GetLinks()) {
 		if err := q.InsertArtistLink(ctx, db.InsertArtistLinkParams{ArtistID: id, Position: int32(i + 1), Type: link.GetType(), Url: link.GetUrl()}); err != nil {
 			return err
 		}

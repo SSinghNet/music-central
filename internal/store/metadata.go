@@ -97,7 +97,7 @@ func (m *Metadata) Release(ctx context.Context, q *db.Queries) (*centralv1.Relea
 			MusicbrainzRating: m.row.MusicbrainzRating, MusicbrainzVotes: m.row.MusicbrainzVotes,
 		},
 	}
-	for _, link := range m.links {
+	for _, link := range WebLinks(m.links) {
 		release.Links = append(release.Links, &centralv1.Link{Type: link.GetType(), Url: link.GetUrl()})
 	}
 	for _, source := range m.media {
@@ -166,10 +166,7 @@ func (m *Metadata) Apply(ctx context.Context, q *db.Queries, id uuid.UUID, field
 	return q.UpdateReleaseFields(ctx, change)
 }
 
-func ReplaceLinks[L interface {
-	GetType() string
-	GetUrl() string
-}](ctx context.Context, q *db.Queries, id uuid.UUID, links []L) error {
+func ReplaceLinks[L link](ctx context.Context, q *db.Queries, id uuid.UUID, links []L) error {
 	if err := q.DeleteReleaseLinks(ctx, id); err != nil {
 		return err
 	}
