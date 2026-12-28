@@ -174,3 +174,17 @@ func TestDueItemsInAnOutageHoldUpNothingElse(t *testing.T) {
 	}
 	stop()
 }
+
+func TestALongOutageDoesNotFillTheAttempts(t *testing.T) {
+	h := start(t)
+	h.metadata.answer(nil, unavailable)
+	h.consume(TopicReleases, "event-1", scraped(nil))
+	for i := range keptAttempts + 5 {
+		h.metadata.answer(nil, status.Error(codes.Unavailable, fmt.Sprintf("down %d", i)))
+		h.retry()
+	}
+	item := h.expectPending("retrying", 0, keptAttempts)
+	if last := item.Attempts[keptAttempts-1]; last != status.Error(codes.Unavailable, fmt.Sprintf("down %d", keptAttempts+4)).Error() {
+		t.Errorf("newest attempt = %q", last)
+	}
+}

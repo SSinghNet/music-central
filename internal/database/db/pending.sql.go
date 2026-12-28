@@ -12,6 +12,24 @@ import (
 	"github.com/google/uuid"
 )
 
+const deleteOldPendingAttempts = `-- name: DeleteOldPendingAttempts :exec
+DELETE FROM pending_attempts
+WHERE pending_attempts.pending_item_id = $1
+  AND pending_attempts.attempted_at IN (
+      SELECT old.attempted_at FROM pending_attempts AS old WHERE old.pending_item_id = $1 ORDER BY old.attempted_at DESC OFFSET $2::integer
+  )
+`
+
+type DeleteOldPendingAttemptsParams struct {
+	PendingItemID uuid.UUID
+	Kept          int32
+}
+
+func (q *Queries) DeleteOldPendingAttempts(ctx context.Context, arg DeleteOldPendingAttemptsParams) error {
+	_, err := q.db.Exec(ctx, deleteOldPendingAttempts, arg.PendingItemID, arg.Kept)
+	return err
+}
+
 const insertPendingAttempt = `-- name: InsertPendingAttempt :exec
 INSERT INTO pending_attempts (pending_item_id, attempted_at, error)
 VALUES ($1, $2, $3)

@@ -20,6 +20,7 @@ import (
 
 const (
 	maxRetries         = 3
+	keptAttempts       = 100
 	pgDataException    = "22"
 	awaitingScoreError = "the old review has no score"
 )
@@ -121,9 +122,12 @@ func (w *Worker) postpone(ctx context.Context, item db.ClaimPendingItemRow, caus
 		if err != nil || postponed == 0 {
 			return err
 		}
-		return q.InsertPendingAttemptUnlessRepeated(ctx, db.InsertPendingAttemptUnlessRepeatedParams{
+		if err := q.InsertPendingAttemptUnlessRepeated(ctx, db.InsertPendingAttemptUnlessRepeatedParams{
 			PendingItemID: item.ID, AttemptedAt: time.Now(), Error: api.Printable(cause.Error()),
-		})
+		}); err != nil {
+			return err
+		}
+		return q.DeleteOldPendingAttempts(ctx, db.DeleteOldPendingAttemptsParams{PendingItemID: item.ID, Kept: keptAttempts})
 	})
 }
 
@@ -139,7 +143,7 @@ func (w *Worker) failRetry(ctx context.Context, item db.ClaimPendingItemRow, cau
 			return err
 		}
 		if status == "escalated" {
-			log.Printf("ingest: escalated %s %s: %v", item.Topic, item.MessageKey, cause)
+			log.Printf("ingest: escalated %s %q: %v", item.Topic, item.MessageKey, cause)
 		}
 		return recordAttempt(ctx, q, item.ID, cause)
 	})
@@ -175,7 +179,7 @@ func (w *Worker) resolve(ctx context.Context, m *message) (resolve.Save, error) 
 }
 
 func (w *Worker) park(ctx context.Context, m *message, cause error) error {
-	log.Printf("ingest: %s %s is pending: %v", m.topic, m.key, cause)
+	log.Printf("ingest: %s %q is pending: %v", m.topic, m.key, cause)
 	id := uuid.Must(uuid.NewV7())
 	err := database.InTransaction(ctx, w.pool, func(q *db.Queries) error {
 		created, err := q.ParkRetrying(ctx, db.ParkRetryingParams{

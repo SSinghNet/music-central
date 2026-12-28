@@ -74,7 +74,7 @@ func decode(topic, key string, payload []byte) (*message, error) {
 	default:
 		err = fmt.Errorf("unknown topic %q", topic)
 	}
-	if err == nil && (m.key == "" || len(m.key) > longestKey || strings.ContainsRune(m.key, 0)) {
+	if err == nil && (m.key == "" || len(m.key) > longestKey || m.key != api.Printable(m.key)) {
 		err = errors.New("id is missing or not valid")
 	}
 	return m, err
