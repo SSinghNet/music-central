@@ -82,6 +82,22 @@ func (s *Service) DeleteReview(ctx context.Context, req *pb.DeleteReviewRequest)
 	return &pb.DeleteReviewResponse{}, nil
 }
 
+func (s *Service) GetReview(ctx context.Context, req *pb.GetReviewRequest) (*pb.GetReviewResponse, error) {
+	id, err := api.ParseID("id", req.GetId())
+	if err != nil {
+		return nil, err
+	}
+	found, err := s.view.ReviewsByID(ctx, s.queries, []uuid.UUID{id})
+	if err != nil {
+		return nil, err
+	}
+	review, exists := found[id]
+	if !exists {
+		return nil, api.NotFound("review")
+	}
+	return &pb.GetReviewResponse{Review: review}, nil
+}
+
 func (s *Service) ListReleaseReviews(ctx context.Context, req *pb.ListReleaseReviewsRequest) (*pb.ListReleaseReviewsResponse, error) {
 	id, err := api.ParseID("release_id", req.GetReleaseId())
 	if err != nil {
