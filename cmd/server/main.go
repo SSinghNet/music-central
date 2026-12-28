@@ -113,6 +113,10 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	gateway, err = server.AllowOrigin(os.Getenv("WEB_ORIGIN"), gateway)
+	if err != nil {
+		return err
+	}
 	httpSrv := server.NewHTTP(":"+cmp.Or(os.Getenv("PORT"), "8082"), gateway)
 
 	failed := make(chan error, 3)
