@@ -1,0 +1,22 @@
+-- name: SaveToListen :exec
+INSERT INTO to_listen (user_id, release_id) VALUES (@user_id, @release_id) ON CONFLICT DO NOTHING;
+
+-- name: RemoveToListen :execrows
+DELETE FROM to_listen WHERE user_id = @user_id AND release_id = @release_id;
+
+-- name: ListToListen :many
+SELECT to_listen.release_id, to_listen.saved_at, (count(*) OVER ())::integer AS total
+FROM to_listen
+WHERE to_listen.user_id = @user_id
+ORDER BY to_listen.saved_at DESC, to_listen.release_id DESC
+LIMIT @row_limit OFFSET @row_offset;
+
+-- name: CopyToListen :exec
+INSERT INTO to_listen (user_id, release_id, saved_at)
+SELECT to_listen.user_id, @to_release_id, to_listen.saved_at
+FROM to_listen
+WHERE to_listen.release_id = @from_release_id
+ON CONFLICT DO NOTHING;
+
+-- name: DeleteReleaseToListen :exec
+DELETE FROM to_listen WHERE release_id = @release_id;

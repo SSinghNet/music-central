@@ -90,6 +90,8 @@ func TestAdminRematchMovesEverything(t *testing.T) {
 	reviews := a.Expect(200, "GET", "/v1/releases/"+wrong+"/reviews", "", nil)
 	_, listener := a.CreateUser("listener")
 	a.Expect(200, "PUT", "/v1/releases/"+wrong+"/listened", listener, nil)
+	_, saver := a.CreateUser("saver")
+	a.Expect(200, "PUT", "/v1/releases/"+wrong+"/to-listen", saver, nil)
 
 	got := a.do(200, "POST", "releases/"+wrong+"/rematch", adminGroup(adminNewGroup))
 	right := got.Text("release.id")
@@ -113,6 +115,9 @@ func TestAdminRematchMovesEverything(t *testing.T) {
 	if listened := a.Expect(200, "GET", "/v1/me/listened", listener, nil); listened.Len("releases") != 1 || listened.Text("releases.0.release.id") != right {
 		t.Errorf("listened = %s", listened.Raw)
 	}
+	saved := a.Expect(200, "GET", "/v1/me/to-listen", saver, nil)
+	equal(t, "saved releases", saved.Len("releases"), 1)
+	equal(t, "saved release", saved.Text("releases.0.release.id"), right)
 	if item := a.do(200, "GET", "pending/"+pending, nil); item.Text("item.release_id") != right {
 		t.Errorf("pending = %s", item.Raw)
 	}

@@ -1,4 +1,5 @@
 -- name: PutReview :one
+WITH heard AS (DELETE FROM to_listen WHERE to_listen.user_id = @user_id AND to_listen.release_id = @release_id)
 INSERT INTO reviews (id, user_id, release_id, score, text_markdown)
 VALUES (@id, @user_id, @release_id, @score, @text_markdown)
 ON CONFLICT (user_id, release_id) DO UPDATE

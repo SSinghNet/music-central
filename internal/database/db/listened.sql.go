@@ -107,10 +107,11 @@ func (q *Queries) ListListened(ctx context.Context, arg ListListenedParams) ([]L
 }
 
 const listenedAt = `-- name: ListenedAt :many
-SELECT releases.id AS release_id, listened.marked_at, reviews.created_at AS reviewed_at
+SELECT releases.id AS release_id, listened.marked_at, reviews.created_at AS reviewed_at, to_listen.saved_at
 FROM releases
 LEFT JOIN listened ON listened.release_id = releases.id AND listened.user_id = $1
 LEFT JOIN reviews ON reviews.release_id = releases.id AND reviews.user_id = $1
+LEFT JOIN to_listen ON to_listen.release_id = releases.id AND to_listen.user_id = $1
 WHERE releases.id = ANY($2::uuid[])
 `
 
@@ -123,6 +124,7 @@ type ListenedAtRow struct {
 	ReleaseID  uuid.UUID
 	MarkedAt   *time.Time
 	ReviewedAt *time.Time
+	SavedAt    *time.Time
 }
 
 func (q *Queries) ListenedAt(ctx context.Context, arg ListenedAtParams) ([]ListenedAtRow, error) {
@@ -134,7 +136,12 @@ func (q *Queries) ListenedAt(ctx context.Context, arg ListenedAtParams) ([]Liste
 	var items []ListenedAtRow
 	for rows.Next() {
 		var i ListenedAtRow
-		if err := rows.Scan(&i.ReleaseID, &i.MarkedAt, &i.ReviewedAt); err != nil {
+		if err := rows.Scan(
+			&i.ReleaseID,
+			&i.MarkedAt,
+			&i.ReviewedAt,
+			&i.SavedAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -146,6 +153,7 @@ func (q *Queries) ListenedAt(ctx context.Context, arg ListenedAtParams) ([]Liste
 }
 
 const markListened = `-- name: MarkListened :exec
+WITH heard AS (DELETE FROM to_listen WHERE to_listen.user_id = $1 AND to_listen.release_id = $2)
 INSERT INTO listened (user_id, release_id) VALUES ($1, $2) ON CONFLICT DO NOTHING
 `
 

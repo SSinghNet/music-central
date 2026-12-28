@@ -69,6 +69,11 @@ VALUES (@legacy_id, @release_id)
 ON CONFLICT (legacy_id) DO NOTHING;
 
 -- name: InsertLegacyReview :execrows
+WITH heard AS (
+    DELETE FROM to_listen
+    WHERE to_listen.user_id = @user_id AND to_listen.release_id = @release_id
+      AND NOT EXISTS (SELECT 1 FROM reviews WHERE reviews.user_id = @user_id AND reviews.release_id = @release_id)
+)
 INSERT INTO reviews (id, user_id, release_id, score, text_markdown, created_at, updated_at)
 VALUES (@id, @user_id, @release_id, @score, @text_markdown, @created_at, @updated_at)
 ON CONFLICT (user_id, release_id) DO NOTHING;

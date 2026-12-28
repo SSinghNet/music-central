@@ -137,26 +137,27 @@ func (q *Queries) ListUserReviews(ctx context.Context, arg ListUserReviewsParams
 }
 
 const putReview = `-- name: PutReview :one
+WITH heard AS (DELETE FROM to_listen WHERE to_listen.user_id = $1 AND to_listen.release_id = $2)
 INSERT INTO reviews (id, user_id, release_id, score, text_markdown)
-VALUES ($1, $2, $3, $4, $5)
+VALUES ($3, $1, $2, $4, $5)
 ON CONFLICT (user_id, release_id) DO UPDATE
 SET score = excluded.score, text_markdown = excluded.text_markdown, updated_at = now()
 RETURNING id, user_id, release_id, score, text_markdown, created_at, updated_at
 `
 
 type PutReviewParams struct {
-	ID           uuid.UUID
 	UserID       uuid.UUID
 	ReleaseID    uuid.UUID
+	ID           uuid.UUID
 	Score        int32
 	TextMarkdown string
 }
 
 func (q *Queries) PutReview(ctx context.Context, arg PutReviewParams) (Review, error) {
 	row := q.db.QueryRow(ctx, putReview,
-		arg.ID,
 		arg.UserID,
 		arg.ReleaseID,
+		arg.ID,
 		arg.Score,
 		arg.TextMarkdown,
 	)

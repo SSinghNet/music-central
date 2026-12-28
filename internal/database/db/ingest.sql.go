@@ -173,15 +173,20 @@ func (q *Queries) InsertLegacyAlbum(ctx context.Context, arg InsertLegacyAlbumPa
 }
 
 const insertLegacyReview = `-- name: InsertLegacyReview :execrows
+WITH heard AS (
+    DELETE FROM to_listen
+    WHERE to_listen.user_id = $1 AND to_listen.release_id = $2
+      AND NOT EXISTS (SELECT 1 FROM reviews WHERE reviews.user_id = $1 AND reviews.release_id = $2)
+)
 INSERT INTO reviews (id, user_id, release_id, score, text_markdown, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+VALUES ($3, $1, $2, $4, $5, $6, $7)
 ON CONFLICT (user_id, release_id) DO NOTHING
 `
 
 type InsertLegacyReviewParams struct {
-	ID           uuid.UUID
 	UserID       uuid.UUID
 	ReleaseID    uuid.UUID
+	ID           uuid.UUID
 	Score        int32
 	TextMarkdown string
 	CreatedAt    time.Time
@@ -190,9 +195,9 @@ type InsertLegacyReviewParams struct {
 
 func (q *Queries) InsertLegacyReview(ctx context.Context, arg InsertLegacyReviewParams) (int64, error) {
 	result, err := q.db.Exec(ctx, insertLegacyReview,
-		arg.ID,
 		arg.UserID,
 		arg.ReleaseID,
+		arg.ID,
 		arg.Score,
 		arg.TextMarkdown,
 		arg.CreatedAt,

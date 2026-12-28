@@ -257,7 +257,7 @@ func checkUnused(ctx context.Context, q *db.Queries, id uuid.UUID) error {
 		what  string
 		count int32
 	}{
-		{"reviews", uses.Reviews}, {"listened marks", uses.Listened}, {"list entries", uses.ListItems}, {"open pending items", uses.PendingItems},
+		{"reviews", uses.Reviews}, {"listened marks", uses.Listened}, {"list entries", uses.ListItems}, {"to-listen entries", uses.ToListen}, {"open pending items", uses.PendingItems},
 	} {
 		if use.count > 0 {
 			held = append(held, fmt.Sprintf("%s: %d", use.what, use.count))
@@ -346,6 +346,8 @@ func moveRelease(ctx context.Context, q *db.Queries, from, to uuid.UUID) error {
 		func() error { return q.DeleteManualReleaseTags(ctx, from) },
 		func() error { return q.CopyListened(ctx, db.CopyListenedParams{FromReleaseID: from, ToReleaseID: to}) },
 		func() error { return q.DeleteReleaseListened(ctx, from) },
+		func() error { return q.CopyToListen(ctx, db.CopyToListenParams{FromReleaseID: from, ToReleaseID: to}) },
+		func() error { return q.DeleteReleaseToListen(ctx, from) },
 		func() error { return q.PutReleaseCoversUnused(ctx, from) },
 		func() error { return q.DeleteReleaseWithoutAdminCovers(ctx, from) },
 	} {
