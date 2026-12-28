@@ -24,5 +24,5 @@ SELECT id, name, disambiguation, image_key FROM artists WHERE id = ANY(@ids::uui
 SELECT artists.id, (count(*) OVER ())::integer AS total
 FROM artists
 WHERE EXISTS (SELECT 1 FROM release_artists WHERE release_artists.artist_id = artists.id)
-ORDER BY search_text(coalesce(nullif(artists.sort_name, ''), artists.name)), artists.id
+ORDER BY artists.sort_search, artists.id
 LIMIT @row_limit OFFSET @row_offset;

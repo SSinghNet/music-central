@@ -4,16 +4,20 @@ SELECT search_text(word)::text FROM unnest(@words::text[]) AS word;
 -- name: SearchReleaseIDs :many
 SELECT releases.id, (count(*) OVER ())::integer AS total
 FROM releases
-WHERE search_text(releases.title || ' ' || coalesce((SELECT string_agg(release_artists.name, ' ') FROM release_artists WHERE release_artists.release_id = releases.id), ''))
+WHERE releases.id = ANY(ARRAY(
+          SELECT titled.id FROM releases AS titled WHERE titled.title_search LIKE (@patterns::text[])[1]
+          UNION
+          SELECT credited.release_id FROM release_artists AS credited WHERE credited.name_search LIKE (@patterns::text[])[1]))
+  AND (releases.title_search || ' ' || coalesce((SELECT string_agg(release_artists.name_search, ' ') FROM release_artists WHERE release_artists.release_id = releases.id), ''))
       LIKE ALL(@patterns::text[])
-ORDER BY search_text(releases.title) = search_text(@query::text) DESC, search_text(releases.title), releases.id
+ORDER BY releases.title_search = search_text(@query::text) DESC, releases.title_search, releases.id
 LIMIT @row_limit OFFSET @row_offset;
 
 -- name: SearchArtistIDs :many
 SELECT id, (count(*) OVER ())::integer AS total
 FROM artists
-WHERE search_text(name) LIKE ALL(@patterns::text[])
-ORDER BY search_text(name) = search_text(@query::text) DESC, search_text(name), id
+WHERE name_search LIKE (@patterns::text[])[1] AND name_search LIKE ALL(@patterns::text[])
+ORDER BY name_search = search_text(@query::text) DESC, name_search, id
 LIMIT @row_limit OFFSET @row_offset;
 
 -- name: SearchTagIDs :many

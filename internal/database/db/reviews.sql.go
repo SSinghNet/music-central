@@ -179,7 +179,7 @@ FROM reviews
 JOIN releases ON releases.id = reviews.release_id
 WHERE reviews.user_id = $1 AND left(releases.release_date::text, 4) = $2::text
   AND (releases.type IN ('track', 'single')) = $3::boolean
-ORDER BY reviews.score DESC, search_text(releases.title), releases.id
+ORDER BY reviews.score DESC, releases.title_search, releases.id
 LIMIT $4 OFFSET $5
 `
 

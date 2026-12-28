@@ -2,6 +2,7 @@ package imagestest
 
 import (
 	"bytes"
+	"context"
 	"image"
 	"image/color"
 	"image/png"
@@ -11,6 +12,8 @@ import (
 	"os"
 	"testing"
 
+	"github.com/aws/aws-sdk-go-v2/credentials"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -41,7 +44,32 @@ func Open(t testing.TB, pool *pgxpool.Pool) (library *images.Library, publicURL 
 			t.Fatal(err)
 		}
 	}
+	t.Cleanup(func() { removeBucket(t, endpoint, bucket) })
 	return images.NewLibrary(pool, storage, images.NewFetcher(Anywhere)), publicURL
+}
+
+func removeBucket(t testing.TB, endpoint, bucket string) {
+	ctx := context.WithoutCancel(t.Context())
+	client := s3.New(s3.Options{
+		Region: "us-east-1", BaseEndpoint: &endpoint, UsePathStyle: true,
+		Credentials: credentials.NewStaticCredentialsProvider(os.Getenv("TEST_S3_ACCESS_KEY_ID"), os.Getenv("TEST_S3_SECRET_ACCESS_KEY"), ""),
+	})
+	objects := s3.NewListObjectsV2Paginator(client, &s3.ListObjectsV2Input{Bucket: &bucket})
+	for objects.HasMorePages() {
+		page, err := objects.NextPage(ctx)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		for _, object := range page.Contents {
+			if _, err := client.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: &bucket, Key: object.Key}); err != nil {
+				t.Error(err)
+			}
+		}
+	}
+	if _, err := client.DeleteBucket(ctx, &s3.DeleteBucketInput{Bucket: &bucket}); err != nil {
+		t.Error(err)
+	}
 }
 
 func Anywhere(netip.AddrPort) bool { return true }

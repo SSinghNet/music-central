@@ -12,3 +12,10 @@ SELECT @pending_item_id::uuid, @attempted_at::timestamptz, @error::text
 WHERE @error::text IS DISTINCT FROM (
     SELECT latest.error FROM pending_attempts AS latest WHERE latest.pending_item_id = @pending_item_id::uuid ORDER BY latest.attempted_at DESC LIMIT 1
 );
+
+-- name: DeleteOldPendingAttempts :exec
+DELETE FROM pending_attempts
+WHERE pending_attempts.pending_item_id = @pending_item_id
+  AND pending_attempts.attempted_at IN (
+      SELECT old.attempted_at FROM pending_attempts AS old WHERE old.pending_item_id = @pending_item_id ORDER BY old.attempted_at DESC OFFSET @kept::integer
+  );

@@ -5,26 +5,31 @@ SELECT EXISTS (SELECT 1 FROM releases);
 SELECT EXISTS (SELECT 1 FROM releases WHERE id = @id);
 
 -- name: ListReleaseIDs :many
-SELECT releases.id, (count(*) OVER ())::integer AS total
-FROM releases
-WHERE (sqlc.narg(artist_id)::uuid IS NULL
-       OR EXISTS (SELECT 1 FROM release_artists WHERE release_artists.release_id = releases.id AND release_artists.artist_id = sqlc.narg(artist_id)))
-  AND (sqlc.narg(tag_id)::uuid IS NULL
-       OR EXISTS (SELECT 1 FROM release_tags WHERE release_tags.release_id = releases.id AND release_tags.tag_id = sqlc.narg(tag_id)))
-  AND (sqlc.narg(musicbrainz_id)::uuid IS NULL
-       OR sqlc.narg(musicbrainz_id) IN (releases.release_group_id, releases.edition_id, releases.recording_id))
-  AND (cardinality(@types::text[]) = 0 OR releases.type = ANY(@types::text[]))
-  AND (sqlc.narg(released_from)::text IS NULL
-       OR releases.release_date::text COLLATE "C" >= left(sqlc.narg(released_from)::text, length(releases.release_date::text)))
-  AND (sqlc.narg(released_to)::text IS NULL
-       OR left(releases.release_date::text, length(sqlc.narg(released_to)::text)) COLLATE "C" <= sqlc.narg(released_to)::text)
+WITH matching AS NOT MATERIALIZED (
+    SELECT releases.id, releases.title_search, releases.release_date, releases.created_at
+    FROM releases
+    WHERE (sqlc.narg(artist_id)::uuid IS NULL
+           OR releases.id = ANY(ARRAY(SELECT release_artists.release_id FROM release_artists WHERE release_artists.artist_id = sqlc.narg(artist_id))))
+      AND (sqlc.narg(tag_id)::uuid IS NULL
+           OR releases.id = ANY(ARRAY(SELECT release_tags.release_id FROM release_tags WHERE release_tags.tag_id = sqlc.narg(tag_id))))
+      AND (sqlc.narg(musicbrainz_id)::uuid IS NULL
+           OR sqlc.narg(musicbrainz_id) IN (releases.release_group_id, releases.edition_id, releases.recording_id))
+      AND (cardinality(@types::text[]) = 0 OR releases.type = ANY(@types::text[]))
+      AND (sqlc.narg(released_from)::text IS NULL
+           OR releases.release_date::text COLLATE "C" >= left(sqlc.narg(released_from)::text, length(releases.release_date::text)))
+      AND (sqlc.narg(released_to)::text IS NULL
+           OR left(releases.release_date::text, length(sqlc.narg(released_to)::text)) COLLATE "C" <= sqlc.narg(released_to)::text)
+)
+SELECT matching.id, (SELECT count(*) FROM matching AS counted)::integer AS total
+FROM matching
+LEFT JOIN (SELECT reviews.release_id, avg(reviews.score) AS average FROM reviews GROUP BY reviews.release_id) AS scores ON scores.release_id = matching.id
 ORDER BY
-    CASE WHEN @sort::text = 'newest' THEN releases.release_date::text END COLLATE "C" DESC NULLS LAST,
-    CASE WHEN @sort::text = 'oldest' THEN releases.release_date::text END COLLATE "C" ASC NULLS LAST,
-    CASE WHEN @sort::text = 'title' THEN search_text(releases.title) END ASC,
-    CASE WHEN @sort::text = 'highest_score' THEN (SELECT avg(reviews.score) FROM reviews WHERE reviews.release_id = releases.id) END DESC NULLS LAST,
-    CASE WHEN @sort::text = 'recently_added' THEN releases.created_at END DESC,
-    releases.id DESC
+    CASE WHEN @sort::text = 'newest' THEN matching.release_date::text END COLLATE "C" DESC NULLS LAST,
+    CASE WHEN @sort::text = 'oldest' THEN matching.release_date::text END COLLATE "C" ASC NULLS LAST,
+    CASE WHEN @sort::text = 'title' THEN matching.title_search END ASC,
+    CASE WHEN @sort::text = 'highest_score' THEN scores.average END DESC NULLS LAST,
+    CASE WHEN @sort::text = 'recently_added' THEN matching.created_at END DESC,
+    matching.id DESC
 LIMIT @row_limit OFFSET @row_offset;
 
 -- name: ReleaseSummaries :many
@@ -101,6 +106,9 @@ ON CONFLICT DO NOTHING;
 SELECT id FROM releases WHERE recording_id = @recording_id;
 
 -- name: InsertReleaseCredit :exec
+WITH credited AS (
+    UPDATE artists SET credited = true WHERE artists.id = @artist_id AND NOT artists.credited
+)
 INSERT INTO release_artists (release_id, position, artist_id, name, join_phrase)
 VALUES (@release_id, @position, @artist_id, @name, @join_phrase);
 

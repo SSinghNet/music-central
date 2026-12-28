@@ -175,3 +175,21 @@ func TestHandEditsSurviveArtistLookups(t *testing.T) {
 		t.Errorf("after editing everything = %+v, photo = %+v", saved, image)
 	}
 }
+
+func TestAGuestIsDescribedOnceCreditedOnARelease(t *testing.T) {
+	h := start(t)
+	h.consume(TopicReleases, "event-1", scraped(nil))
+	h.describe(true)
+	h.describe(false)
+	guests, err := h.queries.ArtistIDsByMusicBrainzID(t.Context(), []uuid.UUID{uuid.MustParse(guestID)})
+	if err != nil || len(guests) != 1 {
+		t.Fatalf("guests = %v, %v", guests, err)
+	}
+	if err := h.queries.InsertReleaseCredit(t.Context(), db.InsertReleaseCreditParams{ReleaseID: h.releaseID(), Position: 2, ArtistID: guests[0].ID, Name: "Guest"}); err != nil {
+		t.Fatal(err)
+	}
+	h.describe(true)
+	if !slices.Equal(h.metadata.artists, []string{artistID, guestID}) {
+		t.Errorf("fetched %v", h.metadata.artists)
+	}
+}

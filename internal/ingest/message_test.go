@@ -22,3 +22,14 @@ func TestDatesTheAPICannotReturnAreMalformed(t *testing.T) {
 		}
 	}
 }
+
+func TestAKeyThatPostgresCannotStoreDoesNotBlockThePartition(t *testing.T) {
+	h := start(t)
+	withoutID := scraped(map[string]any{"id": ""})
+	h.consume(TopicReleases, "event-\xff", withoutID)
+	if item := h.pendingItem(); !item.Malformed || item.Status != "escalated" || item.MessageKey != "event-?" {
+		t.Errorf("item = %+v", item)
+	}
+	h.consume(TopicReleases, "event-1", withoutID)
+	h.counts(map[string]int{"new_music": 1})
+}

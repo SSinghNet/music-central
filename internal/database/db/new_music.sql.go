@@ -42,18 +42,22 @@ func (q *Queries) InsertNewMusic(ctx context.Context, arg InsertNewMusicParams) 
 }
 
 const listNewMusic = `-- name: ListNewMusic :many
-SELECT new_music.id, new_music.release_id, new_music.source, new_music.link, new_music.publish_date, new_music.special_label,
-       (count(*) OVER ())::integer AS total
-FROM new_music
-JOIN releases ON releases.id = new_music.release_id
-WHERE (cardinality($1::text[]) = 0 OR new_music.source = ANY($1::text[]))
-  AND (cardinality($2::text[]) = 0 OR new_music.special_label = ANY($2::text[]))
-  AND (cardinality($3::text[]) = 0 OR releases.type = ANY($3::text[]))
-  AND ($4::text IS NULL
-       OR to_char(new_music.publish_date AT TIME ZONE 'UTC', 'YYYY-MM-DD') COLLATE "C" >= $4::text)
-  AND ($5::text IS NULL
-       OR left(to_char(new_music.publish_date AT TIME ZONE 'UTC', 'YYYY-MM-DD'), length($5::text)) COLLATE "C" <= $5::text)
-ORDER BY new_music.publish_date DESC, new_music.id DESC
+WITH matching AS NOT MATERIALIZED (
+    SELECT new_music.id, new_music.release_id, new_music.source, new_music.link, new_music.publish_date, new_music.special_label
+    FROM new_music
+    WHERE (cardinality($1::text[]) = 0 OR new_music.source = ANY($1::text[]))
+      AND (cardinality($2::text[]) = 0 OR new_music.special_label = ANY($2::text[]))
+      AND (cardinality($3::text[]) = 0
+           OR EXISTS (SELECT 1 FROM releases WHERE releases.id = new_music.release_id AND releases.type = ANY($3::text[])))
+      AND ($4::text IS NULL
+           OR to_char(new_music.publish_date AT TIME ZONE 'UTC', 'YYYY-MM-DD') COLLATE "C" >= $4::text)
+      AND ($5::text IS NULL
+           OR left(to_char(new_music.publish_date AT TIME ZONE 'UTC', 'YYYY-MM-DD'), length($5::text)) COLLATE "C" <= $5::text)
+)
+SELECT matching.id, matching.release_id, matching.source, matching.link, matching.publish_date, matching.special_label,
+       (SELECT count(*) FROM matching AS counted)::integer AS total
+FROM matching
+ORDER BY matching.publish_date DESC, matching.id DESC
 LIMIT $6 OFFSET $7
 `
 

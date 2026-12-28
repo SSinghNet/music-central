@@ -14,7 +14,7 @@ Covers, artist photos and profile pictures are served from `music-central`'s own
 - Each image gets a new random key and never changes, so it can be cached forever.
 - Any S3-compatible storage works. `images/` is public. `uploads/` is private and holds files until they are used.
 - An object is listed in `unused_images` before it is stored, and taken off the list in the transaction that starts using it. A replaced or deleted image goes back on the list. Whatever stays on the list past its time is deleted.
-- Images over 25 million pixels or 20 MB are refused. One image is converted at a time, for at most about 15 seconds, because a small file can be made to need a lot of memory and time.
+- Images over 25 million pixels, 65,535 pixels on a side or 20 MB are refused. Scaling an image 1 pixel wide and 25 million high would take about 800 MB more. One image is converted at a time, for at most about 15 seconds, because a small file can be made to need a lot of memory and time.
 - Images are copied by their own loop, so slow downloads do not hold up Kafka.
 - A missing or unusable cover is retried 3 times, 5 minutes apart, and then escalated as `missing_cover`. An outage or a 429 does not count as a retry. The cover is tried again after 15 minutes, without a limit.
 - A 429 pauses only the kind of work that got it, so a limit on artist photos does not stop covers.

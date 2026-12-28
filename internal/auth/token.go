@@ -17,11 +17,14 @@ const (
 
 	issuer          = "music-central"
 	minSecretLength = 32
+	publishedSecret = "local-development-only-not-for-deployment"
 )
 
 type Signer struct {
 	secret []byte
 }
+
+func IsPublished(secret string) bool { return secret == publishedSecret }
 
 func NewSigner(secret string) (*Signer, error) {
 	if len(secret) < minSecretLength {

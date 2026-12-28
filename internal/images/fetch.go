@@ -130,8 +130,8 @@ func statusError(resp *http.Response) error {
 	switch {
 	case resp.StatusCode == http.StatusTooManyRequests:
 		seconds, _ := strconv.Atoi(resp.Header.Get("Retry-After"))
-		pause := cmp.Or(time.Duration(max(seconds, 0))*time.Second, defaultPause)
-		return &TemporaryError{Cause: err, Pause: min(pause, longestPause)}
+		seconds = min(max(seconds, 0), int(longestPause/time.Second))
+		return &TemporaryError{Cause: err, Pause: cmp.Or(time.Duration(seconds)*time.Second, defaultPause)}
 	case resp.StatusCode == http.StatusRequestTimeout || resp.StatusCode >= 500:
 		return &TemporaryError{Cause: err}
 	default:

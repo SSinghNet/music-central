@@ -72,13 +72,15 @@ func (s *Service) Login(ctx context.Context, req *pb.LoginRequest) (*pb.LoginRes
 	}
 	user, err := s.queries.ActiveUserCredentials(ctx, username)
 	if errors.Is(err, pgx.ErrNoRows) {
-		auth.SpendTimeAsIfVerifying(req.GetPassword())
+		if err := auth.SpendTimeAsIfVerifying(ctx, req.GetPassword()); err != nil {
+			return nil, err
+		}
 		return nil, errLogin
 	}
 	if err != nil {
 		return nil, err
 	}
-	ok, err := auth.VerifyPassword(user.PasswordHash, req.GetPassword())
+	ok, err := auth.VerifyPassword(ctx, user.PasswordHash, req.GetPassword())
 	if err != nil {
 		return nil, err
 	}
@@ -159,6 +161,9 @@ func (s *Service) rotate(ctx context.Context, token string) (*pb.Tokens, error) 
 			return q.DeleteSession(ctx, found.SessionID)
 		}
 		if err := q.MarkRefreshTokenUsed(ctx, hash); err != nil {
+			return err
+		}
+		if err := q.DeleteExpiredRefreshTokens(ctx, found.UserID); err != nil {
 			return err
 		}
 		tokens, err = s.issue(ctx, q, found.UserID, found.SessionID)
@@ -252,12 +257,16 @@ func (s *Service) ChangePassword(ctx context.Context, req *pb.ChangePasswordRequ
 	if err != nil {
 		return nil, err
 	}
-	ok, err := auth.VerifyPassword(hash, req.GetCurrentPassword())
+	ok, err := auth.VerifyPassword(ctx, hash, req.GetCurrentPassword())
 	if err != nil {
 		return nil, err
 	}
 	if !ok {
 		return nil, api.Invalid("current_password", "is wrong")
+	}
+	newHash, err := auth.HashPassword(ctx, req.GetNewPassword())
+	if err != nil {
+		return nil, err
 	}
 	return &pb.ChangePasswordResponse{}, database.InTransaction(ctx, s.pool, func(q *db.Queries) error {
 		if _, err := q.LockUserWithPassword(ctx, db.LockUserWithPasswordParams{ID: user.ID, PasswordHash: hash}); errors.Is(err, pgx.ErrNoRows) {
@@ -265,7 +274,7 @@ func (s *Service) ChangePassword(ctx context.Context, req *pb.ChangePasswordRequ
 		} else if err != nil {
 			return err
 		}
-		return setPassword(ctx, q, user.ID, req.GetNewPassword())
+		return setPasswordHash(ctx, q, user.ID, newHash)
 	})
 }
 
@@ -292,8 +301,8 @@ func Profile(ctx context.Context, q *db.Queries, view store.View, id uuid.UUID) 
 	return user.GetProfile(), err
 }
 
-func setPassword(ctx context.Context, q *db.Queries, id uuid.UUID, password string) error {
-	if err := q.SetPasswordHash(ctx, db.SetPasswordHashParams{ID: id, PasswordHash: auth.HashPassword(password)}); err != nil {
+func setPasswordHash(ctx context.Context, q *db.Queries, id uuid.UUID, hash string) error {
+	if err := q.SetPasswordHash(ctx, db.SetPasswordHashParams{ID: id, PasswordHash: hash}); err != nil {
 		return err
 	}
 	if err := q.ClearLoginAttempts(ctx, id); err != nil {

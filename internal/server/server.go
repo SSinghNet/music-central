@@ -25,6 +25,7 @@ import (
 
 	"github.com/SSinghNet/music-central/internal/account"
 	"github.com/SSinghNet/music-central/internal/admin"
+	"github.com/SSinghNet/music-central/internal/api"
 	"github.com/SSinghNet/music-central/internal/auth"
 	"github.com/SSinghNet/music-central/internal/catalog"
 	"github.com/SSinghNet/music-central/internal/database/db"
@@ -37,7 +38,10 @@ import (
 )
 
 const (
-	defaultDeadline = 30 * time.Second
+	longestCall     = 30 * time.Second
+	readTimeout     = 30 * time.Second
+	writeTimeout    = readTimeout + longestCall + 4*time.Minute
+	idleTimeout     = 2 * time.Minute
 	healthDeadline  = 2 * time.Second
 	maxRequestBytes = 1 << 20
 )
@@ -97,7 +101,35 @@ func NewGateway(ctx context.Context, conn *grpc.ClientConn) (http.Handler, error
 			return nil, err
 		}
 	}
-	return keepPrivateOutOfCaches(http.MaxBytesHandler(mux, maxRequestBytes)), nil
+	return keepPrivateOutOfCaches(http.MaxBytesHandler(limitExports(mux, longestCall), maxRequestBytes)), nil
+}
+
+func NewHTTP(address string, handler http.Handler) *http.Server {
+	return &http.Server{
+		Addr: address, Handler: handler, ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout: readTimeout, WriteTimeout: writeTimeout, IdleTimeout: idleTimeout,
+	}
+}
+
+func limitExports(next http.Handler, longestWait time.Duration) http.Handler {
+	slots := api.NewSlots(1)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/me/export" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), longestWait)
+		defer cancel()
+		release, err := slots.Take(ctx)
+		if err != nil {
+			mux := runtime.NewServeMux()
+			_, marshaler := runtime.MarshalerForRequest(mux, r)
+			runtime.HTTPError(r.Context(), mux, marshaler, w, r, status.Error(codes.ResourceExhausted, "another export is running, try again later"))
+			return
+		}
+		defer release()
+		next.ServeHTTP(w, r)
+	})
 }
 
 func keepPrivateOutOfCaches(next http.Handler) http.Handler {
@@ -147,11 +179,8 @@ func (h *healthServer) Check(ctx context.Context, _ *grpc_health_v1.HealthCheckR
 }
 
 func translateErrors(ctx context.Context, req any, info *grpc.UnaryServerInfo, next grpc.UnaryHandler) (any, error) {
-	if _, ok := ctx.Deadline(); !ok {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, defaultDeadline)
-		defer cancel()
-	}
+	ctx, cancel := context.WithTimeout(ctx, longestCall)
+	defer cancel()
 	resp, err := next(ctx, req)
 	if err == nil {
 		return resp, nil
