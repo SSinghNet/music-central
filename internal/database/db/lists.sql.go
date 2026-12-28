@@ -126,7 +126,7 @@ func (q *Queries) ListExists(ctx context.Context, id uuid.UUID) (bool, error) {
 }
 
 const listItems = `-- name: ListItems :many
-SELECT id, release_id, position FROM list_items WHERE list_id = $1 ORDER BY position LIMIT $2 OFFSET $3
+SELECT id, release_id, position, (count(*) OVER ())::integer AS total FROM list_items WHERE list_id = $1 ORDER BY position LIMIT $2 OFFSET $3
 `
 
 type ListItemsParams struct {
@@ -139,6 +139,7 @@ type ListItemsRow struct {
 	ID        uuid.UUID
 	ReleaseID uuid.UUID
 	Position  int32
+	Total     int32
 }
 
 func (q *Queries) ListItems(ctx context.Context, arg ListItemsParams) ([]ListItemsRow, error) {
@@ -150,7 +151,12 @@ func (q *Queries) ListItems(ctx context.Context, arg ListItemsParams) ([]ListIte
 	var items []ListItemsRow
 	for rows.Next() {
 		var i ListItemsRow
-		if err := rows.Scan(&i.ID, &i.ReleaseID, &i.Position); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.ReleaseID,
+			&i.Position,
+			&i.Total,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -162,7 +168,7 @@ func (q *Queries) ListItems(ctx context.Context, arg ListItemsParams) ([]ListIte
 }
 
 const listUserListIDs = `-- name: ListUserListIDs :many
-SELECT id FROM lists WHERE user_id = $1 ORDER BY updated_at DESC, id DESC LIMIT $2 OFFSET $3
+SELECT id, (count(*) OVER ())::integer AS total FROM lists WHERE user_id = $1 ORDER BY updated_at DESC, id DESC LIMIT $2 OFFSET $3
 `
 
 type ListUserListIDsParams struct {
@@ -171,19 +177,24 @@ type ListUserListIDsParams struct {
 	RowOffset int32
 }
 
-func (q *Queries) ListUserListIDs(ctx context.Context, arg ListUserListIDsParams) ([]uuid.UUID, error) {
+type ListUserListIDsRow struct {
+	ID    uuid.UUID
+	Total int32
+}
+
+func (q *Queries) ListUserListIDs(ctx context.Context, arg ListUserListIDsParams) ([]ListUserListIDsRow, error) {
 	rows, err := q.db.Query(ctx, listUserListIDs, arg.UserID, arg.RowLimit, arg.RowOffset)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []uuid.UUID
+	var items []ListUserListIDsRow
 	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
+		var i ListUserListIDsRow
+		if err := rows.Scan(&i.ID, &i.Total); err != nil {
 			return nil, err
 		}
-		items = append(items, id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

@@ -12,7 +12,7 @@ import (
 )
 
 const searchArtistIDs = `-- name: SearchArtistIDs :many
-SELECT id
+SELECT id, (count(*) OVER ())::integer AS total
 FROM artists
 WHERE search_text(name) LIKE ALL($1::text[])
 ORDER BY search_text(name) = search_text($2::text) DESC, search_text(name), id
@@ -26,7 +26,12 @@ type SearchArtistIDsParams struct {
 	RowOffset int32
 }
 
-func (q *Queries) SearchArtistIDs(ctx context.Context, arg SearchArtistIDsParams) ([]uuid.UUID, error) {
+type SearchArtistIDsRow struct {
+	ID    uuid.UUID
+	Total int32
+}
+
+func (q *Queries) SearchArtistIDs(ctx context.Context, arg SearchArtistIDsParams) ([]SearchArtistIDsRow, error) {
 	rows, err := q.db.Query(ctx, searchArtistIDs,
 		arg.Patterns,
 		arg.Query,
@@ -37,13 +42,13 @@ func (q *Queries) SearchArtistIDs(ctx context.Context, arg SearchArtistIDsParams
 		return nil, err
 	}
 	defer rows.Close()
-	var items []uuid.UUID
+	var items []SearchArtistIDsRow
 	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
+		var i SearchArtistIDsRow
+		if err := rows.Scan(&i.ID, &i.Total); err != nil {
 			return nil, err
 		}
-		items = append(items, id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -52,7 +57,7 @@ func (q *Queries) SearchArtistIDs(ctx context.Context, arg SearchArtistIDsParams
 }
 
 const searchListIDs = `-- name: SearchListIDs :many
-SELECT id
+SELECT id, (count(*) OVER ())::integer AS total
 FROM lists
 WHERE search_text(name) LIKE ALL($1::text[])
 ORDER BY search_text(name) = search_text($2::text) DESC, search_text(name), id
@@ -66,7 +71,12 @@ type SearchListIDsParams struct {
 	RowOffset int32
 }
 
-func (q *Queries) SearchListIDs(ctx context.Context, arg SearchListIDsParams) ([]uuid.UUID, error) {
+type SearchListIDsRow struct {
+	ID    uuid.UUID
+	Total int32
+}
+
+func (q *Queries) SearchListIDs(ctx context.Context, arg SearchListIDsParams) ([]SearchListIDsRow, error) {
 	rows, err := q.db.Query(ctx, searchListIDs,
 		arg.Patterns,
 		arg.Query,
@@ -77,13 +87,13 @@ func (q *Queries) SearchListIDs(ctx context.Context, arg SearchListIDsParams) ([
 		return nil, err
 	}
 	defer rows.Close()
-	var items []uuid.UUID
+	var items []SearchListIDsRow
 	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
+		var i SearchListIDsRow
+		if err := rows.Scan(&i.ID, &i.Total); err != nil {
 			return nil, err
 		}
-		items = append(items, id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -92,7 +102,7 @@ func (q *Queries) SearchListIDs(ctx context.Context, arg SearchListIDsParams) ([
 }
 
 const searchReleaseIDs = `-- name: SearchReleaseIDs :many
-SELECT releases.id
+SELECT releases.id, (count(*) OVER ())::integer AS total
 FROM releases
 WHERE search_text(releases.title || ' ' || coalesce((SELECT string_agg(release_artists.name, ' ') FROM release_artists WHERE release_artists.release_id = releases.id), ''))
       LIKE ALL($1::text[])
@@ -107,7 +117,12 @@ type SearchReleaseIDsParams struct {
 	RowOffset int32
 }
 
-func (q *Queries) SearchReleaseIDs(ctx context.Context, arg SearchReleaseIDsParams) ([]uuid.UUID, error) {
+type SearchReleaseIDsRow struct {
+	ID    uuid.UUID
+	Total int32
+}
+
+func (q *Queries) SearchReleaseIDs(ctx context.Context, arg SearchReleaseIDsParams) ([]SearchReleaseIDsRow, error) {
 	rows, err := q.db.Query(ctx, searchReleaseIDs,
 		arg.Patterns,
 		arg.Query,
@@ -118,13 +133,13 @@ func (q *Queries) SearchReleaseIDs(ctx context.Context, arg SearchReleaseIDsPara
 		return nil, err
 	}
 	defer rows.Close()
-	var items []uuid.UUID
+	var items []SearchReleaseIDsRow
 	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
+		var i SearchReleaseIDsRow
+		if err := rows.Scan(&i.ID, &i.Total); err != nil {
 			return nil, err
 		}
-		items = append(items, id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -133,7 +148,7 @@ func (q *Queries) SearchReleaseIDs(ctx context.Context, arg SearchReleaseIDsPara
 }
 
 const searchTagIDs = `-- name: SearchTagIDs :many
-SELECT id
+SELECT id, (count(*) OVER ())::integer AS total
 FROM tags
 WHERE search_text(name) LIKE ALL($1::text[])
 ORDER BY search_text(name) = search_text($2::text) DESC, search_text(name), id
@@ -147,7 +162,12 @@ type SearchTagIDsParams struct {
 	RowOffset int32
 }
 
-func (q *Queries) SearchTagIDs(ctx context.Context, arg SearchTagIDsParams) ([]uuid.UUID, error) {
+type SearchTagIDsRow struct {
+	ID    uuid.UUID
+	Total int32
+}
+
+func (q *Queries) SearchTagIDs(ctx context.Context, arg SearchTagIDsParams) ([]SearchTagIDsRow, error) {
 	rows, err := q.db.Query(ctx, searchTagIDs,
 		arg.Patterns,
 		arg.Query,
@@ -158,13 +178,13 @@ func (q *Queries) SearchTagIDs(ctx context.Context, arg SearchTagIDsParams) ([]u
 		return nil, err
 	}
 	defer rows.Close()
-	var items []uuid.UUID
+	var items []SearchTagIDsRow
 	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
+		var i SearchTagIDsRow
+		if err := rows.Scan(&i.ID, &i.Total); err != nil {
 			return nil, err
 		}
-		items = append(items, id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

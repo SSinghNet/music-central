@@ -322,7 +322,7 @@ func (q *Queries) InsertTrackRelease(ctx context.Context, arg InsertTrackRelease
 }
 
 const listReleaseIDs = `-- name: ListReleaseIDs :many
-SELECT releases.id
+SELECT releases.id, (count(*) OVER ())::integer AS total
 FROM releases
 WHERE ($1::uuid IS NULL
        OR EXISTS (SELECT 1 FROM release_artists WHERE release_artists.release_id = releases.id AND release_artists.artist_id = $1))
@@ -357,7 +357,12 @@ type ListReleaseIDsParams struct {
 	RowOffset     int32
 }
 
-func (q *Queries) ListReleaseIDs(ctx context.Context, arg ListReleaseIDsParams) ([]uuid.UUID, error) {
+type ListReleaseIDsRow struct {
+	ID    uuid.UUID
+	Total int32
+}
+
+func (q *Queries) ListReleaseIDs(ctx context.Context, arg ListReleaseIDsParams) ([]ListReleaseIDsRow, error) {
 	rows, err := q.db.Query(ctx, listReleaseIDs,
 		arg.ArtistID,
 		arg.TagID,
@@ -373,13 +378,13 @@ func (q *Queries) ListReleaseIDs(ctx context.Context, arg ListReleaseIDsParams) 
 		return nil, err
 	}
 	defer rows.Close()
-	var items []uuid.UUID
+	var items []ListReleaseIDsRow
 	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
+		var i ListReleaseIDsRow
+		if err := rows.Scan(&i.ID, &i.Total); err != nil {
 			return nil, err
 		}
-		items = append(items, id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

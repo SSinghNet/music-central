@@ -5,7 +5,7 @@ SELECT EXISTS (SELECT 1 FROM releases);
 SELECT EXISTS (SELECT 1 FROM releases WHERE id = @id);
 
 -- name: ListReleaseIDs :many
-SELECT releases.id
+SELECT releases.id, (count(*) OVER ())::integer AS total
 FROM releases
 WHERE (sqlc.narg(artist_id)::uuid IS NULL
        OR EXISTS (SELECT 1 FROM release_artists WHERE release_artists.release_id = releases.id AND release_artists.artist_id = sqlc.narg(artist_id)))

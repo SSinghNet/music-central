@@ -48,9 +48,11 @@ func TestAdminListsPendingItems(t *testing.T) {
 		day("created_to", tomorrow):                                                 4,
 		day("created_to", today.AddDate(-1, 0, 0)):                                  0,
 	} {
-		if got := a.do(200, "GET", "pending"+query, nil); got.Len("items") != want {
+		got := a.do(200, "GET", "pending"+query, nil)
+		if got.Len("items") != want {
 			t.Errorf("%q has %d items, want %d", query, got.Len("items"), want)
 		}
+		equal(t, "total with "+query, got.Get("total_size"), want)
 	}
 	first := a.do(200, "GET", "pending?page_size=3", nil)
 	second := a.do(200, "GET", "pending?page_size=3&page_token="+first.Text("next_page_token"), nil)

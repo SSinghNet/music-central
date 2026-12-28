@@ -33,7 +33,7 @@ SELECT id FROM users WHERE lower(username) = lower(@username);
 SELECT id, username, display_name, picture_key FROM users WHERE id = ANY(@ids::uuid[]);
 
 -- name: ListUsers :many
-SELECT id, username, display_name, bio, picture_key, admin, disabled, created_at
+SELECT id, username, display_name, bio, picture_key, admin, disabled, created_at, (count(*) OVER ())::integer AS total
 FROM users
 ORDER BY username
 LIMIT @row_limit OFFSET @row_offset;

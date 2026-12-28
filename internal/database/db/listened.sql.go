@@ -40,7 +40,7 @@ func (q *Queries) DeleteReleaseListened(ctx context.Context, releaseID uuid.UUID
 }
 
 const listListened = `-- name: ListListened :many
-SELECT release_id, marked_at
+SELECT release_id, marked_at, (count(*) OVER ())::integer AS total
 FROM listened
 WHERE user_id = $1
 ORDER BY marked_at DESC, release_id DESC
@@ -56,6 +56,7 @@ type ListListenedParams struct {
 type ListListenedRow struct {
 	ReleaseID uuid.UUID
 	MarkedAt  time.Time
+	Total     int32
 }
 
 func (q *Queries) ListListened(ctx context.Context, arg ListListenedParams) ([]ListListenedRow, error) {
@@ -67,7 +68,7 @@ func (q *Queries) ListListened(ctx context.Context, arg ListListenedParams) ([]L
 	var items []ListListenedRow
 	for rows.Next() {
 		var i ListListenedRow
-		if err := rows.Scan(&i.ReleaseID, &i.MarkedAt); err != nil {
+		if err := rows.Scan(&i.ReleaseID, &i.MarkedAt, &i.Total); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

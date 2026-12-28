@@ -34,23 +34,25 @@ var sorts = map[pb.ReleaseSort]string{
 	pb.ReleaseSort_RELEASE_SORT_RECENTLY_ADDED: "recently_added",
 }
 
-func (s *Service) list(ctx context.Context, filter db.ListReleaseIDsParams, types []pb.ReleaseType, sort pb.ReleaseSort, page api.Page) ([]*pb.ReleaseSummary, string, error) {
+func (s *Service) list(ctx context.Context, filter db.ListReleaseIDsParams, types []pb.ReleaseType, sort pb.ReleaseSort, page api.Page) ([]*pb.ReleaseSummary, api.Listing[uuid.UUID], error) {
+	var found api.Listing[uuid.UUID]
 	var err error
 	if filter.Types, err = store.ReleaseTypeNames("types", types); err != nil {
-		return nil, "", err
+		return nil, found, err
 	}
 	var known bool
 	if filter.Sort, known = sorts[sort]; !known {
-		return nil, "", api.Invalid("sort", "is unknown")
+		return nil, found, api.Invalid("sort", "is unknown")
 	}
-	filter.RowLimit, filter.RowOffset = page.LimitWithNext(), page.Offset
-	ids, err := s.queries.ListReleaseIDs(ctx, filter)
+	found, err = api.ListIDs(page, func(limit, offset int32) ([]db.ListReleaseIDsRow, error) {
+		filter.RowLimit, filter.RowOffset = limit, offset
+		return s.queries.ListReleaseIDs(ctx, filter)
+	})
 	if err != nil {
-		return nil, "", err
+		return nil, found, err
 	}
-	ids, next := api.Cut(ids, page)
-	releases, err := s.view.Summaries(ctx, s.queries, ids)
-	return releases, next, err
+	releases, err := s.view.Summaries(ctx, s.queries, found.Rows)
+	return releases, found, err
 }
 
 func (s *Service) ListReleases(ctx context.Context, req *pb.ListReleasesRequest) (*pb.ListReleasesResponse, error) {
@@ -77,11 +79,11 @@ func (s *Service) ListReleases(ctx context.Context, req *pb.ListReleasesRequest)
 	if err != nil {
 		return nil, err
 	}
-	releases, next, err := s.list(ctx, filter, req.GetTypes(), req.GetSort(), page)
+	releases, found, err := s.list(ctx, filter, req.GetTypes(), req.GetSort(), page)
 	if err != nil {
 		return nil, err
 	}
-	return &pb.ListReleasesResponse{Releases: releases, NextPageToken: next}, nil
+	return &pb.ListReleasesResponse{Releases: releases, NextPageToken: found.Next, TotalSize: found.Total}, nil
 }
 
 func (s *Service) ListArtistReleases(ctx context.Context, req *pb.ListArtistReleasesRequest) (*pb.ListArtistReleasesResponse, error) {
@@ -97,11 +99,11 @@ func (s *Service) ListArtistReleases(ctx context.Context, req *pb.ListArtistRele
 	if err := api.MustExist(exists, err, "artist"); err != nil {
 		return nil, err
 	}
-	releases, next, err := s.list(ctx, db.ListReleaseIDsParams{ArtistID: &id}, req.GetTypes(), req.GetSort(), page)
+	releases, found, err := s.list(ctx, db.ListReleaseIDsParams{ArtistID: &id}, req.GetTypes(), req.GetSort(), page)
 	if err != nil {
 		return nil, err
 	}
-	return &pb.ListArtistReleasesResponse{Releases: releases, NextPageToken: next}, nil
+	return &pb.ListArtistReleasesResponse{Releases: releases, NextPageToken: found.Next, TotalSize: found.Total}, nil
 }
 
 func (s *Service) ListTagReleases(ctx context.Context, req *pb.ListTagReleasesRequest) (*pb.ListTagReleasesResponse, error) {
@@ -117,11 +119,11 @@ func (s *Service) ListTagReleases(ctx context.Context, req *pb.ListTagReleasesRe
 	if err := api.MustExist(exists, err, "tag"); err != nil {
 		return nil, err
 	}
-	releases, next, err := s.list(ctx, db.ListReleaseIDsParams{TagID: &id}, req.GetTypes(), req.GetSort(), page)
+	releases, found, err := s.list(ctx, db.ListReleaseIDsParams{TagID: &id}, req.GetTypes(), req.GetSort(), page)
 	if err != nil {
 		return nil, err
 	}
-	return &pb.ListTagReleasesResponse{Releases: releases, NextPageToken: next}, nil
+	return &pb.ListTagReleasesResponse{Releases: releases, NextPageToken: found.Next, TotalSize: found.Total}, nil
 }
 
 func (s *Service) GetRelease(ctx context.Context, req *pb.GetReleaseRequest) (*pb.GetReleaseResponse, error) {
@@ -134,6 +136,24 @@ func (s *Service) GetRelease(ctx context.Context, req *pb.GetReleaseRequest) (*p
 		return nil, err
 	}
 	return &pb.GetReleaseResponse{Release: release}, nil
+}
+
+func (s *Service) ListArtists(ctx context.Context, req *pb.ListArtistsRequest) (*pb.ListArtistsResponse, error) {
+	page, err := api.ParsePage(req.GetPageSize(), req.GetPageToken())
+	if err != nil {
+		return nil, err
+	}
+	found, err := api.ListIDs(page, func(limit, offset int32) ([]db.ListArtistIDsRow, error) {
+		return s.queries.ListArtistIDs(ctx, db.ListArtistIDsParams{RowLimit: limit, RowOffset: offset})
+	})
+	if err != nil {
+		return nil, err
+	}
+	artists, err := s.view.Artists(ctx, s.queries, found.Rows)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.ListArtistsResponse{Artists: artists, NextPageToken: found.Next, TotalSize: found.Total}, nil
 }
 
 func (s *Service) GetArtist(ctx context.Context, req *pb.GetArtistRequest) (*pb.GetArtistResponse, error) {
@@ -153,16 +173,17 @@ func (s *Service) ListTags(ctx context.Context, req *pb.ListTagsRequest) (*pb.Li
 	if err != nil {
 		return nil, err
 	}
-	ids, err := s.queries.ListTagIDs(ctx, db.ListTagIDsParams{RowLimit: page.LimitWithNext(), RowOffset: page.Offset})
+	found, err := api.ListIDs(page, func(limit, offset int32) ([]db.ListTagIDsRow, error) {
+		return s.queries.ListTagIDs(ctx, db.ListTagIDsParams{RowLimit: limit, RowOffset: offset})
+	})
 	if err != nil {
 		return nil, err
 	}
-	ids, next := api.Cut(ids, page)
-	tags, err := store.Tags(ctx, s.queries, ids)
+	tags, err := store.Tags(ctx, s.queries, found.Rows)
 	if err != nil {
 		return nil, err
 	}
-	return &pb.ListTagsResponse{Tags: tags, NextPageToken: next}, nil
+	return &pb.ListTagsResponse{Tags: tags, NextPageToken: found.Next, TotalSize: found.Total}, nil
 }
 
 func (s *Service) Search(ctx context.Context, req *pb.SearchRequest) (*pb.SearchResponse, error) {
@@ -189,26 +210,42 @@ func (s *Service) Search(ctx context.Context, req *pb.SearchRequest) (*pb.Search
 		patterns[i] = "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(word) + "%"
 	}
 
-	params := db.SearchReleaseIDsParams{Patterns: patterns, Query: query, RowLimit: page.LimitWithNext(), RowOffset: page.Offset}
-	resp := &pb.SearchResponse{}
-	find := func(kind pb.SearchType, search func() ([]uuid.UUID, error)) []uuid.UUID {
-		if err != nil || (len(wanted) > 0 && !wanted[kind]) {
-			return nil
-		}
-		var ids []uuid.UUID
-		ids, err = search()
-		ids, next := api.Cut(ids, page)
-		if next != "" {
-			resp.NextPageToken = next
-		}
-		return ids
+	params := func(limit, offset int32) db.SearchReleaseIDsParams {
+		return db.SearchReleaseIDsParams{Patterns: patterns, Query: query, RowLimit: limit, RowOffset: offset}
 	}
-	releases := find(pb.SearchType_SEARCH_TYPE_RELEASE, func() ([]uuid.UUID, error) { return s.queries.SearchReleaseIDs(ctx, params) })
-	artists := find(pb.SearchType_SEARCH_TYPE_ARTIST, func() ([]uuid.UUID, error) {
-		return s.queries.SearchArtistIDs(ctx, db.SearchArtistIDsParams(params))
+	resp := &pb.SearchResponse{}
+	find := func(kind pb.SearchType, search func() (api.Listing[uuid.UUID], error)) ([]uuid.UUID, int32) {
+		if err != nil || (len(wanted) > 0 && !wanted[kind]) {
+			return nil, 0
+		}
+		var found api.Listing[uuid.UUID]
+		found, err = search()
+		if found.Next != "" {
+			resp.NextPageToken = found.Next
+		}
+		return found.Rows, found.Total
+	}
+	var releases, artists, tags, lists []uuid.UUID
+	releases, resp.TotalReleases = find(pb.SearchType_SEARCH_TYPE_RELEASE, func() (api.Listing[uuid.UUID], error) {
+		return api.ListIDs(page, func(limit, offset int32) ([]db.SearchReleaseIDsRow, error) {
+			return s.queries.SearchReleaseIDs(ctx, params(limit, offset))
+		})
 	})
-	tags := find(pb.SearchType_SEARCH_TYPE_TAG, func() ([]uuid.UUID, error) { return s.queries.SearchTagIDs(ctx, db.SearchTagIDsParams(params)) })
-	lists := find(pb.SearchType_SEARCH_TYPE_LIST, func() ([]uuid.UUID, error) { return s.queries.SearchListIDs(ctx, db.SearchListIDsParams(params)) })
+	artists, resp.TotalArtists = find(pb.SearchType_SEARCH_TYPE_ARTIST, func() (api.Listing[uuid.UUID], error) {
+		return api.ListIDs(page, func(limit, offset int32) ([]db.SearchArtistIDsRow, error) {
+			return s.queries.SearchArtistIDs(ctx, db.SearchArtistIDsParams(params(limit, offset)))
+		})
+	})
+	tags, resp.TotalTags = find(pb.SearchType_SEARCH_TYPE_TAG, func() (api.Listing[uuid.UUID], error) {
+		return api.ListIDs(page, func(limit, offset int32) ([]db.SearchTagIDsRow, error) {
+			return s.queries.SearchTagIDs(ctx, db.SearchTagIDsParams(params(limit, offset)))
+		})
+	})
+	lists, resp.TotalLists = find(pb.SearchType_SEARCH_TYPE_LIST, func() (api.Listing[uuid.UUID], error) {
+		return api.ListIDs(page, func(limit, offset int32) ([]db.SearchListIDsRow, error) {
+			return s.queries.SearchListIDs(ctx, db.SearchListIDsParams(params(limit, offset)))
+		})
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -250,28 +287,41 @@ func (s *Service) ListNewMusic(ctx context.Context, req *pb.ListNewMusicRequest)
 	if err != nil {
 		return nil, err
 	}
-	filter.RowLimit, filter.RowOffset = page.LimitWithNext(), page.Offset
-	rows, err := s.queries.ListNewMusic(ctx, filter)
+	found, err := api.List(page, func(limit, offset int32) ([]db.ListNewMusicRow, error) {
+		filter.RowLimit, filter.RowOffset = limit, offset
+		return s.queries.ListNewMusic(ctx, filter)
+	}, func(row db.ListNewMusicRow) int32 { return row.Total })
 	if err != nil {
 		return nil, err
 	}
-	rows, next := api.Cut(rows, page)
 	var releaseIDs []uuid.UUID
-	for _, row := range rows {
+	for _, row := range found.Rows {
 		releaseIDs = append(releaseIDs, row.ReleaseID)
 	}
 	releases, err := s.view.SummariesByID(ctx, s.queries, releaseIDs)
 	if err != nil {
 		return nil, err
 	}
-	resp := &pb.ListNewMusicResponse{NextPageToken: next}
-	for _, row := range rows {
+	resp := &pb.ListNewMusicResponse{NextPageToken: found.Next, TotalSize: found.Total}
+	for _, row := range found.Rows {
 		resp.Items = append(resp.Items, &pb.NewMusicItem{
 			Id: row.ID.String(), Release: releases[row.ReleaseID], Source: row.Source, Link: row.Link,
 			PublishDate: timestamppb.New(row.PublishDate), SpecialLabel: row.SpecialLabel,
 		})
 	}
 	return resp, nil
+}
+
+func (s *Service) GetNewMusicFilters(ctx context.Context, _ *pb.GetNewMusicFiltersRequest) (*pb.GetNewMusicFiltersResponse, error) {
+	sources, err := s.queries.NewMusicSources(ctx)
+	if err != nil {
+		return nil, err
+	}
+	labels, err := s.queries.NewMusicSpecialLabels(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.GetNewMusicFiltersResponse{Sources: sources, SpecialLabels: labels}, nil
 }
 
 func optionalID(field, raw string) (*uuid.UUID, error) {

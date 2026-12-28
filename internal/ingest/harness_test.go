@@ -206,7 +206,7 @@ func (h *harness) releaseID() uuid.UUID {
 	if err != nil || len(ids) != 1 {
 		h.t.Fatalf("releases = %v, %v, want one", ids, err)
 	}
-	return ids[0]
+	return ids[0].ID
 }
 
 func (h *harness) release() db.GetReleaseRow {
@@ -220,9 +220,13 @@ func (h *harness) release() db.GetReleaseRow {
 
 func (h *harness) reviews() []db.Review {
 	h.t.Helper()
-	reviews, err := h.queries.ListUserReviews(h.t.Context(), db.ListUserReviewsParams{UserID: h.reviewer, RowLimit: 100})
+	rows, err := h.queries.ListUserReviews(h.t.Context(), db.ListUserReviewsParams{UserID: h.reviewer, RowLimit: 100})
 	if err != nil {
 		h.t.Fatal(err)
+	}
+	var reviews []db.Review
+	for _, row := range rows {
+		reviews = append(reviews, row.Review)
 	}
 	return reviews
 }

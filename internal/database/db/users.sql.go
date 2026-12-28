@@ -108,7 +108,7 @@ func (q *Queries) InsertUser(ctx context.Context, arg InsertUserParams) error {
 }
 
 const listUsers = `-- name: ListUsers :many
-SELECT id, username, display_name, bio, picture_key, admin, disabled, created_at
+SELECT id, username, display_name, bio, picture_key, admin, disabled, created_at, (count(*) OVER ())::integer AS total
 FROM users
 ORDER BY username
 LIMIT $1 OFFSET $2
@@ -128,6 +128,7 @@ type ListUsersRow struct {
 	Admin       bool
 	Disabled    bool
 	CreatedAt   time.Time
+	Total       int32
 }
 
 func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUsersRow, error) {
@@ -148,6 +149,7 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUse
 			&i.Admin,
 			&i.Disabled,
 			&i.CreatedAt,
+			&i.Total,
 		); err != nil {
 			return nil, err
 		}

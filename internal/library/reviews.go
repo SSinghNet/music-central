@@ -96,16 +96,21 @@ func (s *Service) ListReleaseReviews(ctx context.Context, req *pb.ListReleaseRev
 	if err := api.MustExist(exists, err, "release"); err != nil {
 		return nil, err
 	}
-	rows, err := s.queries.ListReleaseReviews(ctx, db.ListReleaseReviewsParams{ReleaseID: id, RowLimit: page.LimitWithNext(), RowOffset: page.Offset})
+	found, err := api.List(page, func(limit, offset int32) ([]db.ListReleaseReviewsRow, error) {
+		return s.queries.ListReleaseReviews(ctx, db.ListReleaseReviewsParams{ReleaseID: id, RowLimit: limit, RowOffset: offset})
+	}, func(row db.ListReleaseReviewsRow) int32 { return row.Total })
 	if err != nil {
 		return nil, err
 	}
-	rows, next := api.Cut(rows, page)
+	var rows []db.Review
+	for _, row := range found.Rows {
+		rows = append(rows, row.Review)
+	}
 	reviews, err := s.reviews(ctx, rows)
 	if err != nil {
 		return nil, err
 	}
-	return &pb.ListReleaseReviewsResponse{Reviews: reviews, NextPageToken: next}, nil
+	return &pb.ListReleaseReviewsResponse{Reviews: reviews, NextPageToken: found.Next, TotalSize: found.Total}, nil
 }
 
 func (s *Service) GetUser(ctx context.Context, req *pb.GetUserRequest) (*pb.GetUserResponse, error) {
@@ -133,16 +138,21 @@ func (s *Service) ListUserReviews(ctx context.Context, req *pb.ListUserReviewsRe
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.queries.ListUserReviews(ctx, db.ListUserReviewsParams{UserID: id, RowLimit: page.LimitWithNext(), RowOffset: page.Offset})
+	found, err := api.List(page, func(limit, offset int32) ([]db.ListUserReviewsRow, error) {
+		return s.queries.ListUserReviews(ctx, db.ListUserReviewsParams{UserID: id, RowLimit: limit, RowOffset: offset})
+	}, func(row db.ListUserReviewsRow) int32 { return row.Total })
 	if err != nil {
 		return nil, err
 	}
-	rows, next := api.Cut(rows, page)
+	var rows []db.Review
+	for _, row := range found.Rows {
+		rows = append(rows, row.Review)
+	}
 	reviews, err := s.reviews(ctx, rows)
 	if err != nil {
 		return nil, err
 	}
-	return &pb.ListUserReviewsResponse{Reviews: reviews, NextPageToken: next}, nil
+	return &pb.ListUserReviewsResponse{Reviews: reviews, NextPageToken: found.Next, TotalSize: found.Total}, nil
 }
 
 func (s *Service) ListUserCharts(ctx context.Context, req *pb.ListUserChartsRequest) (*pb.ListUserChartsResponse, error) {
@@ -156,24 +166,25 @@ func (s *Service) ListUserCharts(ctx context.Context, req *pb.ListUserChartsRequ
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.queries.UserChart(ctx, db.UserChartParams{
-		UserID: id, Year: fmt.Sprintf("%04d", req.GetYear()), Tracks: req.GetKind() == pb.ChartKind_CHART_KIND_TRACK,
-		RowLimit: page.LimitWithNext(), RowOffset: page.Offset,
-	})
+	found, err := api.List(page, func(limit, offset int32) ([]db.UserChartRow, error) {
+		return s.queries.UserChart(ctx, db.UserChartParams{
+			UserID: id, Year: fmt.Sprintf("%04d", req.GetYear()), Tracks: req.GetKind() == pb.ChartKind_CHART_KIND_TRACK,
+			RowLimit: limit, RowOffset: offset,
+		})
+	}, func(row db.UserChartRow) int32 { return row.Total })
 	if err != nil {
 		return nil, err
 	}
-	rows, next := api.Cut(rows, page)
 	var releaseIDs []uuid.UUID
-	for _, row := range rows {
+	for _, row := range found.Rows {
 		releaseIDs = append(releaseIDs, row.ID)
 	}
 	releases, err := s.view.SummariesByID(ctx, s.queries, releaseIDs)
 	if err != nil {
 		return nil, err
 	}
-	resp := &pb.ListUserChartsResponse{NextPageToken: next}
-	for _, row := range rows {
+	resp := &pb.ListUserChartsResponse{NextPageToken: found.Next, TotalSize: found.Total}
+	for _, row := range found.Rows {
 		resp.Entries = append(resp.Entries, &pb.ChartEntry{Rank: row.Rank, Release: releases[row.ID], Score: row.Score})
 	}
 	return resp, nil

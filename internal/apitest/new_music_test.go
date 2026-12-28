@@ -1,6 +1,7 @@
 package apitest
 
 import (
+	"maps"
 	"slices"
 	"testing"
 )
@@ -58,4 +59,27 @@ func TestNewMusic(t *testing.T) {
 	if slices.Contains(texts(all, "id"), "") {
 		t.Error("an item has no ID")
 	}
+}
+
+func TestNewMusicFilters(t *testing.T) {
+	t.Parallel()
+	api := Start(t, nil)
+	filters := api.Expect(200, "GET", "/v1/new-music/filters", "", nil)
+	wanted := map[string]map[string]bool{"source": {}, "special_label": {}}
+	for _, item := range api.Items("/v1/new-music", "items", "") {
+		for field, values := range wanted {
+			if value := item.Text(field); value != "" {
+				values[value] = true
+			}
+		}
+	}
+	for field, values := range wanted {
+		equal(t, field+" values", filters.Get(field+"s"), slices.Sorted(maps.Keys(values)))
+		for value := range values {
+			if len(api.Items(with("/v1/new-music", field+"s", value), "items", "")) == 0 {
+				t.Errorf("nothing has %s %q", field, value)
+			}
+		}
+	}
+	equal(t, "special labels", filters.Get("special_labels"), []string{"Best New Album", "Best New Reissue", "Best New Track"})
 }

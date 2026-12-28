@@ -42,7 +42,8 @@ func (q *Queries) InsertNewMusic(ctx context.Context, arg InsertNewMusicParams) 
 }
 
 const listNewMusic = `-- name: ListNewMusic :many
-SELECT new_music.id, new_music.release_id, new_music.source, new_music.link, new_music.publish_date, new_music.special_label
+SELECT new_music.id, new_music.release_id, new_music.source, new_music.link, new_music.publish_date, new_music.special_label,
+       (count(*) OVER ())::integer AS total
 FROM new_music
 JOIN releases ON releases.id = new_music.release_id
 WHERE (cardinality($1::text[]) = 0 OR new_music.source = ANY($1::text[]))
@@ -73,6 +74,7 @@ type ListNewMusicRow struct {
 	Link         string
 	PublishDate  time.Time
 	SpecialLabel string
+	Total        int32
 }
 
 func (q *Queries) ListNewMusic(ctx context.Context, arg ListNewMusicParams) ([]ListNewMusicRow, error) {
@@ -99,10 +101,59 @@ func (q *Queries) ListNewMusic(ctx context.Context, arg ListNewMusicParams) ([]L
 			&i.Link,
 			&i.PublishDate,
 			&i.SpecialLabel,
+			&i.Total,
 		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const newMusicSources = `-- name: NewMusicSources :many
+SELECT DISTINCT source FROM new_music WHERE source <> '' ORDER BY source
+`
+
+func (q *Queries) NewMusicSources(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, newMusicSources)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var source string
+		if err := rows.Scan(&source); err != nil {
+			return nil, err
+		}
+		items = append(items, source)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const newMusicSpecialLabels = `-- name: NewMusicSpecialLabels :many
+SELECT DISTINCT special_label FROM new_music WHERE special_label <> '' ORDER BY special_label
+`
+
+func (q *Queries) NewMusicSpecialLabels(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, newMusicSpecialLabels)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var special_label string
+		if err := rows.Scan(&special_label); err != nil {
+			return nil, err
+		}
+		items = append(items, special_label)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

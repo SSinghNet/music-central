@@ -24,16 +24,17 @@ func (s *Service) ListUserLists(ctx context.Context, req *pb.ListUserListsReques
 	if err != nil {
 		return nil, err
 	}
-	ids, err := s.queries.ListUserListIDs(ctx, db.ListUserListIDsParams{UserID: id, RowLimit: page.LimitWithNext(), RowOffset: page.Offset})
+	found, err := api.ListIDs(page, func(limit, offset int32) ([]db.ListUserListIDsRow, error) {
+		return s.queries.ListUserListIDs(ctx, db.ListUserListIDsParams{UserID: id, RowLimit: limit, RowOffset: offset})
+	})
 	if err != nil {
 		return nil, err
 	}
-	ids, next := api.Cut(ids, page)
-	lists, err := s.view.Lists(ctx, s.queries, ids)
+	lists, err := s.view.Lists(ctx, s.queries, found.Rows)
 	if err != nil {
 		return nil, err
 	}
-	return &pb.ListUserListsResponse{Lists: lists, NextPageToken: next}, nil
+	return &pb.ListUserListsResponse{Lists: lists, NextPageToken: found.Next, TotalSize: found.Total}, nil
 }
 
 func (s *Service) CreateList(ctx context.Context, req *pb.CreateListRequest) (*pb.CreateListResponse, error) {
@@ -125,16 +126,21 @@ func (s *Service) ListListItems(ctx context.Context, req *pb.ListListItemsReques
 	if err := api.MustExist(exists, err, "list"); err != nil {
 		return nil, err
 	}
-	rows, err := s.queries.ListItems(ctx, db.ListItemsParams{ListID: id, RowLimit: page.LimitWithNext(), RowOffset: page.Offset})
+	found, err := api.List(page, func(limit, offset int32) ([]db.ListItemsRow, error) {
+		return s.queries.ListItems(ctx, db.ListItemsParams{ListID: id, RowLimit: limit, RowOffset: offset})
+	}, func(row db.ListItemsRow) int32 { return row.Total })
 	if err != nil {
 		return nil, err
 	}
-	rows, next := api.Cut(rows, page)
+	var rows []db.GetListItemRow
+	for _, row := range found.Rows {
+		rows = append(rows, db.GetListItemRow{ID: row.ID, ReleaseID: row.ReleaseID, Position: row.Position})
+	}
 	items, err := s.items(ctx, rows)
 	if err != nil {
 		return nil, err
 	}
-	return &pb.ListListItemsResponse{Items: items, NextPageToken: next}, nil
+	return &pb.ListListItemsResponse{Items: items, NextPageToken: found.Next, TotalSize: found.Total}, nil
 }
 
 func (s *Service) AddListItem(ctx context.Context, req *pb.AddListItemRequest) (*pb.AddListItemResponse, error) {
@@ -279,14 +285,14 @@ func (s *Service) item(ctx context.Context, listID, id uuid.UUID) (*pb.ListItem,
 	if err != nil {
 		return nil, api.OrNotFound(err, "list item")
 	}
-	items, err := s.items(ctx, []db.ListItemsRow{db.ListItemsRow(row)})
+	items, err := s.items(ctx, []db.GetListItemRow{row})
 	if err != nil {
 		return nil, err
 	}
 	return items[0], nil
 }
 
-func (s *Service) items(ctx context.Context, rows []db.ListItemsRow) ([]*pb.ListItem, error) {
+func (s *Service) items(ctx context.Context, rows []db.GetListItemRow) ([]*pb.ListItem, error) {
 	var releaseIDs []uuid.UUID
 	for _, row := range rows {
 		releaseIDs = append(releaseIDs, row.ReleaseID)

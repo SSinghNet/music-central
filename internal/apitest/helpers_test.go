@@ -74,7 +74,10 @@ func items(resp Response, key string) []Response {
 
 func (a *API) Walk(path, key, token string, size int) []Response {
 	a.t.Helper()
-	var all []Response
+	var (
+		all    []Response
+		totals []any
+	)
 	pageToken := ""
 	for range 1000 {
 		resp := a.Expect(200, "GET", with(path, "page_size", fmt.Sprint(size), "page_token", pageToken), token, nil)
@@ -84,12 +87,23 @@ func (a *API) Walk(path, key, token string, size int) []Response {
 			a.t.Fatalf("%s with page_size %d returned %d items, next = %q", path, size, len(page), pageToken)
 		}
 		all = append(all, page...)
+		totals = append(totals, resp.Get(totalKey(path, key)))
 		if pageToken == "" {
+			for _, total := range totals {
+				equal(a.t, "total of "+path, total, len(all))
+			}
 			return all
 		}
 	}
 	a.t.Fatalf("%s never ends", path)
 	return nil
+}
+
+func totalKey(path, key string) string {
+	if strings.HasPrefix(path, "/v1/search") {
+		return "total_" + key
+	}
+	return "total_size"
 }
 
 func with(path string, pairs ...string) string {

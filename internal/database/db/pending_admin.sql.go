@@ -47,7 +47,7 @@ func (q *Queries) AdminGetPendingItem(ctx context.Context, id uuid.UUID) (Pendin
 }
 
 const adminListPendingItems = `-- name: AdminListPendingItems :many
-SELECT id, kind, status, topic, message_key, payload, malformed, release_id, retry_count, next_retry_at, created_at
+SELECT pending_items.id, pending_items.kind, pending_items.status, pending_items.topic, pending_items.message_key, pending_items.payload, pending_items.malformed, pending_items.release_id, pending_items.retry_count, pending_items.next_retry_at, pending_items.created_at, (count(*) OVER ())::integer AS total
 FROM pending_items
 WHERE (cardinality($1::text[]) = 0 OR kind = ANY($1::text[]))
   AND (cardinality($2::text[]) = 0 OR status = ANY($2::text[]))
@@ -70,7 +70,12 @@ type AdminListPendingItemsParams struct {
 	RowOffset   int32
 }
 
-func (q *Queries) AdminListPendingItems(ctx context.Context, arg AdminListPendingItemsParams) ([]PendingItem, error) {
+type AdminListPendingItemsRow struct {
+	PendingItem PendingItem
+	Total       int32
+}
+
+func (q *Queries) AdminListPendingItems(ctx context.Context, arg AdminListPendingItemsParams) ([]AdminListPendingItemsRow, error) {
 	rows, err := q.db.Query(ctx, adminListPendingItems,
 		arg.Kinds,
 		arg.Statuses,
@@ -84,21 +89,22 @@ func (q *Queries) AdminListPendingItems(ctx context.Context, arg AdminListPendin
 		return nil, err
 	}
 	defer rows.Close()
-	var items []PendingItem
+	var items []AdminListPendingItemsRow
 	for rows.Next() {
-		var i PendingItem
+		var i AdminListPendingItemsRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.Kind,
-			&i.Status,
-			&i.Topic,
-			&i.MessageKey,
-			&i.Payload,
-			&i.Malformed,
-			&i.ReleaseID,
-			&i.RetryCount,
-			&i.NextRetryAt,
-			&i.CreatedAt,
+			&i.PendingItem.ID,
+			&i.PendingItem.Kind,
+			&i.PendingItem.Status,
+			&i.PendingItem.Topic,
+			&i.PendingItem.MessageKey,
+			&i.PendingItem.Payload,
+			&i.PendingItem.Malformed,
+			&i.PendingItem.ReleaseID,
+			&i.PendingItem.RetryCount,
+			&i.PendingItem.NextRetryAt,
+			&i.PendingItem.CreatedAt,
+			&i.Total,
 		); err != nil {
 			return nil, err
 		}

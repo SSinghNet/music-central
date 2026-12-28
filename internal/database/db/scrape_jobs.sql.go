@@ -23,7 +23,7 @@ func (q *Queries) DeleteOldScrapeJobs(ctx context.Context, kept int32) error {
 }
 
 const listScrapeJobs = `-- name: ListScrapeJobs :many
-SELECT id, status, pages, published, errors, error, sources, started_at, finished_at
+SELECT scrape_jobs.id, scrape_jobs.status, scrape_jobs.pages, scrape_jobs.published, scrape_jobs.errors, scrape_jobs.error, scrape_jobs.sources, scrape_jobs.started_at, scrape_jobs.finished_at, (count(*) OVER ())::integer AS total
 FROM scrape_jobs
 ORDER BY coalesce(started_at, finished_at) DESC, id DESC
 LIMIT $1 OFFSET $2
@@ -34,25 +34,31 @@ type ListScrapeJobsParams struct {
 	RowOffset int32
 }
 
-func (q *Queries) ListScrapeJobs(ctx context.Context, arg ListScrapeJobsParams) ([]ScrapeJob, error) {
+type ListScrapeJobsRow struct {
+	ScrapeJob ScrapeJob
+	Total     int32
+}
+
+func (q *Queries) ListScrapeJobs(ctx context.Context, arg ListScrapeJobsParams) ([]ListScrapeJobsRow, error) {
 	rows, err := q.db.Query(ctx, listScrapeJobs, arg.RowLimit, arg.RowOffset)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ScrapeJob
+	var items []ListScrapeJobsRow
 	for rows.Next() {
-		var i ScrapeJob
+		var i ListScrapeJobsRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.Status,
-			&i.Pages,
-			&i.Published,
-			&i.Errors,
-			&i.Error,
-			&i.Sources,
-			&i.StartedAt,
-			&i.FinishedAt,
+			&i.ScrapeJob.ID,
+			&i.ScrapeJob.Status,
+			&i.ScrapeJob.Pages,
+			&i.ScrapeJob.Published,
+			&i.ScrapeJob.Errors,
+			&i.ScrapeJob.Error,
+			&i.ScrapeJob.Sources,
+			&i.ScrapeJob.StartedAt,
+			&i.ScrapeJob.FinishedAt,
+			&i.Total,
 		); err != nil {
 			return nil, err
 		}

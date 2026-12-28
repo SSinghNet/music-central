@@ -56,21 +56,22 @@ func (s *Service) ListListened(ctx context.Context, req *pb.ListListenedRequest)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.queries.ListListened(ctx, db.ListListenedParams{UserID: user.ID, RowLimit: page.LimitWithNext(), RowOffset: page.Offset})
+	found, err := api.List(page, func(limit, offset int32) ([]db.ListListenedRow, error) {
+		return s.queries.ListListened(ctx, db.ListListenedParams{UserID: user.ID, RowLimit: limit, RowOffset: offset})
+	}, func(row db.ListListenedRow) int32 { return row.Total })
 	if err != nil {
 		return nil, err
 	}
-	rows, next := api.Cut(rows, page)
 	var ids []uuid.UUID
-	for _, row := range rows {
+	for _, row := range found.Rows {
 		ids = append(ids, row.ReleaseID)
 	}
 	releases, err := s.view.SummariesByID(ctx, s.queries, ids)
 	if err != nil {
 		return nil, err
 	}
-	resp := &pb.ListListenedResponse{NextPageToken: next}
-	for _, row := range rows {
+	resp := &pb.ListListenedResponse{NextPageToken: found.Next, TotalSize: found.Total}
+	for _, row := range found.Rows {
 		resp.Releases = append(resp.Releases, &pb.ListenedRelease{Release: releases[row.ReleaseID], MarkedAt: timestamppb.New(row.MarkedAt)})
 	}
 	return resp, nil
