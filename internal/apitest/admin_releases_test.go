@@ -107,6 +107,9 @@ func TestAdminRematchMovesEverything(t *testing.T) {
 	if mentions := a.Expect(200, "GET", "/v1/new-music?sources=Bandcamp", "", nil); mentions.Text("items.0.release.id") != right {
 		t.Errorf("mentions = %s", mentions.Raw)
 	}
+	if got.Len("release.new_music") != 1 || got.Text("release.new_music.0.source") != "Bandcamp" {
+		t.Errorf("mentions in the answer = %s", got.Raw)
+	}
 	if listened := a.Expect(200, "GET", "/v1/me/listened", listener, nil); listened.Len("releases") != 1 || listened.Text("releases.0.release.id") != right {
 		t.Errorf("listened = %s", listened.Raw)
 	}

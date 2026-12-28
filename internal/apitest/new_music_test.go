@@ -61,6 +61,28 @@ func TestNewMusic(t *testing.T) {
 	}
 }
 
+func TestReleaseNewMusic(t *testing.T) {
+	t.Parallel()
+	api := Start(t, nil)
+	mentions := func(key string) any {
+		return api.Expect(200, "GET", "/v1/releases/"+api.Release(key), "", nil).Get("release.new_music")
+	}
+	ids := map[string]string{}
+	for _, item := range api.Items("/v1/new-music", "items", "") {
+		ids[item.Text("link")] = item.Text("id")
+	}
+	mention := func(number, source, published, label string) object {
+		link := "https://example.com/new-music/" + number
+		return object{"id": ids[link], "source": source, "link": link, "publish_date": published, "special_label": label}
+	}
+	equal(t, "mentions of an album, newest first", mentions("brat"), []any{
+		mention("2", "Stereogum", "2026-12-02T09:30:00Z", ""), mention("1", "Pitchfork", "2026-12-01T08:00:00Z", "Best New Album"),
+	})
+	equal(t, "mentions of a track", mentions("not-like-us"), []any{mention("3", "Pitchfork", "2026-12-03T10:00:00Z", "Best New Track")})
+	equal(t, "mentions of another edition", mentions("ok-computer"), []any{})
+	equal(t, "mentions of a track without any", mentions("paranoid-android"), []any{})
+}
+
 func TestNewMusicFilters(t *testing.T) {
 	t.Parallel()
 	api := Start(t, nil)

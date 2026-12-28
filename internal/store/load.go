@@ -92,6 +92,16 @@ func (v View) Release(ctx context.Context, q *db.Queries, id uuid.UUID) (*centra
 	if release.Media, err = media(ctx, q, id); err != nil {
 		return nil, err
 	}
+	mentions, err := q.ReleaseNewMusic(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	for _, mention := range mentions {
+		release.NewMusic = append(release.NewMusic, &centralv1.NewMusicMention{
+			Id: mention.ID.String(), Source: mention.Source, Link: mention.Link,
+			PublishDate: timestamppb.New(mention.PublishDate), SpecialLabel: mention.SpecialLabel,
+		})
+	}
 	if row.RecordingID != nil {
 		return release, nil
 	}
