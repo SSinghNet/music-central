@@ -21,6 +21,7 @@ After 10 failed logins, a username is blocked from logging in until 15 minutes a
 | `DATABASE_URL` | Postgres. Required. Up to 16 connections are used, or one per CPU core if that is more. `pool_max_conns` in the address changes that |
 | `JWT_SECRET` | Signs access tokens. Required, at least 32 characters. The default in `docker-compose.yml` is public, so it is refused unless `INSECURE_COOKIES` is `true` |
 | `INSECURE_COOKIES` | `true` leaves `Secure` out of the refresh token cookie. For local use over plain HTTP |
+| `WEB_ORIGIN` | The address of the web app, such as `https://music.example.com`, if it is not served from the same address as the API. Only this one may call the API from a browser. Both must share a parent domain, or the browser does not send the sign-in cookie |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | Creates the admin account if there is none |
 | `METADATA_ADDRESS` | gRPC `host:port` of `music-metadata`. Defaults to `localhost:9090` |
 | `KAFKA_BROKERS` | Comma-separated brokers to consume `releases`, `legacy-albums` and `scrape-jobs` from. If unset, ingestion is off |
