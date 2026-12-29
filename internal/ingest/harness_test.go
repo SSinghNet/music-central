@@ -48,9 +48,12 @@ type fakeMetadata struct {
 	fetchErr   error
 	labels     []*metadatav1.Label
 	fetching   func()
+	label      *metadatav1.LabelDetails
+	labelErr   error
 	matches    []*metadatav1.MatchReleaseRequest
 	releases   []*metadatav1.GetReleaseRequest
 	artists    []string
+	labelIDs   []string
 	priorities map[string][]string
 }
 
@@ -113,6 +116,17 @@ func (f *fakeMetadata) GetRelease(ctx context.Context, req *metadatav1.GetReleas
 		Id: req.GetId(), Title: "Album", PrimaryType: metadatav1.ReleaseType_RELEASE_TYPE_ALBUM, Edition: edition,
 		ArtistCredits: []*metadatav1.ArtistCredit{{ArtistId: artistID, Name: "Credited Name"}}, Genres: []*metadatav1.Genre{{Name: "rock"}},
 	}}, nil
+}
+
+func (f *fakeMetadata) GetLabel(ctx context.Context, req *metadatav1.GetLabelRequest, _ ...grpc.CallOption) (*metadatav1.GetLabelResponse, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.labelIDs = append(f.labelIDs, req.GetId())
+	f.notePriority(ctx, "label")
+	if f.fetching != nil {
+		f.fetching()
+	}
+	return &metadatav1.GetLabelResponse{Label: f.label}, f.labelErr
 }
 
 func (f *fakeMetadata) GetTrack(ctx context.Context, req *metadatav1.GetTrackRequest, _ ...grpc.CallOption) (*metadatav1.GetTrackResponse, error) {

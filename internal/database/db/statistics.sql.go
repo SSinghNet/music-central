@@ -285,6 +285,55 @@ func (q *Queries) ReviewedDecades(ctx context.Context, arg ReviewedDecadesParams
 	return items, nil
 }
 
+const reviewedRecordLabels = `-- name: ReviewedRecordLabels :many
+SELECT record_labels.id, count(*)::integer AS review_count, avg(reviews.score)::double precision AS average_score
+FROM reviews
+JOIN release_record_labels ON release_record_labels.release_id = reviews.release_id
+JOIN record_labels ON record_labels.id = release_record_labels.record_label_id
+WHERE reviews.user_id = $1 AND reviews.created_at >= $2 AND reviews.created_at < $3
+GROUP BY record_labels.id
+ORDER BY count(*) DESC, avg(reviews.score) DESC, record_labels.name_search, record_labels.id
+LIMIT $4
+`
+
+type ReviewedRecordLabelsParams struct {
+	UserID   uuid.UUID
+	FromTime time.Time
+	ToTime   time.Time
+	RowLimit int32
+}
+
+type ReviewedRecordLabelsRow struct {
+	ID           uuid.UUID
+	ReviewCount  int32
+	AverageScore float64
+}
+
+func (q *Queries) ReviewedRecordLabels(ctx context.Context, arg ReviewedRecordLabelsParams) ([]ReviewedRecordLabelsRow, error) {
+	rows, err := q.db.Query(ctx, reviewedRecordLabels,
+		arg.UserID,
+		arg.FromTime,
+		arg.ToTime,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ReviewedRecordLabelsRow
+	for rows.Next() {
+		var i ReviewedRecordLabelsRow
+		if err := rows.Scan(&i.ID, &i.ReviewCount, &i.AverageScore); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const reviewedTags = `-- name: ReviewedTags :many
 SELECT tags.id, count(*)::integer AS review_count, avg(reviews.score)::double precision AS average_score
 FROM reviews

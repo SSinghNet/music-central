@@ -46,3 +46,25 @@ func (w *Worker) LabelOneRelease(ctx context.Context) (bool, error) {
 	}
 	return true, nil
 }
+
+func (w *Worker) DescribeOneRecordLabel(ctx context.Context) (bool, error) {
+	due, err := w.queries.ClaimRecordLabelWithoutDetails(ctx, w.timing.ArtistRetry.Seconds())
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	callCtx, cancel := context.WithTimeout(priority.Background(ctx), w.timing.Call)
+	defer cancel()
+	resp, err := w.metadata.GetLabel(callCtx, &metadatav1.GetLabelRequest{Id: due.MusicbrainzID.String()})
+	if err == nil {
+		err = database.InTransaction(ctx, w.pool, func(q *db.Queries) error {
+			return store.SaveRecordLabelDetails(ctx, q, due.ID, *due.MusicbrainzID, resp.GetLabel())
+		})
+	}
+	if err != nil {
+		return true, fmt.Errorf("%s: %w", due.Name, err)
+	}
+	return true, nil
+}

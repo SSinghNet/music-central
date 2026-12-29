@@ -61,3 +61,46 @@ func TestAdminCorrectsRecordLabels(t *testing.T) {
 	a.Expect(404, "PATCH", path, admin, labelValues(object{"id": absentID}))
 	equal(t, "cleared", names(a.Expect(200, "PATCH", path, admin, object{"record_labels": object{}})), []string{})
 }
+
+func TestAdminRenamesARecordLabel(t *testing.T) {
+	a, admin, ids := startLabelled(t)
+	path := "/v1/admin/record-labels/" + ids["Creation"]
+	equal(t, "renamed", a.Expect(200, "PATCH", path, admin, object{"name": " Creation Records "}).Text("record_label.name"), "Creation Records")
+	equal(t, "on its release", texts(items(a.Expect(200, "GET", "/v1/releases/"+a.Release("loveless"), "", nil), "release.record_labels"), "name"), []string{"Creation Records", "Sire"})
+	equal(t, "nothing to change", a.Expect(200, "PATCH", path, admin, object{}).Text("record_label.name"), "Creation Records")
+	equal(t, "taken name", a.Expect(409, "PATCH", path, admin, object{"name": "SIRE"}).Status, 409)
+	for _, bad := range []string{" ", strings.Repeat("a", 501)} {
+		a.ExpectError(invalidArgument, "name", "PATCH", path, admin, object{"name": bad})
+	}
+	a.Expect(404, "PATCH", "/v1/admin/record-labels/"+absentID, admin, object{"name": ""})
+}
+
+func TestAdminMergesRecordLabels(t *testing.T) {
+	a, admin, ids := startLabelled(t)
+	merge := func(from, into string) Response {
+		return a.Expect(200, "POST", "/v1/admin/record-labels/"+ids[from]+"/merge", admin, object{"into_record_label_id": ids[into]})
+	}
+	labels := func(release string) []string {
+		return texts(items(a.Expect(200, "GET", "/v1/releases/"+a.Release(release), "", nil), "release.record_labels"), "name")
+	}
+	merged := merge("Creation", "Sire")
+	equal(t, "kept label", merged.Text("record_label.name"), "Sire")
+	equal(t, "a release with both counts once", merged.Get("record_label.release_count"), 1.0)
+	equal(t, "shown once", labels("loveless"), []string{"Sire"})
+	merge("Sire", "Édition One")
+	equal(t, "moved", labels("loveless"), []string{"Édition One"})
+	equal(t, "listed", texts(a.Items("/v1/record-labels", "record_labels", ""), "name"), []string{"Édition One", "Parlophone"})
+	for _, old := range []string{"Creation", "Sire"} {
+		path := "/v1/record-labels/" + ids[old]
+		equal(t, "an old address leads to the kept label", a.Expect(200, "GET", path, "", nil).Text("record_label.id"), ids["Édition One"])
+		equal(t, "and its releases", len(a.Items(path+"/releases", "releases", "")), 3)
+	}
+	by := a.Expect(200, "PATCH", "/v1/admin/releases/"+a.Release("ok-computer"), admin, labelValues(object{"name": "creation"}, object{"id": ids["Sire"]}))
+	equal(t, "an old name or ID means the kept label", texts(items(by, "release.record_labels"), "name"), []string{"Édition One"})
+	a.ExpectError(invalidArgument, "into_record_label_id", "POST", "/v1/admin/record-labels/"+ids["Parlophone"]+"/merge", admin, object{"into_record_label_id": ids["Parlophone"]})
+	for _, gone := range []string{ids["Sire"], absentID} {
+		a.Expect(404, "POST", "/v1/admin/record-labels/"+ids["Parlophone"]+"/merge", admin, object{"into_record_label_id": gone})
+		a.Expect(404, "POST", "/v1/admin/record-labels/"+gone+"/merge", admin, object{"into_record_label_id": ids["Parlophone"]})
+	}
+	a.Expect(404, "PATCH", "/v1/admin/record-labels/"+ids["Sire"], admin, object{"name": "Back"})
+}
