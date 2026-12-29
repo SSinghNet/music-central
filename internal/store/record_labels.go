@@ -188,6 +188,8 @@ func SaveRecordLabelDetails(ctx context.Context, q *db.Queries, id, musicBrainzI
 	}
 	saved, err := q.SetRecordLabelDetails(ctx, db.SetRecordLabelDetailsParams{
 		ID: id, MusicbrainzID: &musicBrainzID, Country: label.GetCountry(), BeginDate: begin, EndDate: end, Ended: label.GetEnded(),
+		DescriptionText: label.GetDescription().GetText(), DescriptionSourceUrl: api.WebURLOrNone(label.GetDescription().GetSourceUrl()), DescriptionLicense: label.GetDescription().GetLicense(),
+		Complete: !slices.Contains(label.GetUnavailableSources(), metadatav1.Source_SOURCE_WIKIPEDIA),
 	})
 	if err != nil || saved == 0 {
 		return err
@@ -222,6 +224,7 @@ func RecordLabelDetails(ctx context.Context, q *db.Queries, id uuid.UUID) (*cent
 	}
 	details := &centralv1.RecordLabelDetails{
 		MusicbrainzId: idText(row.MusicbrainzID), Country: row.Country, BeginDate: api.Date(row.BeginDate), EndDate: api.Date(row.EndDate), Ended: row.Ended,
+		Description: SourcedText(row.DescriptionText, row.DescriptionSourceUrl, row.DescriptionLicense),
 	}
 	links, err := q.RecordLabelLinks(ctx, id)
 	if err != nil {

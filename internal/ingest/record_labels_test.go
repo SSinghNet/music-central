@@ -230,6 +230,46 @@ func TestRecordLabelDetailsAreLookedUpInTheBackground(t *testing.T) {
 	}
 }
 
+func TestRecordLabelDescriptionIsTriedAgainWhenWikipediaIsDown(t *testing.T) {
+	h := startWithLabels(t, &metadatav1.Label{Id: labelID, Name: "Sub Pop"})
+	id := h.labelled("Sub Pop")
+	h.metadata.label = &metadatav1.LabelDetails{Country: "US", UnavailableSources: []metadatav1.Source{metadatav1.Source_SOURCE_WIKIPEDIA}}
+	h.describeLabel(true)
+	if got := h.details(id); got.GetCountry() != "US" || got.GetDescription() != nil {
+		t.Errorf("details without Wikipedia = %v", got)
+	}
+	h.describeLabel(false)
+	h.makeLabelDetailsDue(id)
+	description := &metadatav1.SourcedText{Text: "A label.", SourceUrl: "https://example.com/sub-pop", License: "CC BY-SA 4.0"}
+	h.metadata.label = &metadatav1.LabelDetails{Country: "US", Description: description}
+	h.describeLabel(true)
+	want := &centralv1.SourcedText{Text: "A label.", SourceUrl: "https://example.com/sub-pop", License: "CC BY-SA 4.0"}
+	if got := h.details(id).GetDescription(); !proto.Equal(got, want) {
+		t.Errorf("description = %v, want %v", got, want)
+	}
+	h.makeLabelDetailsDue(id)
+	h.metadata.label = &metadatav1.LabelDetails{UnavailableSources: []metadatav1.Source{metadatav1.Source_SOURCE_WIKIPEDIA}}
+	h.describeLabel(true)
+	if got := h.details(id).GetDescription(); !proto.Equal(got, want) {
+		t.Errorf("description after a failed lookup = %v", got)
+	}
+	h.makeLabelDetailsDue(id)
+	h.metadata.label = &metadatav1.LabelDetails{}
+	h.describeLabel(true)
+	h.describeLabel(false)
+	if got := h.details(id).GetDescription(); got != nil {
+		t.Errorf("description after it was removed = %v", got)
+	}
+}
+
+func (h *harness) makeLabelDetailsDue(id uuid.UUID) {
+	h.t.Helper()
+	musicBrainzID := uuid.MustParse(labelID)
+	if err := h.queries.GiveRecordLabelMusicBrainzID(h.t.Context(), db.GiveRecordLabelMusicBrainzIDParams{ID: id, MusicbrainzID: &musicBrainzID, MusicbrainzName: "Sub Pop"}); err != nil {
+		h.t.Fatal(err)
+	}
+}
+
 func TestDetailsOfARecordLabelMergedMeanwhileAreDropped(t *testing.T) {
 	h := startWithLabels(t, &metadatav1.Label{Id: labelID, Name: "Warp Records"})
 	id, from := h.releaseID(), h.labelled("Warp Records")

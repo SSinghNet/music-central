@@ -339,17 +339,21 @@ func (q *Queries) PointRecordLabelsTo(ctx context.Context, arg PointRecordLabels
 }
 
 const recordLabelDetails = `-- name: RecordLabelDetails :one
-SELECT musicbrainz_id, country, coalesce(begin_date::text, '')::text AS begin_date, coalesce(end_date::text, '')::text AS end_date, ended
+SELECT musicbrainz_id, country, coalesce(begin_date::text, '')::text AS begin_date, coalesce(end_date::text, '')::text AS end_date, ended,
+       description_text, description_source_url, description_license
 FROM record_labels
 WHERE id = $1
 `
 
 type RecordLabelDetailsRow struct {
-	MusicbrainzID *uuid.UUID
-	Country       string
-	BeginDate     string
-	EndDate       string
-	Ended         bool
+	MusicbrainzID        *uuid.UUID
+	Country              string
+	BeginDate            string
+	EndDate              string
+	Ended                bool
+	DescriptionText      string
+	DescriptionSourceUrl string
+	DescriptionLicense   string
 }
 
 func (q *Queries) RecordLabelDetails(ctx context.Context, id uuid.UUID) (RecordLabelDetailsRow, error) {
@@ -361,6 +365,9 @@ func (q *Queries) RecordLabelDetails(ctx context.Context, id uuid.UUID) (RecordL
 		&i.BeginDate,
 		&i.EndDate,
 		&i.Ended,
+		&i.DescriptionText,
+		&i.DescriptionSourceUrl,
+		&i.DescriptionLicense,
 	)
 	return i, err
 }
@@ -654,17 +661,25 @@ func (q *Queries) SearchRecordLabelIDs(ctx context.Context, arg SearchRecordLabe
 
 const setRecordLabelDetails = `-- name: SetRecordLabelDetails :execrows
 UPDATE record_labels
-SET country = $1, begin_date = $2::text, end_date = $3::text, ended = $4, details_due_at = NULL
-WHERE id = $5 AND musicbrainz_id = $6
+SET country = $1, begin_date = $2::text, end_date = $3::text, ended = $4,
+    description_text = CASE WHEN $5::boolean THEN $6::text ELSE description_text END,
+    description_source_url = CASE WHEN $5::boolean THEN $7::text ELSE description_source_url END,
+    description_license = CASE WHEN $5::boolean THEN $8::text ELSE description_license END,
+    details_due_at = CASE WHEN $5::boolean THEN NULL ELSE details_due_at END
+WHERE id = $9 AND musicbrainz_id = $10
 `
 
 type SetRecordLabelDetailsParams struct {
-	Country       string
-	BeginDate     *string
-	EndDate       *string
-	Ended         bool
-	ID            uuid.UUID
-	MusicbrainzID *uuid.UUID
+	Country              string
+	BeginDate            *string
+	EndDate              *string
+	Ended                bool
+	Complete             bool
+	DescriptionText      string
+	DescriptionSourceUrl string
+	DescriptionLicense   string
+	ID                   uuid.UUID
+	MusicbrainzID        *uuid.UUID
 }
 
 func (q *Queries) SetRecordLabelDetails(ctx context.Context, arg SetRecordLabelDetailsParams) (int64, error) {
@@ -673,6 +688,10 @@ func (q *Queries) SetRecordLabelDetails(ctx context.Context, arg SetRecordLabelD
 		arg.BeginDate,
 		arg.EndDate,
 		arg.Ended,
+		arg.Complete,
+		arg.DescriptionText,
+		arg.DescriptionSourceUrl,
+		arg.DescriptionLicense,
 		arg.ID,
 		arg.MusicbrainzID,
 	)
