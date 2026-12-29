@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, 2026-12-29. Changed the same day: labels can be renamed and merged, and have details from MusicBrainz.
+Accepted, 2026-12-29. Changed the same day: labels can be renamed and merged, and have details from MusicBrainz and a description from Wikipedia.
 
 ## Context
 
@@ -19,6 +19,7 @@ The owner wants the record labels of a release shown, and a section for labels. 
 - A label that an admin renames keeps that name when MusicBrainz is looked up again. The name from MusicBrainz is stored next to it, so an empty name brings it back, and typing it on a release still finds the label.
 - Merging moves the releases of a label to another one. The merged label stays in the database without releases and points to the other, so a later lookup, its old address and its old name all lead there. If only the merged label was from MusicBrainz, the other takes over its ID.
 - `music-metadata` looks up the country, years, links and owners of a label once, as background work after the record labels of releases. The owners shown are those that MusicBrainz lists with "label ownership" and has not marked as ended. Distributors and the companies behind an imprint are left out.
+- The description comes from Wikipedia through the Wikidata link of the label, like the biography of an artist. If Wikipedia cannot be reached, the saved description stays and the label is looked up again after an hour.
 - An owner is a link only if it is a label in the catalog with releases.
 
 ## Consequences
@@ -28,4 +29,5 @@ The owner wants the record labels of a release shown, and a section for labels. 
 - A label added by hand and the same label from MusicBrainz are two labels until an admin merges them.
 - A merge cannot be undone in the app.
 - MusicBrainz can list several current owners for one label, and all of them are shown.
-- Details are not looked up again after the first answer.
+- Details are not looked up again after the first complete answer. Migration 15 has every label looked up once more, for its description.
+- An admin cannot edit the description of a label.

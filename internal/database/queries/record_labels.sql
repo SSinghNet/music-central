@@ -134,7 +134,11 @@ RETURNING id, musicbrainz_id, name;
 
 -- name: SetRecordLabelDetails :execrows
 UPDATE record_labels
-SET country = @country, begin_date = sqlc.narg(begin_date)::text, end_date = sqlc.narg(end_date)::text, ended = @ended, details_due_at = NULL
+SET country = @country, begin_date = sqlc.narg(begin_date)::text, end_date = sqlc.narg(end_date)::text, ended = @ended,
+    description_text = CASE WHEN @complete::boolean THEN @description_text::text ELSE description_text END,
+    description_source_url = CASE WHEN @complete::boolean THEN @description_source_url::text ELSE description_source_url END,
+    description_license = CASE WHEN @complete::boolean THEN @description_license::text ELSE description_license END,
+    details_due_at = CASE WHEN @complete::boolean THEN NULL ELSE details_due_at END
 WHERE id = @id AND musicbrainz_id = @musicbrainz_id;
 
 -- name: DeleteRecordLabelLinks :exec
@@ -152,7 +156,8 @@ VALUES (@record_label_id, @position, @musicbrainz_id, @name)
 ON CONFLICT (record_label_id, musicbrainz_id) DO NOTHING;
 
 -- name: RecordLabelDetails :one
-SELECT musicbrainz_id, country, coalesce(begin_date::text, '')::text AS begin_date, coalesce(end_date::text, '')::text AS end_date, ended
+SELECT musicbrainz_id, country, coalesce(begin_date::text, '')::text AS begin_date, coalesce(end_date::text, '')::text AS end_date, ended,
+       description_text, description_source_url, description_license
 FROM record_labels
 WHERE id = @id;
 
