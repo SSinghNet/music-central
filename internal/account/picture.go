@@ -60,11 +60,11 @@ func (s *Service) SetPicture(ctx context.Context, req *pb.SetPictureRequest) (*p
 	if err != nil {
 		return nil, err
 	}
-	key, err := s.images.SaveUpload(ctx, images.Picture, user.ID, uploadID)
+	saved, err := s.images.SaveUpload(ctx, images.Picture, user.ID, uploadID)
 	if err != nil {
 		return nil, images.Explain("upload_id", err)
 	}
-	if err := replacePicture(ctx, s.pool, user.ID, key); err != nil {
+	if err := replacePicture(ctx, s.pool, user.ID, saved.Key); err != nil {
 		return nil, err
 	}
 	profile, err := Profile(ctx, s.queries, s.view, user.ID)

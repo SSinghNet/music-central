@@ -17,7 +17,7 @@ func TestRelease(t *testing.T) {
 	for path, want := range map[string]any{
 		"release.id": api.Release("ok-computer"), "release.title": "OK Computer", "release.type": "RELEASE_TYPE_ALBUM",
 		"release.release_date": object{"year": 1997, "month": 5, "day": 21}, "release.first_release_date": object{"year": 1997, "month": 5, "day": 21},
-		"release.artist_credits.0.name": "Radiohead", "release.cover_url": "", "release.edition_note": "", "release.duration": nil,
+		"release.artist_credits.0.name": "Radiohead", "release.cover_url": "", "release.small_cover_url": "", "release.edition_note": "", "release.duration": nil,
 		"release.stats.review_count": 3, "release.musicbrainz.release_group_id": "b1392450-e666-3926-a536-22c65f834433",
 		"release.musicbrainz.edition_id": "", "release.musicbrainz.recording_id": "",
 		"release.media.0.tracks.1.title": "Paranoid Android", "release.media.0.tracks.1.position": 2,
@@ -300,7 +300,7 @@ func TestReleaseSummary(t *testing.T) {
 	api := Start(t, nil)
 	for _, release := range api.Items("/v1/releases?page_size=100", "releases", "") {
 		whole := api.Expect(200, "GET", "/v1/releases/"+release.Text("id"), "", nil)
-		for _, field := range []string{"id", "title", "artist_credits", "type", "release_date", "disambiguation", "edition_note", "cover_url"} {
+		for _, field := range []string{"id", "title", "artist_credits", "type", "release_date", "disambiguation", "edition_note", "cover_url", "small_cover_url"} {
 			equal(t, field+" of "+release.Text("title"), release.Get(field), whole.Get("release."+field))
 		}
 		equal(t, "average of "+release.Text("title"), release.Get("average_score"), whole.Get("release.stats.average_score"))

@@ -12,6 +12,7 @@ import (
 	_ "image/png"
 	"io"
 	"log"
+	"runtime/debug"
 	"time"
 
 	"golang.org/x/image/draw"
@@ -21,8 +22,10 @@ import (
 const (
 	MaxBytes      = 20 << 20
 	maxPixels     = 25_000_000
+	largePixels   = 5_000_000
 	maxSide       = 65_535
 	longestSide   = 1200
+	smallSide     = 640
 	storedQuality = 92
 	storedType    = "image/jpeg"
 	convertTime   = 15 * time.Second
@@ -46,32 +49,60 @@ func (r cancellableReader) Read(into []byte) (int, error) {
 	return r.data.Read(into)
 }
 
-func convert(ctx context.Context, data []byte) ([]byte, error) {
+type pictures struct{ full, small []byte }
+
+func convert(ctx context.Context, data []byte, withSmall bool) (pictures, error) {
+	return whenFree(ctx, func(ctx context.Context) (converted pictures, err error) {
+		scaled, err := decodeScaled(ctx, data)
+		if err != nil {
+			return pictures{}, err
+		}
+		if converted.full, err = encode(scaled); err != nil || !withSmall {
+			return converted, err
+		}
+		converted.small, err = shrink(scaled)
+		return converted, err
+	})
+}
+
+func convertToSmall(ctx context.Context, data []byte) ([]byte, error) {
+	converted, err := whenFree(ctx, func(ctx context.Context) (pictures, error) {
+		stored, err := decodeScaled(ctx, data)
+		if err != nil {
+			return pictures{}, err
+		}
+		small, err := shrink(stored)
+		return pictures{small: small}, err
+	})
+	return converted.small, err
+}
+
+func whenFree(ctx context.Context, work func(context.Context) (pictures, error)) (pictures, error) {
 	select {
 	case converting <- struct{}{}:
 	case <-ctx.Done():
-		return nil, ctx.Err()
+		return pictures{}, ctx.Err()
 	}
 	defer func() { <-converting }()
 	limited, cancel := context.WithTimeout(ctx, convertTime)
 	defer cancel()
-	converted, err := convertWithin(limited, data)
+	converted, err := work(limited)
 	switch {
 	case ctx.Err() != nil:
-		return nil, ctx.Err()
+		return pictures{}, ctx.Err()
 	case err != nil && limited.Err() != nil:
-		return nil, &RejectedError{errTooSlow}
+		return pictures{}, &RejectedError{errTooSlow}
 	case err != nil:
-		return nil, &RejectedError{err}
+		return pictures{}, &RejectedError{err}
 	}
 	return converted, nil
 }
 
-func convertWithin(ctx context.Context, data []byte) (converted []byte, err error) {
+func decodeScaled(ctx context.Context, data []byte) (scaled *image.RGBA, err error) {
 	defer func() {
 		if cause := recover(); cause != nil {
 			log.Printf("images: a decoder panicked: %v", cause)
-			converted, err = nil, ErrNotAnImage
+			scaled, err = nil, ErrNotAnImage
 		}
 	}()
 	config, format, err := image.DecodeConfig(bytes.NewReader(data))
@@ -84,28 +115,55 @@ func convertWithin(ctx context.Context, data []byte) (converted []byte, err erro
 	if max(config.Width, config.Height) > maxSide {
 		return nil, fmt.Errorf("the image has a side over %d pixels", maxSide)
 	}
+	large := config.Width*config.Height > largePixels
+	if large {
+		debug.FreeOSMemory()
+	}
 	source, _, err := image.Decode(cancellableReader{ctx, bytes.NewReader(data)})
 	if err != nil {
 		return nil, ErrNotAnImage
 	}
-	width, height := fit(source.Bounds().Dx(), source.Bounds().Dy())
-	scaled := image.NewRGBA(image.Rect(0, 0, width, height))
-	draw.Draw(scaled, scaled.Bounds(), image.NewUniform(color.White), image.Point{}, draw.Src)
-	draw.CatmullRom.Scale(scaled, scaled.Bounds(), source, source.Bounds(), draw.Over, nil)
+	if large {
+		debug.FreeOSMemory()
+	}
+	scaled = scale(source, longestSide)
 	if format == "jpeg" {
 		scaled = upright(scaled, orientation(data))
 	}
+	return scaled, nil
+}
+
+func shrink(full *image.RGBA) ([]byte, error) {
+	if max(full.Bounds().Dx(), full.Bounds().Dy()) <= smallSide {
+		return nil, nil
+	}
+	return encode(scale(full, smallSide))
+}
+
+func scale(source image.Image, longest int) *image.RGBA {
+	width, height := fit(source.Bounds().Dx(), source.Bounds().Dy(), longest)
+	scaled := image.NewRGBA(image.Rect(0, 0, width, height))
+	draw.Draw(scaled, scaled.Bounds(), image.NewUniform(color.White), image.Point{}, draw.Src)
+	if scaled.Bounds().Size() == source.Bounds().Size() {
+		draw.Draw(scaled, scaled.Bounds(), source, source.Bounds().Min, draw.Over)
+		return scaled
+	}
+	draw.CatmullRom.Scale(scaled, scaled.Bounds(), source, source.Bounds(), draw.Over, nil)
+	return scaled
+}
+
+func encode(picture image.Image) ([]byte, error) {
 	var out bytes.Buffer
-	if err := jpeg.Encode(&out, scaled, &jpeg.Options{Quality: storedQuality}); err != nil {
+	if err := jpeg.Encode(&out, picture, &jpeg.Options{Quality: storedQuality}); err != nil {
 		return nil, err
 	}
 	return out.Bytes(), nil
 }
 
-func fit(width, height int) (int, int) {
+func fit(width, height, most int) (int, int) {
 	longest := max(width, height)
-	if longest <= longestSide {
+	if longest <= most {
 		return width, height
 	}
-	return max(1, width*longestSide/longest), max(1, height*longestSide/longest)
+	return max(1, width*most/longest), max(1, height*most/longest)
 }

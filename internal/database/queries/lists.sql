@@ -58,9 +58,10 @@ WHERE list_id = @list_id AND position BETWEEN @first_position::integer AND @last
 SET CONSTRAINTS ALL DEFERRED;
 
 -- name: ListCoverKeys :many
-SELECT ranked.list_id, ranked.object_key
+SELECT ranked.list_id, ranked.object_key, ranked.small_key
 FROM (
-    SELECT list_items.list_id, covers.object_key, row_number() OVER (PARTITION BY list_items.list_id ORDER BY list_items.position) AS place
+    SELECT list_items.list_id, covers.object_key, coalesce(covers.small_key, covers.object_key) AS small_key,
+           row_number() OVER (PARTITION BY list_items.list_id ORDER BY list_items.position) AS place
     FROM list_items
     JOIN covers ON covers.release_id = list_items.release_id AND covers.shown
     WHERE list_items.list_id = ANY(@list_ids::uuid[])

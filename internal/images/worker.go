@@ -51,7 +51,7 @@ func (w *Worker) Run(ctx context.Context) {
 			name string
 			work func(context.Context) (bool, error)
 		}{
-			{"cover", w.FetchOneCover}, {"cover retry", w.RetryOneCover}, {"artist photo", w.FetchOneArtistImage}, {"cleanup", w.library.deleteOneUnused},
+			{"cover", w.FetchOneCover}, {"cover retry", w.RetryOneCover}, {"artist photo", w.FetchOneArtistImage}, {"small cover", w.ShrinkOneCover}, {"cleanup", w.library.deleteOneUnused},
 		} {
 			if time.Now().Before(pausedUntil[step.name]) {
 				continue
@@ -138,7 +138,7 @@ func (w *Worker) copyCover(ctx context.Context, releaseID uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	key, err := w.library.SaveURL(ctx, Cover, address)
+	saved, err := w.library.SaveURL(ctx, Cover, address)
 	if err != nil {
 		return err
 	}
@@ -151,7 +151,7 @@ func (w *Worker) copyCover(ctx context.Context, releaseID uuid.UUID) error {
 			return err
 		}
 		if !copied {
-			if _, err := AddCover(ctx, q, releaseID, fromCoverArchive, key, false); err != nil {
+			if _, err := AddCover(ctx, q, releaseID, fromCoverArchive, saved, false); err != nil {
 				return err
 			}
 		}
@@ -205,7 +205,7 @@ func (w *Worker) FetchOneArtistImage(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	key, err := w.library.SaveURL(ctx, Artist, artist.ImageSourceUrl)
+	saved, err := w.library.SaveURL(ctx, Artist, artist.ImageSourceUrl)
 	if err != nil {
 		if !isTemporary(ctx, err) {
 			err = errors.Join(err, w.library.queries.ArtistImageHandled(ctx, db.ArtistImageHandledParams{ID: artist.ID, ImageSourceUrl: artist.ImageSourceUrl}))
@@ -213,7 +213,36 @@ func (w *Worker) FetchOneArtistImage(ctx context.Context) (bool, error) {
 		return true, about("artist", artist.ID, err)
 	}
 	return true, database.InTransaction(ctx, w.library.pool, func(q *db.Queries) error {
-		updated, err := q.SetArtistImage(ctx, db.SetArtistImageParams{ID: artist.ID, ImageKey: key, ImageSourceUrl: artist.ImageSourceUrl})
+		updated, err := q.SetArtistImage(ctx, db.SetArtistImageParams{ID: artist.ID, ImageKey: saved.Key, ImageSourceUrl: artist.ImageSourceUrl})
+		if err != nil || updated == 0 {
+			return err
+		}
+		return Use(ctx, q, saved.Key)
+	})
+}
+
+func (w *Worker) ShrinkOneCover(ctx context.Context) (bool, error) {
+	cover, err := w.library.queries.ClaimCoverWithoutSmall(ctx, w.timing.Lease.Seconds())
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	key, err := w.library.saveSmall(ctx, cover.ObjectKey)
+	if err != nil && isTemporary(ctx, err) {
+		return true, about("cover", cover.ID, err)
+	}
+	if err != nil || key == "" {
+		return true, about("cover", cover.ID, errors.Join(err, w.library.queries.SmallCoverHandled(ctx, cover.ID)))
+	}
+	return true, database.InTransaction(ctx, w.library.pool, func(q *db.Queries) error {
+		if _, err := q.LockRelease(ctx, cover.ReleaseID); errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		} else if err != nil {
+			return err
+		}
+		updated, err := q.SetSmallCover(ctx, db.SetSmallCoverParams{ID: cover.ID, SmallKey: key})
 		if err != nil || updated == 0 {
 			return err
 		}

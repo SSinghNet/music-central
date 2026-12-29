@@ -19,9 +19,10 @@ UPDATE unused_images SET delete_after = now() + make_interval(secs => @delay_sec
 
 -- name: PutReleaseCoversUnused :exec
 INSERT INTO unused_images (object_key, delete_after)
-SELECT covers.object_key, now()
+SELECT stored.object_key, now()
 FROM covers
-WHERE covers.release_id = @release_id
+CROSS JOIN LATERAL unnest(ARRAY[covers.object_key, covers.small_key]) AS stored (object_key)
+WHERE covers.release_id = @release_id AND stored.object_key IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM covers AS added WHERE added.release_id = covers.release_id AND added.source = 'admin')
 ON CONFLICT (object_key) DO NOTHING;
 
@@ -83,7 +84,7 @@ SELECT EXISTS (SELECT 1 FROM covers WHERE release_id = @release_id AND source = 
 SELECT EXISTS (SELECT 1 FROM pending_items WHERE release_id = @release_id AND kind = 'missing_cover');
 
 -- name: InsertCover :exec
-INSERT INTO covers (id, release_id, source, object_key) VALUES (@id, @release_id, @source, @object_key);
+INSERT INTO covers (id, release_id, source, object_key, small_key) VALUES (@id, @release_id, @source, @object_key, nullif(@small_key::text, ''));
 
 -- name: HideCovers :exec
 UPDATE covers SET shown = false WHERE release_id = @release_id AND shown;
@@ -107,7 +108,26 @@ ORDER BY shown DESC, created_at DESC, id DESC;
 SELECT id, source, object_key, shown, created_at FROM covers WHERE id = @id;
 
 -- name: DeleteCover :one
-DELETE FROM covers WHERE id = @id AND release_id = @release_id RETURNING object_key;
+DELETE FROM covers WHERE id = @id AND release_id = @release_id RETURNING object_key, coalesce(small_key, '')::text AS small_key;
+
+-- name: ClaimCoverWithoutSmall :one
+UPDATE covers
+SET small_due_at = now() + make_interval(secs => @lease_seconds)
+WHERE id = (
+    SELECT due.id
+    FROM covers AS due
+    WHERE due.small_due_at <= now()
+    ORDER BY due.small_due_at, due.id
+    LIMIT 1
+    FOR UPDATE SKIP LOCKED
+)
+RETURNING id, release_id, object_key;
+
+-- name: SetSmallCover :execrows
+UPDATE covers SET small_key = @small_key::text, small_due_at = NULL WHERE id = @id AND small_due_at IS NOT NULL;
+
+-- name: SmallCoverHandled :exec
+UPDATE covers SET small_due_at = NULL WHERE id = @id;
 
 -- name: LockArtistImage :one
 SELECT image_key, image_source_url, ('image' = ANY(edited_fields))::boolean AS image_edited FROM artists WHERE id = @id FOR UPDATE;
@@ -154,7 +174,8 @@ WHERE id = @id;
 
 -- name: PutEveryReleaseCoverUnused :exec
 INSERT INTO unused_images (object_key, delete_after)
-SELECT covers.object_key, now()
+SELECT stored.object_key, now()
 FROM covers
-WHERE covers.release_id = @release_id
+CROSS JOIN LATERAL unnest(ARRAY[covers.object_key, covers.small_key]) AS stored (object_key)
+WHERE covers.release_id = @release_id AND stored.object_key IS NOT NULL
 ON CONFLICT (object_key) DO NOTHING;

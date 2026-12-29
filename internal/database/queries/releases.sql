@@ -36,8 +36,9 @@ LIMIT @row_limit OFFSET @row_offset;
 SELECT releases.id, releases.title, releases.type, coalesce(releases.release_date::text, '')::text AS release_date, releases.disambiguation, releases.edition_note,
        (SELECT count(*) FROM reviews WHERE reviews.release_id = releases.id)::integer AS review_count,
        coalesce((SELECT avg(reviews.score) FROM reviews WHERE reviews.release_id = releases.id), 0)::double precision AS average_score,
-       coalesce((SELECT covers.object_key FROM covers WHERE covers.release_id = releases.id AND covers.shown), '')::text AS cover_key
+       coalesce(covers.object_key, '')::text AS cover_key, coalesce(covers.small_key, covers.object_key, '')::text AS small_cover_key
 FROM releases
+LEFT JOIN covers ON covers.release_id = releases.id AND covers.shown
 WHERE releases.id = ANY(@ids::uuid[]);
 
 -- name: GetRelease :one
@@ -47,8 +48,9 @@ SELECT releases.release_group_id, releases.edition_id, releases.recording_id, re
        releases.listen_count, releases.listener_count, releases.musicbrainz_rating, releases.musicbrainz_votes,
        (SELECT count(*) FROM reviews WHERE reviews.release_id = releases.id)::integer AS review_count,
        coalesce((SELECT avg(reviews.score) FROM reviews WHERE reviews.release_id = releases.id), 0)::double precision AS average_score,
-       coalesce((SELECT covers.object_key FROM covers WHERE covers.release_id = releases.id AND covers.shown), '')::text AS cover_key
+       coalesce(covers.object_key, '')::text AS cover_key, coalesce(covers.small_key, covers.object_key, '')::text AS small_cover_key
 FROM releases
+LEFT JOIN covers ON covers.release_id = releases.id AND covers.shown
 WHERE releases.id = @id;
 
 -- name: OtherEditionIDs :many

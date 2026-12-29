@@ -2,7 +2,9 @@ package apitest
 
 import (
 	"bytes"
+	"image"
 	"image/color"
+	_ "image/jpeg"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -217,4 +219,51 @@ func TestDeletingAReleaseDeletesItsCovers(t *testing.T) {
 	before := databasetest.Count(t, api.Pool, "unused_images")
 	api.Expect(200, "DELETE", "/v1/admin/releases/"+release, admin, nil)
 	equal(t, "images to delete", databasetest.Count(t, api.Pool, "unused_images"), before+2)
+}
+
+func TestSmallCoversAreServedAndDeletedWithTheirCover(t *testing.T) {
+	api := startWithImages(t)
+	admin, release := api.Login("admin"), api.AddAlbums(newAlbum{title: "Large", artist: "Someone"})[0]
+	covers := "/v1/admin/releases/" + release + "/covers"
+	add := func(size int) string {
+		body := object{"upload_id": api.upload(admin, imagestest.PNG(t, size, size, color.Black)), "shown": true}
+		return api.Expect(200, "POST", covers, admin, body).Text("cover.id")
+	}
+	list := api.Expect(200, "POST", "/v1/lists", admin, object{"name": "Large"}).Text("list.id")
+	api.Expect(200, "POST", "/v1/lists/"+list+"/items", admin, object{"release_id": release})
+	addresses := func() (full, small string) {
+		t.Helper()
+		got := api.Expect(200, "GET", "/v1/releases/"+release, "", nil)
+		full, small = got.Text("release.cover_url"), got.Text("release.small_cover_url")
+		summary := api.Items("/v1/search?q=large&types=SEARCH_TYPE_RELEASE", "releases", "")[0]
+		equal(t, "summary", []string{summary.Text("cover_url"), summary.Text("small_cover_url")}, []string{full, small})
+		shown := api.Expect(200, "GET", "/v1/lists/"+list, "", nil)
+		equal(t, "list", []any{shown.Get("list.cover_urls"), shown.Get("list.small_cover_urls")}, []any{[]any{full}, []any{small}})
+		return full, small
+	}
+	large := add(700)
+	full, small := addresses()
+	if full == small || small == "" {
+		t.Fatalf("addresses = %q and %q", full, small)
+	}
+	for address, side := range map[string]int{full: 700, small: 640} {
+		code, body, _ := imagestest.Get(t, address)
+		config, _, err := image.DecodeConfig(bytes.NewReader(body))
+		if code != 200 || err != nil || config.Width != side {
+			t.Errorf("%s = %d, %d pixels wide, %v", address, code, config.Width, err)
+		}
+	}
+	add(600)
+	if full, small := addresses(); full != small {
+		t.Errorf("a small original has two addresses, %s and %s", full, small)
+	}
+	unused := func() int { return databasetest.Count(t, api.Pool, "unused_images") }
+	before := unused()
+	api.Expect(200, "DELETE", covers+"/"+large, admin, nil)
+	equal(t, "deleted with the large cover", unused(), before+2)
+	add(700)
+	before = unused()
+	api.Expect(200, "DELETE", "/v1/lists/"+list, admin, nil)
+	api.Expect(200, "DELETE", "/v1/admin/releases/"+release, admin, nil)
+	equal(t, "deleted with the release", unused(), before+3)
 }

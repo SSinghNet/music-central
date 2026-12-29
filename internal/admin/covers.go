@@ -56,13 +56,13 @@ func (s *Service) AddCover(ctx context.Context, req *pb.AddCoverRequest) (*pb.Ad
 	case *pb.AddCoverRequest_Url:
 		source.url = &image.Url
 	}
-	key, err := s.saveImage(ctx, images.Cover, user.ID, source)
+	saved, err := s.saveImage(ctx, images.Cover, user.ID, source)
 	if err != nil {
 		return nil, err
 	}
 	var cover db.GetCoverRow
 	err = s.changeCovers(ctx, releaseID, func(q *db.Queries) error {
-		id, err := images.AddCover(ctx, q, releaseID, addedByAdmin, key, req.GetShown())
+		id, err := images.AddCover(ctx, q, releaseID, addedByAdmin, saved, req.GetShown())
 		if err != nil {
 			return err
 		}
@@ -77,27 +77,27 @@ func (s *Service) AddCover(ctx context.Context, req *pb.AddCoverRequest) (*pb.Ad
 
 type imageSource struct{ uploadID, url *string }
 
-func (s *Service) saveImage(ctx context.Context, kind images.Kind, userID uuid.UUID, source imageSource) (string, error) {
+func (s *Service) saveImage(ctx context.Context, kind images.Kind, userID uuid.UUID, source imageSource) (images.Stored, error) {
 	switch {
 	case source.uploadID != nil:
 		uploadID, err := api.ParseID("upload_id", *source.uploadID)
 		if err != nil {
-			return "", err
+			return images.Stored{}, err
 		}
-		key, err := s.images.SaveUpload(ctx, kind, userID, uploadID)
-		return key, images.Explain("upload_id", err)
+		saved, err := s.images.SaveUpload(ctx, kind, userID, uploadID)
+		return saved, images.Explain("upload_id", err)
 	case source.url != nil:
 		address, err := api.Text("url", *source.url, 1, longestURL)
 		if err != nil {
-			return "", err
+			return images.Stored{}, err
 		}
 		if err := images.CheckURL(address); err != nil {
-			return "", api.Invalid("url", "%v", err)
+			return images.Stored{}, api.Invalid("url", "%v", err)
 		}
-		key, err := s.images.SaveURL(ctx, kind, address)
-		return key, images.Explain("url", err)
+		saved, err := s.images.SaveURL(ctx, kind, address)
+		return saved, images.Explain("url", err)
 	default:
-		return "", api.Invalid("image", "is required: give an upload_id or a url")
+		return images.Stored{}, api.Invalid("image", "is required: give an upload_id or a url")
 	}
 }
 
@@ -130,12 +130,14 @@ func (s *Service) DeleteCover(ctx context.Context, req *pb.DeleteCoverRequest) (
 		return nil, err
 	}
 	return &pb.DeleteCoverResponse{}, s.changeCovers(ctx, releaseID, func(q *db.Queries) error {
-		key, err := q.DeleteCover(ctx, db.DeleteCoverParams{ID: id, ReleaseID: releaseID})
+		deleted, err := q.DeleteCover(ctx, db.DeleteCoverParams{ID: id, ReleaseID: releaseID})
 		if err != nil {
 			return api.OrNotFound(err, coverNotFound)
 		}
-		if err := images.Discard(ctx, q, key); err != nil {
-			return err
+		for _, key := range []string{deleted.ObjectKey, deleted.SmallKey} {
+			if err := images.Discard(ctx, q, key); err != nil {
+				return err
+			}
 		}
 		return q.ShowNewestCoverIfNone(ctx, releaseID)
 	})

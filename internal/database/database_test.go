@@ -147,13 +147,21 @@ func TestRematchQueriesKeepLegacyRowsAndAdminCovers(t *testing.T) {
 	if _, err := pool.Exec(t.Context(), `INSERT INTO legacy_albums (legacy_id, release_id) VALUES (412, $1)`, wrong); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(t.Context(), `INSERT INTO covers (id, release_id, source, object_key) VALUES
-		(gen_random_uuid(), $1, 'cover_art_archive', 'a'), (gen_random_uuid(), $2, 'admin', 'b')`, wrong, covered); err != nil {
+	if _, err := pool.Exec(t.Context(), `INSERT INTO covers (id, release_id, source, object_key, small_key) VALUES
+		(gen_random_uuid(), $1, 'cover_art_archive', 'a', 'a-small'), (gen_random_uuid(), $2, 'admin', 'b', NULL)`, wrong, covered); err != nil {
 		t.Fatal(err)
 	}
 	queries := db.New(pool)
 	if err := queries.MoveLegacyAlbums(t.Context(), db.MoveLegacyAlbumsParams{FromReleaseID: &wrong, ToReleaseID: &right}); err != nil {
 		t.Fatal(err)
+	}
+	for _, id := range []uuid.UUID{wrong, covered} {
+		if err := queries.PutReleaseCoversUnused(t.Context(), id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := databasetest.Count(t, pool, "unused_images"); got != 2 {
+		t.Errorf("%d unused images, want both copies of the replaced cover", got)
 	}
 	for id, kept := range map[uuid.UUID]bool{wrong: false, covered: true} {
 		if err := queries.DeleteReleaseWithoutAdminCovers(t.Context(), id); err != nil {
