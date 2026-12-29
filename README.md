@@ -59,14 +59,6 @@ The web app sends `refresh_token_in_cookie: true` when it logs in. The refresh t
 
 Positions and printed numbers, such as `A1`, stay in place, and the tracks move between them.
 
-## Export
-
-`GET /v1/me/export?kind=` returns your reviews, listened releases or lists as the text of a CSV file, with a `file_name`. `kind` is `EXPORT_KIND_REVIEWS`, `EXPORT_KIND_LISTENED` or `EXPORT_KIND_LISTS`.
-
-- `musicbrainz_id` is the recording for a track, and the release group for everything else.
-- A cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets an apostrophe in front, because a spreadsheet could run it as a formula.
-- A file over 128 MB is refused. The whole file is held in memory a few times while it is sent, up to about 900 MB for the largest, so one export runs at a time. Others wait up to 30 seconds and then get status 429.
-
 ## Test data
 
 This adds 28 real releases, users, reviews and lists to an empty database. Every user gets the password in `SEED_PASSWORD`. The users are `admin`, `avery`, `blake`, `casey`, `drew` and `robin`, who is disabled.
