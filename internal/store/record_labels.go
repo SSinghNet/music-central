@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	centralv1 "github.com/SSinghNet/music-contracts/gen/go/music/central/v1"
@@ -64,9 +65,9 @@ func EditRecordLabels(ctx context.Context, q *db.Queries, releaseID uuid.UUID, c
 				return err
 			}
 		} else {
-			exists, err := q.RecordLabelExists(ctx, id)
-			if err := api.MustExist(exists, err, "record label"); err != nil {
-				return err
+			var err error
+			if id, err = q.HoldRecordLabel(ctx, id); err != nil {
+				return api.OrNotFound(err, "record label")
 			}
 		}
 		ids = append(ids, id)
@@ -79,7 +80,10 @@ func recordLabelNamed(ctx context.Context, q *db.Queries, name string) (uuid.UUI
 	if errors.Is(err, pgx.ErrNoRows) {
 		return q.AddRecordLabel(ctx, db.AddRecordLabelParams{ID: uuid.Must(uuid.NewV7()), Name: name})
 	}
-	return id, err
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return q.HoldRecordLabel(ctx, id)
 }
 
 func putRecordLabels(ctx context.Context, q *db.Queries, releaseID uuid.UUID, ids []uuid.UUID, edited bool) error {
@@ -111,19 +115,33 @@ func catalogRecordLabels(ctx context.Context, q *db.Queries, labels []*metadatav
 			wanted = append(wanted, id)
 		}
 	}
-	rows, err := q.RecordLabelIDsByMusicBrainzID(ctx, wanted)
+	rows, err := q.RecordLabelsByMusicBrainzID(ctx, wanted)
 	if err != nil {
 		return nil, err
 	}
-	catalogIDs := map[string]string{}
+	known := map[string]db.RecordLabelsByMusicBrainzIDRow{}
 	for _, row := range rows {
-		catalogIDs[idText(row.MusicbrainzID)] = row.ID.String()
+		known[idText(row.MusicbrainzID)] = row
 	}
 	var out []*centralv1.ReleaseRecordLabel
 	for _, label := range labels {
-		out = append(out, &centralv1.ReleaseRecordLabel{Id: catalogIDs[strings.ToLower(label.GetId())], Name: label.GetName()})
+		shown := &centralv1.ReleaseRecordLabel{Name: label.GetName()}
+		if row, found := known[strings.ToLower(label.GetId())]; found {
+			shown.Id = row.ID.String()
+			if row.NameKept {
+				shown.Name = row.Name
+			}
+		}
+		out = appendLabelOnce(out, shown)
 	}
 	return out, nil
+}
+
+func appendLabelOnce(labels []*centralv1.ReleaseRecordLabel, label *centralv1.ReleaseRecordLabel) []*centralv1.ReleaseRecordLabel {
+	if label.GetId() != "" && slices.ContainsFunc(labels, func(known *centralv1.ReleaseRecordLabel) bool { return known.GetId() == label.GetId() }) {
+		return labels
+	}
+	return append(labels, label)
 }
 
 func RecordLabels(ctx context.Context, q *db.Queries, ids []uuid.UUID) ([]*centralv1.RecordLabel, error) {
@@ -133,4 +151,99 @@ func RecordLabels(ctx context.Context, q *db.Queries, ids []uuid.UUID) ([]*centr
 		labels[row.ID] = &centralv1.RecordLabel{Id: row.ID.String(), Name: row.Name, ReleaseCount: row.ReleaseCount}
 	}
 	return inOrder(ids, labels), err
+}
+
+func MergeRecordLabels(ctx context.Context, q *db.Queries, from, to uuid.UUID) error {
+	locked, err := q.LockRecordLabels(ctx, []uuid.UUID{from, to})
+	if err := api.MustExist(len(locked) == 2, err, "record label"); err != nil {
+		return err
+	}
+	source, target := locked[0], locked[1]
+	if source.ID != from {
+		source, target = target, source
+	}
+	if err := q.MoveRecordLabelReleases(ctx, db.MoveRecordLabelReleasesParams{FromID: from, ToID: to}); err != nil {
+		return err
+	}
+	if err := q.DeleteRecordLabelReleases(ctx, from); err != nil {
+		return err
+	}
+	if err := q.PointRecordLabelsTo(ctx, db.PointRecordLabelsToParams{FromID: from, ToID: &to}); err != nil {
+		return err
+	}
+	if source.MusicbrainzID == nil || target.MusicbrainzID != nil {
+		return nil
+	}
+	if err := q.ForgetRecordLabelMusicBrainzID(ctx, from); err != nil {
+		return err
+	}
+	return q.GiveRecordLabelMusicBrainzID(ctx, db.GiveRecordLabelMusicBrainzIDParams{ID: to, MusicbrainzID: source.MusicbrainzID, MusicbrainzName: source.MusicbrainzName})
+}
+
+func SaveRecordLabelDetails(ctx context.Context, q *db.Queries, id, musicBrainzID uuid.UUID, label *metadatav1.LabelDetails) error {
+	begin, beginErr := api.DateText("begin_date", label.GetBeginDate())
+	end, endErr := api.DateText("end_date", label.GetEndDate())
+	if err := errors.Join(beginErr, endErr); err != nil {
+		return err
+	}
+	saved, err := q.SetRecordLabelDetails(ctx, db.SetRecordLabelDetailsParams{
+		ID: id, MusicbrainzID: &musicBrainzID, Country: label.GetCountry(), BeginDate: begin, EndDate: end, Ended: label.GetEnded(),
+	})
+	if err != nil || saved == 0 {
+		return err
+	}
+	if err := q.DeleteRecordLabelLinks(ctx, id); err != nil {
+		return err
+	}
+	for i, link := range WebLinks(label.GetLinks()) {
+		if err := q.InsertRecordLabelLink(ctx, db.InsertRecordLabelLinkParams{RecordLabelID: id, Position: int32(i + 1), Type: link.GetType(), Url: link.GetUrl()}); err != nil {
+			return err
+		}
+	}
+	if err := q.DeleteRecordLabelParents(ctx, id); err != nil {
+		return err
+	}
+	for i, parent := range label.GetParents() {
+		parentID, err := uuid.Parse(parent.GetId())
+		if err != nil {
+			return err
+		}
+		if err := q.InsertRecordLabelParent(ctx, db.InsertRecordLabelParentParams{RecordLabelID: id, Position: int32(i + 1), MusicbrainzID: parentID, Name: parent.GetName()}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func RecordLabelDetails(ctx context.Context, q *db.Queries, id uuid.UUID) (*centralv1.RecordLabelDetails, error) {
+	row, err := q.RecordLabelDetails(ctx, id)
+	if err != nil {
+		return nil, api.OrNotFound(err, "record label")
+	}
+	details := &centralv1.RecordLabelDetails{
+		MusicbrainzId: idText(row.MusicbrainzID), Country: row.Country, BeginDate: api.Date(row.BeginDate), EndDate: api.Date(row.EndDate), Ended: row.Ended,
+	}
+	links, err := q.RecordLabelLinks(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	for _, link := range links {
+		details.Links = append(details.Links, &centralv1.Link{Type: link.Type, Url: link.Url})
+	}
+	parents, err := q.RecordLabelParents(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	for _, parent := range parents {
+		details.Parents = appendLabelOnce(details.Parents, &centralv1.ReleaseRecordLabel{Id: idText(parent.CatalogID), Name: parent.Name})
+	}
+	return details, nil
+}
+
+func RecordLabel(ctx context.Context, q *db.Queries, id uuid.UUID) (*centralv1.RecordLabel, error) {
+	labels, err := RecordLabels(ctx, q, []uuid.UUID{id})
+	if err := api.MustExist(len(labels) == 1, err, "record label"); err != nil {
+		return nil, err
+	}
+	return labels[0], nil
 }

@@ -4,7 +4,11 @@ import (
 	"slices"
 	"testing"
 
+	centralv1 "github.com/SSinghNet/music-contracts/gen/go/music/central/v1"
 	metadatav1 "github.com/SSinghNet/music-contracts/gen/go/music/metadata/v1"
+	"github.com/google/uuid"
+	"google.golang.org/genproto/googleapis/type/date"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/SSinghNet/music-central/internal/database"
 	"github.com/SSinghNet/music-central/internal/database/db"
@@ -91,4 +95,159 @@ func TestLookupKeepsRecordLabelsCorrectedMeanwhile(t *testing.T) {
 	h.label(true)
 	h.wantLabels("By Hand")
 	h.label(false)
+}
+
+func (h *harness) inTransaction(work func(*db.Queries) error) {
+	h.t.Helper()
+	if err := database.InTransaction(h.t.Context(), h.pool, work); err != nil {
+		h.t.Fatal(err)
+	}
+}
+
+func (h *harness) labelled(name string) uuid.UUID {
+	h.t.Helper()
+	id, err := h.queries.RecordLabelNamed(h.t.Context(), name)
+	if err != nil {
+		h.t.Fatal(name, err)
+	}
+	return id
+}
+
+func (h *harness) lookUpLabels(labels ...*metadatav1.Label) {
+	h.t.Helper()
+	id := h.releaseID()
+	h.inTransaction(func(q *db.Queries) error { return store.SaveRecordLabels(h.t.Context(), q, id, labels) })
+}
+
+func (h *harness) describeLabel(wantWork bool) {
+	h.t.Helper()
+	if worked, err := h.DescribeOneRecordLabel(h.t.Context()); err != nil || worked != wantWork {
+		h.t.Fatalf("describe = %v, %v, want %v", worked, err, wantWork)
+	}
+}
+
+func (h *harness) details(id uuid.UUID) *centralv1.RecordLabelDetails {
+	h.t.Helper()
+	details, err := store.RecordLabelDetails(h.t.Context(), h.queries, id)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	return details
+}
+
+func startWithLabels(t *testing.T, labels ...*metadatav1.Label) *harness {
+	t.Helper()
+	h := start(t)
+	h.metadata.labels = labels
+	h.consume(TopicReleases, "event-1", scraped(nil))
+	return h
+}
+
+func TestLookupKeepsTheNameAnAdminGaveARecordLabel(t *testing.T) {
+	warp := &metadatav1.Label{Id: labelID, Name: "Warp Records"}
+	h := startWithLabels(t, warp)
+	id := h.labelled("Warp Records")
+	if _, err := h.queries.RenameRecordLabel(t.Context(), db.RenameRecordLabelParams{ID: id, Name: "Warp"}); err != nil {
+		t.Fatal(err)
+	}
+	h.lookUpLabels(warp)
+	h.wantLabels("Warp")
+	if h.labelled("warp records") != id {
+		t.Error("the name from MusicBrainz no longer finds the label")
+	}
+	if _, err := h.queries.ResetRecordLabelName(t.Context(), id); err != nil {
+		t.Fatal(err)
+	}
+	h.wantLabels("Warp Records")
+	h.lookUpLabels(&metadatav1.Label{Id: labelID, Name: "Warp Recordings"})
+	h.wantLabels("Warp Recordings")
+}
+
+func TestLookupFindsTheRecordLabelAnotherWasMergedInto(t *testing.T) {
+	first, second := &metadatav1.Label{Id: labelID, Name: "Atlantic Records"}, &metadatav1.Label{Id: otherLabelID, Name: "Atlantic"}
+	h := startWithLabels(t, first, second)
+	from, to := h.labelled("Atlantic Records"), h.labelled("Atlantic")
+	h.inTransaction(func(q *db.Queries) error { return store.MergeRecordLabels(t.Context(), q, from, to) })
+	h.wantLabels("Atlantic")
+	h.lookUpLabels(first)
+	h.wantLabels("Atlantic")
+	h.lookUpLabels(first, second)
+	h.wantLabels("Atlantic")
+}
+
+func TestRecordLabelAddedByHandTakesOverTheMusicBrainzID(t *testing.T) {
+	fromMusicBrainz := &metadatav1.Label{Id: labelID, Name: "Warp Records"}
+	h := startWithLabels(t, fromMusicBrainz)
+	id := h.releaseID()
+	from := h.labelled("Warp Records")
+	h.inTransaction(func(q *db.Queries) error {
+		return store.EditRecordLabels(t.Context(), q, id, []store.RecordLabelChoice{{ID: from}, {Name: "Warp"}})
+	})
+	to := h.labelled("Warp")
+	h.inTransaction(func(q *db.Queries) error { return store.MergeRecordLabels(t.Context(), q, from, to) })
+	h.lookUpLabels(fromMusicBrainz)
+	h.wantLabels("Warp")
+	h.metadata.label = &metadatav1.LabelDetails{Country: "GB"}
+	h.describeLabel(true)
+	if got := h.details(to); got.GetCountry() != "GB" || got.GetMusicbrainzId() != labelID {
+		t.Errorf("details = %v", got)
+	}
+}
+
+func TestRecordLabelDetailsAreLookedUpInTheBackground(t *testing.T) {
+	const ownerID = "60000000-0000-0000-0000-000000000003"
+	h := startWithLabels(t, &metadatav1.Label{Id: labelID, Name: "Creation"})
+	h.metadata.labelErr = unavailable
+	if _, err := h.DescribeOneRecordLabel(t.Context()); err == nil {
+		t.Error("the failure was not reported")
+	}
+	h.metadata.labelErr = nil
+	h.describeLabel(false)
+	h.lookUpLabels(&metadatav1.Label{Id: otherLabelID, Name: "Sire"}, &metadatav1.Label{Id: labelID, Name: "Creation"})
+	h.metadata.label = &metadatav1.LabelDetails{
+		Name: "Sire", Country: "US", BeginDate: &date.Date{Year: 1966}, EndDate: &date.Date{Year: 1994, Month: 5}, Ended: true,
+		Links:   []*metadatav1.Link{{Type: "official site", Url: "https://example.com"}, {Type: "bad", Url: "javascript:alert(1)"}},
+		Parents: []*metadatav1.LabelRef{{Id: ownerID, Name: "Warner"}, {Id: labelID, Name: "Creation as Known There"}, {Id: ownerID, Name: "Warner"}},
+	}
+	h.describeLabel(true)
+	h.describeLabel(false)
+	creation := h.labelled("Creation")
+	want := &centralv1.RecordLabelDetails{
+		MusicbrainzId: otherLabelID, Country: "US", BeginDate: &date.Date{Year: 1966}, EndDate: &date.Date{Year: 1994, Month: 5}, Ended: true,
+		Links:   []*centralv1.Link{{Type: "official site", Url: "https://example.com"}},
+		Parents: []*centralv1.ReleaseRecordLabel{{Name: "Warner"}, {Id: creation.String(), Name: "Creation"}},
+	}
+	sire := h.labelled("Sire")
+	if got := h.details(sire); !proto.Equal(got, want) {
+		t.Errorf("details = %v, want %v", got, want)
+	}
+	if got := h.metadata.priorities["label"]; !slices.Equal(got, []string{"background"}) {
+		t.Errorf("priority = %v", got)
+	}
+	h.inTransaction(func(q *db.Queries) error { return store.MergeRecordLabels(t.Context(), q, creation, sire) })
+	if got := h.details(sire).GetParents(); len(got) != 1 || got[0].GetName() != "Warner" {
+		t.Errorf("a label is its own parent: %v", got)
+	}
+}
+
+func TestDetailsOfARecordLabelMergedMeanwhileAreDropped(t *testing.T) {
+	h := startWithLabels(t, &metadatav1.Label{Id: labelID, Name: "Warp Records"})
+	id, from := h.releaseID(), h.labelled("Warp Records")
+	h.inTransaction(func(q *db.Queries) error {
+		return store.EditRecordLabels(t.Context(), q, id, []store.RecordLabelChoice{{ID: from}, {Name: "Warp"}})
+	})
+	to := h.labelled("Warp")
+	h.metadata.label = &metadatav1.LabelDetails{Country: "GB", Links: []*metadatav1.Link{{Type: "official site", Url: "https://example.com"}}}
+	h.metadata.fetching = func() {
+		h.metadata.fetching = nil
+		h.inTransaction(func(q *db.Queries) error { return store.MergeRecordLabels(t.Context(), q, from, to) })
+	}
+	h.describeLabel(true)
+	if got := h.details(from); got.GetCountry() != "" || len(got.GetLinks()) != 0 {
+		t.Errorf("details = %v", got)
+	}
+	h.describeLabel(true)
+	if got := h.details(to); got.GetCountry() != "GB" {
+		t.Errorf("details = %v", got)
+	}
 }

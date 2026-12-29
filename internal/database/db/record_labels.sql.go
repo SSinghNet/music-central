@@ -14,7 +14,7 @@ import (
 const addRecordLabel = `-- name: AddRecordLabel :one
 INSERT INTO record_labels (id, name)
 VALUES ($1, $2)
-ON CONFLICT (lower(name)) WHERE musicbrainz_id IS NULL DO UPDATE SET name = record_labels.name
+ON CONFLICT (lower(name)) WHERE musicbrainz_id IS NULL AND merged_into IS NULL DO UPDATE SET name = record_labels.name
 RETURNING id
 `
 
@@ -28,6 +28,34 @@ func (q *Queries) AddRecordLabel(ctx context.Context, arg AddRecordLabelParams) 
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const claimRecordLabelWithoutDetails = `-- name: ClaimRecordLabelWithoutDetails :one
+UPDATE record_labels
+SET details_due_at = now() + make_interval(secs => $1)
+WHERE id = (
+    SELECT due.id
+    FROM record_labels AS due
+    WHERE due.details_due_at <= now() AND due.musicbrainz_id IS NOT NULL AND due.merged_into IS NULL
+      AND EXISTS (SELECT 1 FROM release_record_labels WHERE release_record_labels.record_label_id = due.id)
+    ORDER BY due.details_due_at, due.id
+    LIMIT 1
+    FOR UPDATE SKIP LOCKED
+)
+RETURNING id, musicbrainz_id, name
+`
+
+type ClaimRecordLabelWithoutDetailsRow struct {
+	ID            uuid.UUID
+	MusicbrainzID *uuid.UUID
+	Name          string
+}
+
+func (q *Queries) ClaimRecordLabelWithoutDetails(ctx context.Context, leaseSeconds float64) (ClaimRecordLabelWithoutDetailsRow, error) {
+	row := q.db.QueryRow(ctx, claimRecordLabelWithoutDetails, leaseSeconds)
+	var i ClaimRecordLabelWithoutDetailsRow
+	err := row.Scan(&i.ID, &i.MusicbrainzID, &i.Name)
+	return i, err
 }
 
 const claimReleaseWithoutRecordLabels = `-- name: ClaimReleaseWithoutRecordLabels :one
@@ -63,12 +91,120 @@ func (q *Queries) ClaimReleaseWithoutRecordLabels(ctx context.Context, leaseSeco
 	return i, err
 }
 
+const deleteRecordLabelLinks = `-- name: DeleteRecordLabelLinks :exec
+DELETE FROM record_label_links WHERE record_label_id = $1
+`
+
+func (q *Queries) DeleteRecordLabelLinks(ctx context.Context, recordLabelID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteRecordLabelLinks, recordLabelID)
+	return err
+}
+
+const deleteRecordLabelParents = `-- name: DeleteRecordLabelParents :exec
+DELETE FROM record_label_parents WHERE record_label_id = $1
+`
+
+func (q *Queries) DeleteRecordLabelParents(ctx context.Context, recordLabelID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteRecordLabelParents, recordLabelID)
+	return err
+}
+
+const deleteRecordLabelReleases = `-- name: DeleteRecordLabelReleases :exec
+DELETE FROM release_record_labels WHERE record_label_id = $1
+`
+
+func (q *Queries) DeleteRecordLabelReleases(ctx context.Context, recordLabelID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteRecordLabelReleases, recordLabelID)
+	return err
+}
+
 const deleteReleaseRecordLabels = `-- name: DeleteReleaseRecordLabels :exec
 DELETE FROM release_record_labels WHERE release_id = $1
 `
 
 func (q *Queries) DeleteReleaseRecordLabels(ctx context.Context, releaseID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteReleaseRecordLabels, releaseID)
+	return err
+}
+
+const forgetRecordLabelMusicBrainzID = `-- name: ForgetRecordLabelMusicBrainzID :exec
+UPDATE record_labels SET musicbrainz_id = NULL WHERE id = $1
+`
+
+func (q *Queries) ForgetRecordLabelMusicBrainzID(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, forgetRecordLabelMusicBrainzID, id)
+	return err
+}
+
+const giveRecordLabelMusicBrainzID = `-- name: GiveRecordLabelMusicBrainzID :exec
+UPDATE record_labels
+SET musicbrainz_id = $1, musicbrainz_name = $2, name_edited = name <> $2, details_due_at = now()
+WHERE id = $3
+`
+
+type GiveRecordLabelMusicBrainzIDParams struct {
+	MusicbrainzID   *uuid.UUID
+	MusicbrainzName string
+	ID              uuid.UUID
+}
+
+func (q *Queries) GiveRecordLabelMusicBrainzID(ctx context.Context, arg GiveRecordLabelMusicBrainzIDParams) error {
+	_, err := q.db.Exec(ctx, giveRecordLabelMusicBrainzID, arg.MusicbrainzID, arg.MusicbrainzName, arg.ID)
+	return err
+}
+
+const holdRecordLabel = `-- name: HoldRecordLabel :one
+SELECT coalesce(merged_into, id)::uuid AS id FROM record_labels WHERE id = $1 FOR SHARE
+`
+
+func (q *Queries) HoldRecordLabel(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, holdRecordLabel, id)
+	var id_2 uuid.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
+const insertRecordLabelLink = `-- name: InsertRecordLabelLink :exec
+INSERT INTO record_label_links (record_label_id, position, type, url) VALUES ($1, $2, $3, $4)
+`
+
+type InsertRecordLabelLinkParams struct {
+	RecordLabelID uuid.UUID
+	Position      int32
+	Type          string
+	Url           string
+}
+
+func (q *Queries) InsertRecordLabelLink(ctx context.Context, arg InsertRecordLabelLinkParams) error {
+	_, err := q.db.Exec(ctx, insertRecordLabelLink,
+		arg.RecordLabelID,
+		arg.Position,
+		arg.Type,
+		arg.Url,
+	)
+	return err
+}
+
+const insertRecordLabelParent = `-- name: InsertRecordLabelParent :exec
+INSERT INTO record_label_parents (record_label_id, position, musicbrainz_id, name)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (record_label_id, musicbrainz_id) DO NOTHING
+`
+
+type InsertRecordLabelParentParams struct {
+	RecordLabelID uuid.UUID
+	Position      int32
+	MusicbrainzID uuid.UUID
+	Name          string
+}
+
+func (q *Queries) InsertRecordLabelParent(ctx context.Context, arg InsertRecordLabelParentParams) error {
+	_, err := q.db.Exec(ctx, insertRecordLabelParent,
+		arg.RecordLabelID,
+		arg.Position,
+		arg.MusicbrainzID,
+		arg.Name,
+	)
 	return err
 }
 
@@ -130,6 +266,36 @@ func (q *Queries) ListRecordLabelIDs(ctx context.Context, arg ListRecordLabelIDs
 	return items, nil
 }
 
+const lockRecordLabels = `-- name: LockRecordLabels :many
+SELECT id, musicbrainz_id, musicbrainz_name FROM record_labels WHERE id = ANY($1::uuid[]) AND merged_into IS NULL ORDER BY id FOR UPDATE
+`
+
+type LockRecordLabelsRow struct {
+	ID              uuid.UUID
+	MusicbrainzID   *uuid.UUID
+	MusicbrainzName string
+}
+
+func (q *Queries) LockRecordLabels(ctx context.Context, ids []uuid.UUID) ([]LockRecordLabelsRow, error) {
+	rows, err := q.db.Query(ctx, lockRecordLabels, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LockRecordLabelsRow
+	for rows.Next() {
+		var i LockRecordLabelsRow
+		if err := rows.Scan(&i.ID, &i.MusicbrainzID, &i.MusicbrainzName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockReleaseForRecordLabels = `-- name: LockReleaseForRecordLabels :one
 SELECT id FROM releases WHERE id = $1 AND NOT record_labels_edited FOR UPDATE
 `
@@ -141,36 +307,83 @@ func (q *Queries) LockReleaseForRecordLabels(ctx context.Context, id uuid.UUID) 
 	return id_2, err
 }
 
-const recordLabelExists = `-- name: RecordLabelExists :one
-SELECT EXISTS (SELECT 1 FROM record_labels WHERE id = $1)
+const moveRecordLabelReleases = `-- name: MoveRecordLabelReleases :exec
+UPDATE release_record_labels
+SET record_label_id = $1
+WHERE release_record_labels.record_label_id = $2
+  AND NOT EXISTS (SELECT 1 FROM release_record_labels AS kept WHERE kept.release_id = release_record_labels.release_id AND kept.record_label_id = $1)
 `
 
-func (q *Queries) RecordLabelExists(ctx context.Context, id uuid.UUID) (bool, error) {
-	row := q.db.QueryRow(ctx, recordLabelExists, id)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
+type MoveRecordLabelReleasesParams struct {
+	ToID   uuid.UUID
+	FromID uuid.UUID
 }
 
-const recordLabelIDsByMusicBrainzID = `-- name: RecordLabelIDsByMusicBrainzID :many
-SELECT id, musicbrainz_id FROM record_labels WHERE musicbrainz_id = ANY($1::uuid[])
+func (q *Queries) MoveRecordLabelReleases(ctx context.Context, arg MoveRecordLabelReleasesParams) error {
+	_, err := q.db.Exec(ctx, moveRecordLabelReleases, arg.ToID, arg.FromID)
+	return err
+}
+
+const pointRecordLabelsTo = `-- name: PointRecordLabelsTo :exec
+UPDATE record_labels SET merged_into = $1 WHERE id = $2 OR merged_into = $2
 `
 
-type RecordLabelIDsByMusicBrainzIDRow struct {
-	ID            uuid.UUID
+type PointRecordLabelsToParams struct {
+	ToID   *uuid.UUID
+	FromID uuid.UUID
+}
+
+func (q *Queries) PointRecordLabelsTo(ctx context.Context, arg PointRecordLabelsToParams) error {
+	_, err := q.db.Exec(ctx, pointRecordLabelsTo, arg.ToID, arg.FromID)
+	return err
+}
+
+const recordLabelDetails = `-- name: RecordLabelDetails :one
+SELECT musicbrainz_id, country, coalesce(begin_date::text, '')::text AS begin_date, coalesce(end_date::text, '')::text AS end_date, ended
+FROM record_labels
+WHERE id = $1
+`
+
+type RecordLabelDetailsRow struct {
 	MusicbrainzID *uuid.UUID
+	Country       string
+	BeginDate     string
+	EndDate       string
+	Ended         bool
 }
 
-func (q *Queries) RecordLabelIDsByMusicBrainzID(ctx context.Context, musicbrainzIds []uuid.UUID) ([]RecordLabelIDsByMusicBrainzIDRow, error) {
-	rows, err := q.db.Query(ctx, recordLabelIDsByMusicBrainzID, musicbrainzIds)
+func (q *Queries) RecordLabelDetails(ctx context.Context, id uuid.UUID) (RecordLabelDetailsRow, error) {
+	row := q.db.QueryRow(ctx, recordLabelDetails, id)
+	var i RecordLabelDetailsRow
+	err := row.Scan(
+		&i.MusicbrainzID,
+		&i.Country,
+		&i.BeginDate,
+		&i.EndDate,
+		&i.Ended,
+	)
+	return i, err
+}
+
+const recordLabelLinks = `-- name: RecordLabelLinks :many
+SELECT type, url FROM record_label_links WHERE record_label_id = $1 ORDER BY position
+`
+
+type RecordLabelLinksRow struct {
+	Type string
+	Url  string
+}
+
+func (q *Queries) RecordLabelLinks(ctx context.Context, recordLabelID uuid.UUID) ([]RecordLabelLinksRow, error) {
+	rows, err := q.db.Query(ctx, recordLabelLinks, recordLabelID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []RecordLabelIDsByMusicBrainzIDRow
+	var items []RecordLabelLinksRow
 	for rows.Next() {
-		var i RecordLabelIDsByMusicBrainzIDRow
-		if err := rows.Scan(&i.ID, &i.MusicbrainzID); err != nil {
+		var i RecordLabelLinksRow
+		if err := rows.Scan(&i.Type, &i.Url); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -182,10 +395,12 @@ func (q *Queries) RecordLabelIDsByMusicBrainzID(ctx context.Context, musicbrainz
 }
 
 const recordLabelNamed = `-- name: RecordLabelNamed :one
-SELECT id
+SELECT coalesce(merged_into, id)::uuid AS id
 FROM record_labels
-WHERE lower(name) = lower($1)
-ORDER BY (SELECT count(*) FROM release_record_labels WHERE release_record_labels.record_label_id = record_labels.id) DESC, id
+WHERE lower(name) = lower($1) OR lower(musicbrainz_name) = lower($1)
+ORDER BY lower(name) = lower($1) DESC,
+         (SELECT count(*) FROM release_record_labels WHERE release_record_labels.record_label_id = record_labels.id) DESC,
+         merged_into IS NULL DESC, id
 LIMIT 1
 `
 
@@ -194,6 +409,42 @@ func (q *Queries) RecordLabelNamed(ctx context.Context, name string) (uuid.UUID,
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const recordLabelParents = `-- name: RecordLabelParents :many
+SELECT shown.id AS catalog_id, coalesce(shown.name, record_label_parents.name)::text AS name
+FROM record_label_parents
+LEFT JOIN record_labels AS known ON known.musicbrainz_id = record_label_parents.musicbrainz_id
+LEFT JOIN record_labels AS shown ON shown.id = coalesce(known.merged_into, known.id)
+     AND EXISTS (SELECT 1 FROM release_record_labels WHERE release_record_labels.record_label_id = shown.id)
+WHERE record_label_parents.record_label_id = $1
+  AND coalesce(known.merged_into, known.id) IS DISTINCT FROM record_label_parents.record_label_id
+ORDER BY record_label_parents.position
+`
+
+type RecordLabelParentsRow struct {
+	CatalogID *uuid.UUID
+	Name      string
+}
+
+func (q *Queries) RecordLabelParents(ctx context.Context, recordLabelID uuid.UUID) ([]RecordLabelParentsRow, error) {
+	rows, err := q.db.Query(ctx, recordLabelParents, recordLabelID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RecordLabelParentsRow
+	for rows.Next() {
+		var i RecordLabelParentsRow
+		if err := rows.Scan(&i.CatalogID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const recordLabelsByID = `-- name: RecordLabelsByID :many
@@ -219,6 +470,45 @@ func (q *Queries) RecordLabelsByID(ctx context.Context, ids []uuid.UUID) ([]Reco
 	for rows.Next() {
 		var i RecordLabelsByIDRow
 		if err := rows.Scan(&i.ID, &i.Name, &i.ReleaseCount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const recordLabelsByMusicBrainzID = `-- name: RecordLabelsByMusicBrainzID :many
+SELECT found.musicbrainz_id, shown.id, shown.name, (found.name_edited OR found.merged_into IS NOT NULL)::boolean AS name_kept
+FROM record_labels AS found
+JOIN record_labels AS shown ON shown.id = coalesce(found.merged_into, found.id)
+WHERE found.musicbrainz_id = ANY($1::uuid[])
+`
+
+type RecordLabelsByMusicBrainzIDRow struct {
+	MusicbrainzID *uuid.UUID
+	ID            uuid.UUID
+	Name          string
+	NameKept      bool
+}
+
+func (q *Queries) RecordLabelsByMusicBrainzID(ctx context.Context, musicbrainzIds []uuid.UUID) ([]RecordLabelsByMusicBrainzIDRow, error) {
+	rows, err := q.db.Query(ctx, recordLabelsByMusicBrainzID, musicbrainzIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RecordLabelsByMusicBrainzIDRow
+	for rows.Next() {
+		var i RecordLabelsByMusicBrainzIDRow
+		if err := rows.Scan(
+			&i.MusicbrainzID,
+			&i.ID,
+			&i.Name,
+			&i.NameKept,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -276,6 +566,46 @@ func (q *Queries) ReleaseRecordLabels(ctx context.Context, releaseID uuid.UUID) 
 	return items, nil
 }
 
+const renameRecordLabel = `-- name: RenameRecordLabel :execrows
+UPDATE record_labels SET name = $1, name_edited = $1 <> musicbrainz_name WHERE id = $2 AND merged_into IS NULL
+`
+
+type RenameRecordLabelParams struct {
+	Name string
+	ID   uuid.UUID
+}
+
+func (q *Queries) RenameRecordLabel(ctx context.Context, arg RenameRecordLabelParams) (int64, error) {
+	result, err := q.db.Exec(ctx, renameRecordLabel, arg.Name, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const resetRecordLabelName = `-- name: ResetRecordLabelName :execrows
+UPDATE record_labels SET name = musicbrainz_name, name_edited = false WHERE id = $1 AND merged_into IS NULL AND musicbrainz_name <> ''
+`
+
+func (q *Queries) ResetRecordLabelName(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, resetRecordLabelName, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const resolveRecordLabel = `-- name: ResolveRecordLabel :one
+SELECT coalesce(merged_into, id)::uuid AS id FROM record_labels WHERE id = $1
+`
+
+func (q *Queries) ResolveRecordLabel(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, resolveRecordLabel, id)
+	var id_2 uuid.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const searchRecordLabelIDs = `-- name: SearchRecordLabelIDs :many
 SELECT id, (count(*) OVER ())::integer AS total
 FROM record_labels
@@ -322,11 +652,42 @@ func (q *Queries) SearchRecordLabelIDs(ctx context.Context, arg SearchRecordLabe
 	return items, nil
 }
 
+const setRecordLabelDetails = `-- name: SetRecordLabelDetails :execrows
+UPDATE record_labels
+SET country = $1, begin_date = $2::text, end_date = $3::text, ended = $4, details_due_at = NULL
+WHERE id = $5 AND musicbrainz_id = $6
+`
+
+type SetRecordLabelDetailsParams struct {
+	Country       string
+	BeginDate     *string
+	EndDate       *string
+	Ended         bool
+	ID            uuid.UUID
+	MusicbrainzID *uuid.UUID
+}
+
+func (q *Queries) SetRecordLabelDetails(ctx context.Context, arg SetRecordLabelDetailsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setRecordLabelDetails,
+		arg.Country,
+		arg.BeginDate,
+		arg.EndDate,
+		arg.Ended,
+		arg.ID,
+		arg.MusicbrainzID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const upsertRecordLabel = `-- name: UpsertRecordLabel :one
-INSERT INTO record_labels (id, musicbrainz_id, name)
-VALUES ($1, $2, $3)
-ON CONFLICT (musicbrainz_id) DO UPDATE SET name = excluded.name
-RETURNING id
+INSERT INTO record_labels (id, musicbrainz_id, name, musicbrainz_name)
+VALUES ($1, $2, $3, $3)
+ON CONFLICT (musicbrainz_id) DO UPDATE
+SET musicbrainz_name = excluded.name, name = CASE WHEN record_labels.name_edited THEN record_labels.name ELSE excluded.name END
+RETURNING coalesce(merged_into, id)::uuid AS id
 `
 
 type UpsertRecordLabelParams struct {

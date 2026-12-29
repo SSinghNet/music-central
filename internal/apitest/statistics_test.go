@@ -67,6 +67,9 @@ func TestStatistics(t *testing.T) {
 			api.Expect(200, "POST", "/v1/admin/releases/"+albums[i]+"/tags", admin, object{"name": tag})
 		}
 	}
+	for i, labels := range [][]object{{{"name": "Warp"}, {"name": "Sire"}}, {{"name": "Warp"}}, {{"name": "Hyperdub"}}} {
+		api.Expect(200, "PATCH", "/v1/admin/releases/"+albums[i], admin, labelValues(labels...))
+	}
 	at := func(raw string) time.Time { return api.Time(raw) }
 	api.reviewAt(user, albums[0], 100, at("2021-01-01T00:00:00Z"))
 	api.reviewAt(user, albums[1], 90, at("2021-12-31T23:59:59Z"))
@@ -87,6 +90,7 @@ func TestStatistics(t *testing.T) {
 	equal(t, "scores", ranges, []string{"0-9:2", "10-19:0", "20-29:0", "30-39:0", "40-49:0", "50-59:0", "60-69:0", "70-79:0", "80-89:1", "90-100:2"})
 	equal(t, "decades", summarize(items(all, "release_decades"), "period"), []string{"1990: 2 at 95.0", "2000: 2 at 44.5"})
 	equal(t, "tags", summarize(items(all, "tags"), "tag.name"), []string{"Rock: 2 at 95.0", "live: 1 at 100.0", "jazz: 1 at 89.0", "ambient: 1 at 9.0"})
+	equal(t, "labels", summarize(items(all, "record_labels"), "record_label.name"), []string{"Warp: 2 at 95.0", "Sire: 1 at 100.0", "Hyperdub: 1 at 89.0"})
 	equal(t, "ranked artists", summarize(items(all, "artists"), "artist.name"), []string{"Zed: 2 at 95.0", "Able: 1 at 89.0", "Bob: 1 at 9.0", "Cat: 1 at 0.0"})
 	equal(t, "highest", texts(items(all, "highest_reviews"), "release.title"), []string{"a", "b", "c"})
 	equal(t, "lowest", texts(items(all, "lowest_reviews"), "release.title"), []string{"e", "d"})
@@ -96,6 +100,7 @@ func TestStatistics(t *testing.T) {
 	equal(t, "count in 2021", year.Get("review_count"), 3)
 	equal(t, "artists in 2021", year.Get("artist_count"), 2)
 	equal(t, "years with a year", year.Get("years"), []int{2022, 2021, 2020})
+	equal(t, "labels in 2021", summarize(items(year, "record_labels"), "record_label.name"), []string{"Warp: 2 at 95.0", "Sire: 1 at 100.0"})
 	months := summarize(items(year, "review_months"), "period")
 	equal(t, "months", []any{len(months), months[0], months[1], months[11]}, []any{12, "1: 2 at 50.0", "2: 0 at 0.0", "12: 1 at 90.0"})
 	equal(t, "highest in 2021", texts(items(year, "highest_reviews"), "release.title"), []string{"a", "b"})

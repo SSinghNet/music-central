@@ -12,7 +12,7 @@ This repo is public. Never commit passwords, keys or tokens.
 - `internal/database/db`: generated from them by `sqlc`. Never edit it by hand
 - `internal/store`: turns rows into API messages, and saves releases from `music-metadata`
 - `internal/resolve`: matches a release and fetches it from `music-metadata`
-- `internal/ingest`: consumes Kafka, retries pending items, completes them, fetches artist details and record labels, and saves scrape jobs. See ADRs 3 and 16
+- `internal/ingest`: consumes Kafka, retries pending items, completes them, fetches artist details, record labels and their details, and saves scrape jobs. See ADRs 3 and 16
 - `internal/priority`: marks calls to `music-metadata` as background work. Imports and image copying use it. Calls made for a person must not
 - `internal/account`, `internal/catalog`, `internal/library`, `internal/admin`: one per API service
 - `internal/social`: follows, the feed and statistics. See ADR 12

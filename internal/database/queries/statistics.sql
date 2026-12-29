@@ -42,6 +42,16 @@ GROUP BY tags.id
 ORDER BY count(*) DESC, avg(reviews.score) DESC, search_text(tags.name), tags.id
 LIMIT @row_limit;
 
+-- name: ReviewedRecordLabels :many
+SELECT record_labels.id, count(*)::integer AS review_count, avg(reviews.score)::double precision AS average_score
+FROM reviews
+JOIN release_record_labels ON release_record_labels.release_id = reviews.release_id
+JOIN record_labels ON record_labels.id = release_record_labels.record_label_id
+WHERE reviews.user_id = @user_id AND reviews.created_at >= @from_time AND reviews.created_at < @to_time
+GROUP BY record_labels.id
+ORDER BY count(*) DESC, avg(reviews.score) DESC, record_labels.name_search, record_labels.id
+LIMIT @row_limit;
+
 -- name: ReviewedArtists :many
 SELECT artists.id, count(*)::integer AS review_count, avg(reviews.score)::double precision AS average_score
 FROM reviews

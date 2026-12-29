@@ -55,7 +55,7 @@ func (s *Service) GetUserStatistics(ctx context.Context, req *pb.GetUserStatisti
 			resp.AverageScore = &totals.AverageScore
 		}
 		for _, fill := range []func(context.Context, *db.Queries, db.ReviewTotalsParams, *pb.GetUserStatisticsResponse) error{
-			s.fillPeriods(req.GetYear() != 0), s.fillTags, s.fillArtists, s.fillExtremes,
+			s.fillPeriods(req.GetYear() != 0), s.fillTags, s.fillRecordLabels, s.fillArtists, s.fillExtremes,
 		} {
 			if err := fill(ctx, q, period, resp); err != nil {
 				return err
@@ -123,6 +123,25 @@ func (s *Service) fillTags(ctx context.Context, q *db.Queries, period db.ReviewT
 	}
 	for i, tag := range tags {
 		resp.Tags = append(resp.Tags, &pb.TagStatistics{Tag: tag, ReviewCount: rows[i].ReviewCount, AverageScore: rows[i].AverageScore})
+	}
+	return nil
+}
+
+func (s *Service) fillRecordLabels(ctx context.Context, q *db.Queries, period db.ReviewTotalsParams, resp *pb.GetUserStatisticsResponse) error {
+	rows, err := q.ReviewedRecordLabels(ctx, db.ReviewedRecordLabelsParams{UserID: period.UserID, FromTime: period.FromTime, ToTime: period.ToTime, RowLimit: mostRanked})
+	if err != nil {
+		return err
+	}
+	var ids []uuid.UUID
+	for _, row := range rows {
+		ids = append(ids, row.ID)
+	}
+	labels, err := store.RecordLabels(ctx, q, ids)
+	if err != nil {
+		return err
+	}
+	for i, label := range labels {
+		resp.RecordLabels = append(resp.RecordLabels, &pb.RecordLabelStatistics{RecordLabel: label, ReviewCount: rows[i].ReviewCount, AverageScore: rows[i].AverageScore})
 	}
 	return nil
 }
