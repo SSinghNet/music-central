@@ -42,6 +42,9 @@ func SaveAlbum(ctx context.Context, q *db.Queries, release *metadatav1.Release, 
 	if err := saveGenres(ctx, q, id, release.GetGenres()); err != nil {
 		return uuid.Nil, err
 	}
+	if err := SaveRecordLabels(ctx, q, id, release.GetEdition().GetLabels()); err != nil {
+		return uuid.Nil, err
+	}
 	return id, saveMedia(ctx, q, id, release.GetEdition().GetMedia())
 }
 

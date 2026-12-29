@@ -47,6 +47,10 @@ func (s *Service) UpdateRelease(ctx context.Context, req *pb.UpdateReleaseReques
 	if err != nil {
 		return nil, err
 	}
+	labels, err := checkRecordLabels(req.GetRecordLabels().GetValues())
+	if err != nil {
+		return nil, err
+	}
 	err = s.changeRelease(ctx, id, func(q *db.Queries, release db.LockReleasesRow) error {
 		if change.Type != nil && (*change.Type == trackType) != (release.Type == trackType) {
 			return api.Invalid("type", "cannot change between a track and other types")
@@ -61,6 +65,11 @@ func (s *Service) UpdateRelease(ctx context.Context, req *pb.UpdateReleaseReques
 		}
 		if req.Links != nil {
 			if err := store.ReplaceLinks(ctx, q, id, links); err != nil {
+				return err
+			}
+		}
+		if req.RecordLabels != nil {
+			if err := store.EditRecordLabels(ctx, q, id, labels); err != nil {
 				return err
 			}
 		}
@@ -208,6 +217,30 @@ func checkLinks(links []*pb.Link) ([]*pb.Link, error) {
 			return nil, err
 		}
 		checked = append(checked, &pb.Link{Type: kind, Url: address})
+	}
+	return checked, nil
+}
+
+func checkRecordLabels(labels []*pb.ReleaseRecordLabel) ([]store.RecordLabelChoice, error) {
+	if len(labels) > mostValues {
+		return nil, api.Invalid("record_labels", "must have at most %d values", mostValues)
+	}
+	var checked []store.RecordLabelChoice
+	for i, label := range labels {
+		field := fmt.Sprintf("record_labels.values[%d].", i)
+		if label.GetId() != "" {
+			id, err := api.ParseID(field+"id", label.GetId())
+			if err != nil {
+				return nil, err
+			}
+			checked = append(checked, store.RecordLabelChoice{ID: id})
+			continue
+		}
+		name, err := api.Text(field+"name", label.GetName(), 1, longestTitle)
+		if err != nil {
+			return nil, err
+		}
+		checked = append(checked, store.RecordLabelChoice{Name: name})
 	}
 	return checked, nil
 }

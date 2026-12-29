@@ -336,29 +336,32 @@ WITH matching AS NOT MATERIALIZED (
       AND ($2::uuid IS NULL
            OR releases.id = ANY(ARRAY(SELECT release_tags.release_id FROM release_tags WHERE release_tags.tag_id = $2)))
       AND ($3::uuid IS NULL
-           OR $3 IN (releases.release_group_id, releases.edition_id, releases.recording_id))
-      AND (cardinality($4::text[]) = 0 OR releases.type = ANY($4::text[]))
-      AND ($5::text IS NULL
-           OR releases.release_date::text COLLATE "C" >= left($5::text, length(releases.release_date::text)))
+           OR releases.id = ANY(ARRAY(SELECT release_record_labels.release_id FROM release_record_labels WHERE release_record_labels.record_label_id = $3)))
+      AND ($4::uuid IS NULL
+           OR $4 IN (releases.release_group_id, releases.edition_id, releases.recording_id))
+      AND (cardinality($5::text[]) = 0 OR releases.type = ANY($5::text[]))
       AND ($6::text IS NULL
-           OR left(releases.release_date::text, length($6::text)) COLLATE "C" <= $6::text)
+           OR releases.release_date::text COLLATE "C" >= left($6::text, length(releases.release_date::text)))
+      AND ($7::text IS NULL
+           OR left(releases.release_date::text, length($7::text)) COLLATE "C" <= $7::text)
 )
 SELECT matching.id, (SELECT count(*) FROM matching AS counted)::integer AS total
 FROM matching
 LEFT JOIN (SELECT reviews.release_id, avg(reviews.score) AS average FROM reviews GROUP BY reviews.release_id) AS scores ON scores.release_id = matching.id
 ORDER BY
-    CASE WHEN $7::text = 'newest' THEN matching.release_date::text END COLLATE "C" DESC NULLS LAST,
-    CASE WHEN $7::text = 'oldest' THEN matching.release_date::text END COLLATE "C" ASC NULLS LAST,
-    CASE WHEN $7::text = 'title' THEN matching.title_search END ASC,
-    CASE WHEN $7::text = 'highest_score' THEN scores.average END DESC NULLS LAST,
-    CASE WHEN $7::text = 'recently_added' THEN matching.created_at END DESC,
+    CASE WHEN $8::text = 'newest' THEN matching.release_date::text END COLLATE "C" DESC NULLS LAST,
+    CASE WHEN $8::text = 'oldest' THEN matching.release_date::text END COLLATE "C" ASC NULLS LAST,
+    CASE WHEN $8::text = 'title' THEN matching.title_search END ASC,
+    CASE WHEN $8::text = 'highest_score' THEN scores.average END DESC NULLS LAST,
+    CASE WHEN $8::text = 'recently_added' THEN matching.created_at END DESC,
     matching.id DESC
-LIMIT $8 OFFSET $9
+LIMIT $9 OFFSET $10
 `
 
 type ListReleaseIDsParams struct {
 	ArtistID      *uuid.UUID
 	TagID         *uuid.UUID
+	RecordLabelID *uuid.UUID
 	MusicbrainzID *uuid.UUID
 	Types         []string
 	ReleasedFrom  *string
@@ -377,6 +380,7 @@ func (q *Queries) ListReleaseIDs(ctx context.Context, arg ListReleaseIDsParams) 
 	rows, err := q.db.Query(ctx, listReleaseIDs,
 		arg.ArtistID,
 		arg.TagID,
+		arg.RecordLabelID,
 		arg.MusicbrainzID,
 		arg.Types,
 		arg.ReleasedFrom,
