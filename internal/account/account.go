@@ -253,6 +253,9 @@ func (s *Service) ChangePassword(ctx context.Context, req *pb.ChangePasswordRequ
 	if err := checkPassword("new_password", req.GetNewPassword()); err != nil {
 		return nil, err
 	}
+	if err := s.countUserAttempt(ctx, user.ID, passwordChanges); err != nil {
+		return nil, err
+	}
 	hash, err := s.queries.PasswordHash(ctx, user.ID)
 	if err != nil {
 		return nil, err
@@ -306,6 +309,9 @@ func setPasswordHash(ctx context.Context, q *db.Queries, id uuid.UUID, hash stri
 		return err
 	}
 	if err := q.ClearLoginAttempts(ctx, id); err != nil {
+		return err
+	}
+	if err := q.ClearPasswordChangeAttempts(ctx, id); err != nil {
 		return err
 	}
 	return q.DeleteUserSessions(ctx, id)

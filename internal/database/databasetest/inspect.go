@@ -66,6 +66,13 @@ func ExpireLoginAttempts(t testing.TB, pool *pgxpool.Pool) {
 	}
 }
 
+func ExpireUserAttempts(t testing.TB, pool *pgxpool.Pool) {
+	t.Helper()
+	if _, err := pool.Exec(t.Context(), "UPDATE user_attempts SET expires_at = now()"); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func ExpireRefreshTokens(t testing.TB, pool *pgxpool.Pool) {
 	t.Helper()
 	if _, err := pool.Exec(t.Context(), "UPDATE refresh_tokens SET expires_at = now()"); err != nil {

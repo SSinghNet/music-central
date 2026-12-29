@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/google/uuid"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -17,6 +18,18 @@ const (
 	loginWindow       = 15 * time.Minute
 )
 
+type userLimit struct {
+	action  string
+	most    int32
+	window  time.Duration
+	message string
+}
+
+var (
+	passwordChanges = userLimit{"password_change", 10, 15 * time.Minute, "too many attempts to change the password, try again later"}
+	uploads         = userLimit{"upload", 20, time.Hour, "too many uploads, try again later"}
+)
+
 func (s *Service) countLoginAttempt(ctx context.Context, username string) error {
 	if err := s.queries.DeleteExpiredLoginAttempts(ctx); err != nil {
 		return err
@@ -28,11 +41,26 @@ func (s *Service) countLoginAttempt(ctx context.Context, username string) error 
 	if counted.Attempts <= mostLoginAttempts {
 		return nil
 	}
-	left := time.Duration(counted.SecondsLeft*float64(time.Second)).Truncate(time.Second) + time.Second
-	limited := status.New(codes.ResourceExhausted, "too many failed logins, try again later")
-	detailed, err := limited.WithDetails(&errdetails.RetryInfo{RetryDelay: durationpb.New(left)})
+	return limited("too many failed logins, try again later", counted.SecondsLeft)
+}
+
+func (s *Service) countUserAttempt(ctx context.Context, userID uuid.UUID, limit userLimit) error {
+	counted, err := s.queries.CountUserAttempt(ctx, db.CountUserAttemptParams{UserID: userID, Action: limit.action, WindowSeconds: limit.window.Seconds()})
 	if err != nil {
-		return limited.Err()
+		return err
+	}
+	if counted.Attempts <= limit.most {
+		return nil
+	}
+	return limited(limit.message, counted.SecondsLeft)
+}
+
+func limited(message string, secondsLeft float64) error {
+	left := time.Duration(secondsLeft*float64(time.Second)).Truncate(time.Second) + time.Second
+	refusal := status.New(codes.ResourceExhausted, message)
+	detailed, err := refusal.WithDetails(&errdetails.RetryInfo{RetryDelay: durationpb.New(left)})
+	if err != nil {
+		return refusal.Err()
 	}
 	return detailed.Err()
 }
