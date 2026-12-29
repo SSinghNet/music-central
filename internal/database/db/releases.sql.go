@@ -47,8 +47,9 @@ SELECT releases.release_group_id, releases.edition_id, releases.recording_id, re
        releases.listen_count, releases.listener_count, releases.musicbrainz_rating, releases.musicbrainz_votes,
        (SELECT count(*) FROM reviews WHERE reviews.release_id = releases.id)::integer AS review_count,
        coalesce((SELECT avg(reviews.score) FROM reviews WHERE reviews.release_id = releases.id), 0)::double precision AS average_score,
-       coalesce((SELECT covers.object_key FROM covers WHERE covers.release_id = releases.id AND covers.shown), '')::text AS cover_key
+       coalesce(covers.object_key, '')::text AS cover_key, coalesce(covers.small_key, covers.object_key, '')::text AS small_cover_key
 FROM releases
+LEFT JOIN covers ON covers.release_id = releases.id AND covers.shown
 WHERE releases.id = $1
 `
 
@@ -74,6 +75,7 @@ type GetReleaseRow struct {
 	ReviewCount          int32
 	AverageScore         float64
 	CoverKey             string
+	SmallCoverKey        string
 }
 
 func (q *Queries) GetRelease(ctx context.Context, id uuid.UUID) (GetReleaseRow, error) {
@@ -101,6 +103,7 @@ func (q *Queries) GetRelease(ctx context.Context, id uuid.UUID) (GetReleaseRow, 
 		&i.ReviewCount,
 		&i.AverageScore,
 		&i.CoverKey,
+		&i.SmallCoverKey,
 	)
 	return i, err
 }
@@ -545,8 +548,9 @@ const releaseSummaries = `-- name: ReleaseSummaries :many
 SELECT releases.id, releases.title, releases.type, coalesce(releases.release_date::text, '')::text AS release_date, releases.disambiguation, releases.edition_note,
        (SELECT count(*) FROM reviews WHERE reviews.release_id = releases.id)::integer AS review_count,
        coalesce((SELECT avg(reviews.score) FROM reviews WHERE reviews.release_id = releases.id), 0)::double precision AS average_score,
-       coalesce((SELECT covers.object_key FROM covers WHERE covers.release_id = releases.id AND covers.shown), '')::text AS cover_key
+       coalesce(covers.object_key, '')::text AS cover_key, coalesce(covers.small_key, covers.object_key, '')::text AS small_cover_key
 FROM releases
+LEFT JOIN covers ON covers.release_id = releases.id AND covers.shown
 WHERE releases.id = ANY($1::uuid[])
 `
 
@@ -560,6 +564,7 @@ type ReleaseSummariesRow struct {
 	ReviewCount    int32
 	AverageScore   float64
 	CoverKey       string
+	SmallCoverKey  string
 }
 
 func (q *Queries) ReleaseSummaries(ctx context.Context, ids []uuid.UUID) ([]ReleaseSummariesRow, error) {
@@ -581,6 +586,7 @@ func (q *Queries) ReleaseSummaries(ctx context.Context, ids []uuid.UUID) ([]Rele
 			&i.ReviewCount,
 			&i.AverageScore,
 			&i.CoverKey,
+			&i.SmallCoverKey,
 		); err != nil {
 			return nil, err
 		}

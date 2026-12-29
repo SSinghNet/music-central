@@ -53,6 +53,33 @@ func (q *Queries) ClaimArtistWithoutImage(ctx context.Context, leaseSeconds floa
 	return i, err
 }
 
+const claimCoverWithoutSmall = `-- name: ClaimCoverWithoutSmall :one
+UPDATE covers
+SET small_due_at = now() + make_interval(secs => $1)
+WHERE id = (
+    SELECT due.id
+    FROM covers AS due
+    WHERE due.small_due_at <= now()
+    ORDER BY due.small_due_at, due.id
+    LIMIT 1
+    FOR UPDATE SKIP LOCKED
+)
+RETURNING id, release_id, object_key
+`
+
+type ClaimCoverWithoutSmallRow struct {
+	ID        uuid.UUID
+	ReleaseID uuid.UUID
+	ObjectKey string
+}
+
+func (q *Queries) ClaimCoverWithoutSmall(ctx context.Context, leaseSeconds float64) (ClaimCoverWithoutSmallRow, error) {
+	row := q.db.QueryRow(ctx, claimCoverWithoutSmall, leaseSeconds)
+	var i ClaimCoverWithoutSmallRow
+	err := row.Scan(&i.ID, &i.ReleaseID, &i.ObjectKey)
+	return i, err
+}
+
 const claimMissingCover = `-- name: ClaimMissingCover :one
 UPDATE pending_items
 SET next_retry_at = now() + make_interval(secs => $1)
@@ -143,7 +170,7 @@ func (q *Queries) DelayUnusedImage(ctx context.Context, arg DelayUnusedImagePara
 }
 
 const deleteCover = `-- name: DeleteCover :one
-DELETE FROM covers WHERE id = $1 AND release_id = $2 RETURNING object_key
+DELETE FROM covers WHERE id = $1 AND release_id = $2 RETURNING object_key, coalesce(small_key, '')::text AS small_key
 `
 
 type DeleteCoverParams struct {
@@ -151,11 +178,16 @@ type DeleteCoverParams struct {
 	ReleaseID uuid.UUID
 }
 
-func (q *Queries) DeleteCover(ctx context.Context, arg DeleteCoverParams) (string, error) {
+type DeleteCoverRow struct {
+	ObjectKey string
+	SmallKey  string
+}
+
+func (q *Queries) DeleteCover(ctx context.Context, arg DeleteCoverParams) (DeleteCoverRow, error) {
 	row := q.db.QueryRow(ctx, deleteCover, arg.ID, arg.ReleaseID)
-	var object_key string
-	err := row.Scan(&object_key)
-	return object_key, err
+	var i DeleteCoverRow
+	err := row.Scan(&i.ObjectKey, &i.SmallKey)
+	return i, err
 }
 
 const getCover = `-- name: GetCover :one
@@ -231,7 +263,7 @@ func (q *Queries) HideCovers(ctx context.Context, releaseID uuid.UUID) error {
 }
 
 const insertCover = `-- name: InsertCover :exec
-INSERT INTO covers (id, release_id, source, object_key) VALUES ($1, $2, $3, $4)
+INSERT INTO covers (id, release_id, source, object_key, small_key) VALUES ($1, $2, $3, $4, nullif($5::text, ''))
 `
 
 type InsertCoverParams struct {
@@ -239,6 +271,7 @@ type InsertCoverParams struct {
 	ReleaseID uuid.UUID
 	Source    string
 	ObjectKey string
+	SmallKey  string
 }
 
 func (q *Queries) InsertCover(ctx context.Context, arg InsertCoverParams) error {
@@ -247,6 +280,7 @@ func (q *Queries) InsertCover(ctx context.Context, arg InsertCoverParams) error 
 		arg.ReleaseID,
 		arg.Source,
 		arg.ObjectKey,
+		arg.SmallKey,
 	)
 	return err
 }
@@ -354,9 +388,10 @@ func (q *Queries) ParkMissingCover(ctx context.Context, arg ParkMissingCoverPara
 
 const putEveryReleaseCoverUnused = `-- name: PutEveryReleaseCoverUnused :exec
 INSERT INTO unused_images (object_key, delete_after)
-SELECT covers.object_key, now()
+SELECT stored.object_key, now()
 FROM covers
-WHERE covers.release_id = $1
+CROSS JOIN LATERAL unnest(ARRAY[covers.object_key, covers.small_key]) AS stored (object_key)
+WHERE covers.release_id = $1 AND stored.object_key IS NOT NULL
 ON CONFLICT (object_key) DO NOTHING
 `
 
@@ -367,9 +402,10 @@ func (q *Queries) PutEveryReleaseCoverUnused(ctx context.Context, releaseID uuid
 
 const putReleaseCoversUnused = `-- name: PutReleaseCoversUnused :exec
 INSERT INTO unused_images (object_key, delete_after)
-SELECT covers.object_key, now()
+SELECT stored.object_key, now()
 FROM covers
-WHERE covers.release_id = $1
+CROSS JOIN LATERAL unnest(ARRAY[covers.object_key, covers.small_key]) AS stored (object_key)
+WHERE covers.release_id = $1 AND stored.object_key IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM covers AS added WHERE added.release_id = covers.release_id AND added.source = 'admin')
 ON CONFLICT (object_key) DO NOTHING
 `
@@ -516,6 +552,23 @@ func (q *Queries) SetPicture(ctx context.Context, arg SetPictureParams) (string,
 	return picture_key, err
 }
 
+const setSmallCover = `-- name: SetSmallCover :execrows
+UPDATE covers SET small_key = $1::text, small_due_at = NULL WHERE id = $2 AND small_due_at IS NOT NULL
+`
+
+type SetSmallCoverParams struct {
+	SmallKey string
+	ID       uuid.UUID
+}
+
+func (q *Queries) SetSmallCover(ctx context.Context, arg SetSmallCoverParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setSmallCover, arg.SmallKey, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const showCover = `-- name: ShowCover :execrows
 UPDATE covers SET shown = true WHERE id = $1 AND release_id = $2
 `
@@ -542,6 +595,15 @@ WHERE id = (SELECT newest.id FROM covers AS newest WHERE newest.release_id = $1 
 
 func (q *Queries) ShowNewestCoverIfNone(ctx context.Context, releaseID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, showNewestCoverIfNone, releaseID)
+	return err
+}
+
+const smallCoverHandled = `-- name: SmallCoverHandled :exec
+UPDATE covers SET small_due_at = NULL WHERE id = $1
+`
+
+func (q *Queries) SmallCoverHandled(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, smallCoverHandled, id)
 	return err
 }
 

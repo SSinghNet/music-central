@@ -49,7 +49,7 @@ func (v View) SummariesByID(ctx context.Context, q *db.Queries, ids []uuid.UUID)
 		summaries[row.ID] = &centralv1.ReleaseSummary{
 			Id: row.ID.String(), Title: row.Title, ArtistCredits: credits[row.ID], Type: ReleaseType(row.Type),
 			ReleaseDate: api.Date(row.ReleaseDate), Disambiguation: row.Disambiguation, EditionNote: row.EditionNote,
-			AverageScore: average(row.AverageScore, row.ReviewCount), CoverUrl: v.ImageURL(row.CoverKey), Tags: tags[row.ID],
+			AverageScore: average(row.AverageScore, row.ReviewCount), CoverUrl: v.ImageURL(row.CoverKey), SmallCoverUrl: v.ImageURL(row.SmallCoverKey), Tags: tags[row.ID],
 		}
 	}
 	return summaries, nil
@@ -63,7 +63,8 @@ func (v View) Release(ctx context.Context, q *db.Queries, id uuid.UUID) (*centra
 	release := &centralv1.Release{
 		Id: id.String(), Title: row.Title, Type: ReleaseType(row.Type), SecondaryTypes: row.SecondaryTypes,
 		ReleaseDate: api.Date(row.ReleaseDate), FirstReleaseDate: api.Date(row.FirstReleaseDate),
-		Disambiguation: row.Disambiguation, EditionNote: row.EditionNote, Duration: api.Duration(row.DurationMs), CoverUrl: v.ImageURL(row.CoverKey),
+		Disambiguation: row.Disambiguation, EditionNote: row.EditionNote, Duration: api.Duration(row.DurationMs),
+		CoverUrl: v.ImageURL(row.CoverKey), SmallCoverUrl: v.ImageURL(row.SmallCoverKey),
 		Description: SourcedText(row.DescriptionText, row.DescriptionSourceUrl, row.DescriptionLicense),
 		Stats: &centralv1.ReleaseStats{
 			ReviewCount: row.ReviewCount, AverageScore: average(row.AverageScore, row.ReviewCount),
@@ -201,6 +202,7 @@ func (v View) Lists(ctx context.Context, q *db.Queries, ids []uuid.UUID) ([]*cen
 	for _, cover := range covers {
 		if address := v.ImageURL(cover.ObjectKey); address != "" && lists[cover.ListID] != nil {
 			lists[cover.ListID].CoverUrls = append(lists[cover.ListID].CoverUrls, address)
+			lists[cover.ListID].SmallCoverUrls = append(lists[cover.ListID].SmallCoverUrls, v.ImageURL(cover.SmallKey))
 		}
 	}
 	return inOrder(ids, lists), nil

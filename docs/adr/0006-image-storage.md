@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, 2026-12-27.
+Accepted, 2026-12-27. Covers also have a small copy since 2026-12-29, see ADR 15.
 
 ## Context
 

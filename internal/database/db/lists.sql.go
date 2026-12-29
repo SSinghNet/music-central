@@ -115,9 +115,10 @@ func (q *Queries) InsertListItem(ctx context.Context, arg InsertListItemParams) 
 }
 
 const listCoverKeys = `-- name: ListCoverKeys :many
-SELECT ranked.list_id, ranked.object_key
+SELECT ranked.list_id, ranked.object_key, ranked.small_key
 FROM (
-    SELECT list_items.list_id, covers.object_key, row_number() OVER (PARTITION BY list_items.list_id ORDER BY list_items.position) AS place
+    SELECT list_items.list_id, covers.object_key, coalesce(covers.small_key, covers.object_key) AS small_key,
+           row_number() OVER (PARTITION BY list_items.list_id ORDER BY list_items.position) AS place
     FROM list_items
     JOIN covers ON covers.release_id = list_items.release_id AND covers.shown
     WHERE list_items.list_id = ANY($1::uuid[])
@@ -134,6 +135,7 @@ type ListCoverKeysParams struct {
 type ListCoverKeysRow struct {
 	ListID    uuid.UUID
 	ObjectKey string
+	SmallKey  string
 }
 
 func (q *Queries) ListCoverKeys(ctx context.Context, arg ListCoverKeysParams) ([]ListCoverKeysRow, error) {
@@ -145,7 +147,7 @@ func (q *Queries) ListCoverKeys(ctx context.Context, arg ListCoverKeysParams) ([
 	var items []ListCoverKeysRow
 	for rows.Next() {
 		var i ListCoverKeysRow
-		if err := rows.Scan(&i.ListID, &i.ObjectKey); err != nil {
+		if err := rows.Scan(&i.ListID, &i.ObjectKey, &i.SmallKey); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -77,6 +77,8 @@ func TestListsShowTheirFirstCovers(t *testing.T) {
 	}
 	want := []string{"https://images.test/shown/blue", "https://images.test/shown/loveless", "https://images.test/shown/pink-moon", "https://images.test/shown/kid-a"}
 	equal(t, "one list", api.Expect(200, "GET", "/v1/lists/"+id, "", nil).Get("list.cover_urls"), want)
+	small := api.Expect(200, "GET", "/v1/lists/"+id, "", nil).Get("list.small_cover_urls")
+	equal(t, "small covers without a small copy", small, want)
 	equal(t, "own lists", api.Items("/v1/me/lists", "lists", token)[0].Get("list.cover_urls"), want)
 	equal(t, "search", api.Items("/v1/search?q=covers&types=SEARCH_TYPE_LIST", "lists", "")[0].Get("cover_urls"), want)
 }

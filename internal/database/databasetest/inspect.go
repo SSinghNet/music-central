@@ -80,6 +80,20 @@ func ExpireRefreshTokens(t testing.TB, pool *pgxpool.Pool) {
 	}
 }
 
+func ForgetSmallCovers(t testing.TB, pool *pgxpool.Pool) {
+	t.Helper()
+	if _, err := pool.Exec(t.Context(), "UPDATE covers SET small_key = NULL, small_due_at = now()"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func LoseCoverObjects(t testing.TB, pool *pgxpool.Pool) {
+	t.Helper()
+	if _, err := pool.Exec(t.Context(), "UPDATE covers SET object_key = 'images/covers/lost-' || id"); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func AddExpiredRefreshToken(t testing.TB, pool *pgxpool.Pool) {
 	t.Helper()
 	if _, err := pool.Exec(t.Context(), `

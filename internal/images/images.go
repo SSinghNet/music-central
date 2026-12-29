@@ -22,6 +22,8 @@ const (
 
 	uploadLifetime = 15 * time.Minute
 	unusedLifetime = time.Hour
+
+	smallCoverPause = time.Minute
 )
 
 var (
@@ -57,28 +59,49 @@ func (l *Library) CreateUpload(ctx context.Context, userID uuid.UUID, contentTyp
 	return Upload{ID: id, URL: address, ExpiresAt: expires}, err
 }
 
-func (l *Library) SaveUpload(ctx context.Context, kind Kind, userID, uploadID uuid.UUID) (string, error) {
+type Stored struct{ Key, SmallKey string }
+
+func (l *Library) SaveUpload(ctx context.Context, kind Kind, userID, uploadID uuid.UUID) (Stored, error) {
 	key := uploadKey(userID, uploadID)
 	data, err := l.storage.get(ctx, key)
 	switch {
 	case errors.Is(err, ErrNoObject):
-		return "", &RejectedError{errNoUpload}
+		return Stored{}, &RejectedError{errNoUpload}
 	case errors.Is(err, ErrTooLarge):
-		return "", &RejectedError{err}
+		return Stored{}, &RejectedError{err}
 	case err != nil:
-		return "", &TemporaryError{Cause: err}
+		return Stored{}, &TemporaryError{Cause: err}
 	}
 	return l.save(ctx, kind, data)
 }
 
-func (l *Library) SaveURL(ctx context.Context, kind Kind, address string) (string, error) {
+func (l *Library) saveSmall(ctx context.Context, fullKey string) (string, error) {
+	data, err := l.storage.get(ctx, fullKey)
+	if errors.Is(err, ErrNoObject) || errors.Is(err, ErrTooLarge) {
+		return "", &RejectedError{err}
+	}
+	if err != nil {
+		return "", &TemporaryError{Cause: err, Pause: smallCoverPause}
+	}
+	small, err := convertToSmall(ctx, data)
+	if err != nil {
+		return "", err
+	}
+	key, err := l.storeIfAny(ctx, Cover, small)
+	if err != nil {
+		return "", &TemporaryError{Cause: err, Pause: smallCoverPause}
+	}
+	return key, nil
+}
+
+func (l *Library) SaveURL(ctx context.Context, kind Kind, address string) (Stored, error) {
 	data, err := l.fetcher.fetch(ctx, address)
 	var temporary *TemporaryError
 	if errors.As(err, &temporary) {
-		return "", err
+		return Stored{}, err
 	}
 	if err != nil {
-		return "", &RejectedError{err}
+		return Stored{}, &RejectedError{err}
 	}
 	return l.save(ctx, kind, data)
 }
@@ -88,20 +111,36 @@ type RejectedError struct{ Cause error }
 func (e *RejectedError) Error() string { return e.Cause.Error() }
 func (e *RejectedError) Unwrap() error { return e.Cause }
 
-func (l *Library) save(ctx context.Context, kind Kind, data []byte) (string, error) {
-	converted, err := convert(ctx, data)
+func (l *Library) save(ctx context.Context, kind Kind, data []byte) (Stored, error) {
+	converted, err := convert(ctx, data, kind == Cover)
 	var rejected *RejectedError
 	if errors.As(err, &rejected) {
-		return "", err
+		return Stored{}, err
 	}
 	if err != nil {
-		return "", &TemporaryError{Cause: err}
+		return Stored{}, &TemporaryError{Cause: err}
 	}
+	var saved Stored
+	if saved.Key, err = l.store(ctx, kind, converted.full); err != nil {
+		return Stored{}, err
+	}
+	saved.SmallKey, err = l.storeIfAny(ctx, kind, converted.small)
+	return saved, err
+}
+
+func (l *Library) storeIfAny(ctx context.Context, kind Kind, picture []byte) (string, error) {
+	if len(picture) == 0 {
+		return "", nil
+	}
+	return l.store(ctx, kind, picture)
+}
+
+func (l *Library) store(ctx context.Context, kind Kind, picture []byte) (string, error) {
 	key := publicPrefix + string(kind) + "/" + uuid.NewString() + ".jpg"
 	if err := l.queries.PutUnusedImage(ctx, db.PutUnusedImageParams{ObjectKey: key, DelaySeconds: unusedLifetime.Seconds()}); err != nil {
 		return "", &TemporaryError{Cause: err}
 	}
-	if err := l.storage.put(ctx, key, converted); err != nil {
+	if err := l.storage.put(ctx, key, picture); err != nil {
 		return "", &TemporaryError{Cause: err}
 	}
 	return key, nil
@@ -122,12 +161,17 @@ func Discard(ctx context.Context, q *db.Queries, key string) error {
 	return q.PutUnusedImage(ctx, db.PutUnusedImageParams{ObjectKey: key})
 }
 
-func AddCover(ctx context.Context, q *db.Queries, releaseID uuid.UUID, source, key string, show bool) (uuid.UUID, error) {
+func AddCover(ctx context.Context, q *db.Queries, releaseID uuid.UUID, source string, cover Stored, show bool) (uuid.UUID, error) {
 	id := uuid.Must(uuid.NewV7())
-	if err := Use(ctx, q, key); err != nil {
+	if err := Use(ctx, q, cover.Key); err != nil {
 		return id, err
 	}
-	if err := q.InsertCover(ctx, db.InsertCoverParams{ID: id, ReleaseID: releaseID, Source: source, ObjectKey: key}); err != nil {
+	if cover.SmallKey != "" {
+		if err := Use(ctx, q, cover.SmallKey); err != nil {
+			return id, err
+		}
+	}
+	if err := q.InsertCover(ctx, db.InsertCoverParams{ID: id, ReleaseID: releaseID, Source: source, ObjectKey: cover.Key, SmallKey: cover.SmallKey}); err != nil {
 		return id, err
 	}
 	if show {

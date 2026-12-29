@@ -75,10 +75,11 @@ func (s *Service) SetArtistImage(ctx context.Context, req *pb.SetArtistImageRequ
 	case *pb.SetArtistImageRequest_Url:
 		source.url = &image.Url
 	}
-	if change.ImageKey, err = s.saveImage(ctx, images.Artist, user.ID, source); err != nil {
+	saved, err := s.saveImage(ctx, images.Artist, user.ID, source)
+	if err != nil {
 		return nil, err
 	}
-	change.ID = id
+	change.ID, change.ImageKey = id, saved.Key
 	if err := s.changeArtistImage(ctx, change); err != nil {
 		return nil, err
 	}

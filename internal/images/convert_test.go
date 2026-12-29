@@ -36,22 +36,22 @@ func TestConvertLimitsTheLongestSide(t *testing.T) {
 	for _, test := range []struct{ width, height, wantWidth, wantHeight int }{
 		{2400, 2400, 1200, 1200}, {2400, 1200, 1200, 600}, {600, 2400, 300, 1200}, {500, 400, 500, 400}, {5000, 1, 1200, 1},
 	} {
-		got, err := convert(t.Context(), encodePNG(t, image.NewGray(image.Rect(0, 0, test.width, test.height))))
+		got, err := convert(t.Context(), encodePNG(t, image.NewGray(image.Rect(0, 0, test.width, test.height))), false)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if size := decodeStored(t, got).Bounds().Size(); size != image.Pt(test.wantWidth, test.wantHeight) {
+		if size := decodeStored(t, got.full).Bounds().Size(); size != image.Pt(test.wantWidth, test.wantHeight) {
 			t.Errorf("%dx%d became %v", test.width, test.height, size)
 		}
 	}
 }
 
 func TestConvertPutsTransparentImagesOnWhite(t *testing.T) {
-	got, err := convert(t.Context(), encodePNG(t, image.NewNRGBA(image.Rect(0, 0, 8, 8))))
+	got, err := convert(t.Context(), encodePNG(t, image.NewNRGBA(image.Rect(0, 0, 8, 8))), false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if red, green, blue, _ := decodeStored(t, got).At(4, 4).RGBA(); min(red, green, blue) < 0xF000 {
+	if red, green, blue, _ := decodeStored(t, got.full).At(4, 4).RGBA(); min(red, green, blue) < 0xF000 {
 		t.Errorf("pixel = %x %x %x", red, green, blue)
 	}
 }
@@ -62,7 +62,7 @@ func TestConvertRejectsWhatItCannotShow(t *testing.T) {
 	binary.BigEndian.PutUint32(huge[20:], 100_000)
 	whole := encodePNG(t, image.NewGray(image.Rect(0, 0, 100, 100)))
 	for name, data := range map[string][]byte{"nothing": nil, "text": []byte("<html></html>"), "huge": huge, "cut off": whole[:len(whole)/2]} {
-		if _, err := convert(t.Context(), data); err == nil {
+		if _, err := convert(t.Context(), data, false); err == nil {
 			t.Errorf("%s was accepted", name)
 		}
 	}
@@ -89,18 +89,18 @@ func TestConvertTurnsPhotosUprightAndDropsTheirMetadata(t *testing.T) {
 	for orientation, corner := range map[byte]image.Point{
 		1: {4, 4}, 2: {60, 4}, 3: {60, 28}, 4: {4, 28}, 5: {4, 4}, 6: {28, 4}, 7: {28, 60}, 8: {4, 60},
 	} {
-		got, err := convert(t.Context(), withOrientation(t, picture, orientation))
+		got, err := convert(t.Context(), withOrientation(t, picture, orientation), false)
 		if err != nil {
 			t.Fatal(err)
 		}
-		upright := decodeStored(t, got)
+		upright := decodeStored(t, got.full)
 		if turned := upright.Bounds().Dx() == 32; turned != (orientation >= 5) {
 			t.Errorf("orientation %d gave %v", orientation, upright.Bounds())
 		}
 		if red, _, _, _ := upright.At(corner.X, corner.Y).RGBA(); red < 0xE000 {
 			t.Errorf("orientation %d: the marked corner is not at %v", orientation, corner)
 		}
-		if bytes.Contains(got, []byte("Exif")) {
+		if bytes.Contains(got.full, []byte("Exif")) {
 			t.Errorf("orientation %d kept its metadata", orientation)
 		}
 	}
@@ -128,13 +128,13 @@ func manyScans(scans int) []byte {
 }
 
 func TestConvertStopsWhenItsCallerDoes(t *testing.T) {
-	if _, err := convert(t.Context(), manyScans(1)); err != nil {
+	if _, err := convert(t.Context(), manyScans(1), false); err != nil {
 		t.Fatalf("one scan = %v", err)
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
 	defer cancel()
 	started := time.Now()
-	if _, err := convert(ctx, manyScans(100_000)); !errors.Is(err, context.DeadlineExceeded) {
+	if _, err := convert(ctx, manyScans(100_000), false); !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("many scans = %v", err)
 	}
 	if took := time.Since(started); took > 10*time.Second {
@@ -145,18 +145,18 @@ func TestConvertStopsWhenItsCallerDoes(t *testing.T) {
 	defer func() { <-converting }()
 	waiting, stop := context.WithTimeout(t.Context(), 50*time.Millisecond)
 	defer stop()
-	if _, err := convert(waiting, nil); !errors.Is(err, context.DeadlineExceeded) {
+	if _, err := convert(waiting, nil, false); !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("waiting for a turn = %v", err)
 	}
 }
 
 func TestConvertRejectsVeryLongImages(t *testing.T) {
 	for _, size := range []image.Point{{1, maxSide + 1}, {maxSide + 1, 1}} {
-		if _, err := convert(t.Context(), encodePNG(t, image.NewGray(image.Rect(0, 0, size.X, size.Y)))); err == nil {
+		if _, err := convert(t.Context(), encodePNG(t, image.NewGray(image.Rect(0, 0, size.X, size.Y))), false); err == nil {
 			t.Errorf("%v was accepted", size)
 		}
 	}
-	if _, err := convert(t.Context(), encodePNG(t, image.NewGray(image.Rect(0, 0, 1, maxSide)))); err != nil {
+	if _, err := convert(t.Context(), encodePNG(t, image.NewGray(image.Rect(0, 0, 1, maxSide))), false); err != nil {
 		t.Error(err)
 	}
 }
@@ -165,7 +165,35 @@ func TestConvertSurvivesADecoderThatPanics(t *testing.T) {
 	image.RegisterFormat("panics", "panics", func(io.Reader) (image.Image, error) { panic("index out of range") },
 		func(io.Reader) (image.Config, error) { return image.Config{Width: 1, Height: 1}, nil })
 	var rejected *RejectedError
-	if _, err := convert(t.Context(), []byte("panics")); !errors.As(err, &rejected) {
+	if _, err := convert(t.Context(), []byte("panics"), false); !errors.As(err, &rejected) {
 		t.Errorf("err = %v", err)
+	}
+}
+
+func TestSmallCopyIsMadeOnlyOfLargeImages(t *testing.T) {
+	for _, test := range []struct{ width, height, wantWidth, wantHeight int }{
+		{2400, 1200, 640, 320}, {600, 1200, 320, 640}, {641, 10, 640, 9}, {640, 640, 0, 0}, {30, 20, 0, 0},
+	} {
+		original := encodePNG(t, image.NewGray(image.Rect(0, 0, test.width, test.height)))
+		both, err := convert(t.Context(), original, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		later, err := convertToSmall(t.Context(), both.full)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, small := range map[string][]byte{"with the full one": both.small, "from the stored one": later} {
+			var size image.Point
+			if small != nil {
+				size = decodeStored(t, small).Bounds().Size()
+			}
+			if size != image.Pt(test.wantWidth, test.wantHeight) {
+				t.Errorf("%dx%d became %v %s", test.width, test.height, size, name)
+			}
+		}
+		if full, err := convert(t.Context(), original, false); err != nil || full.small != nil {
+			t.Errorf("an unwanted small copy was made, %v", err)
+		}
 	}
 }

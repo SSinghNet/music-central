@@ -49,6 +49,7 @@ type harness struct {
 	metadata  *fakeMetadata
 	view      store.View
 	coverURL  string
+	picture   []byte
 	answer    atomic.Int32
 	requested atomic.Int32
 }
@@ -62,11 +63,11 @@ func start(t *testing.T) *harness {
 	}
 	h := &harness{t: t, pool: pool, queries: db.New(pool), metadata: &fakeMetadata{}}
 	h.answer.Store(http.StatusOK)
-	picture := imagestest.PNG(t, 1500, 1500, color.Black)
+	h.picture = imagestest.PNG(t, 700, 700, color.Black)
 	source := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		h.requested.Add(1)
 		w.WriteHeader(int(h.answer.Load()))
-		w.Write(picture)
+		w.Write(h.picture)
 	}))
 	t.Cleanup(source.Close)
 	library, publicURL := imagestest.Open(t, pool)
@@ -212,16 +213,16 @@ func TestAnImageAddedByAnAdminStaysShown(t *testing.T) {
 	h := start(t)
 	id := h.album(h.coverURL)
 	library, _ := imagestest.Open(t, h.pool)
-	key, err := library.SaveURL(t.Context(), images.Cover, h.coverURL)
+	saved, err := library.SaveURL(t.Context(), images.Cover, h.coverURL)
 	if err != nil {
 		t.Fatal(err)
 	}
 	h.change(func(ctx context.Context, q *db.Queries) error {
-		_, err := images.AddCover(ctx, q, id, "admin", key, false)
+		_, err := images.AddCover(ctx, q, id, "admin", saved, false)
 		return err
 	})
 	h.step(h.FetchOneCover, true)
-	if got := h.shownCover(id); got != h.view.ImageURL(key) || databasetest.Count(t, h.pool, "covers") != 2 {
+	if got := h.shownCover(id); got != h.view.ImageURL(saved.Key) || databasetest.Count(t, h.pool, "covers") != 2 {
 		t.Errorf("shown = %s", got)
 	}
 }

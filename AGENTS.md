@@ -17,7 +17,7 @@ This repo is public. Never commit passwords, keys or tokens.
 - `internal/account`, `internal/catalog`, `internal/library`, `internal/admin`: one per API service
 - `internal/social`: follows, the feed and statistics. See ADR 12
 - `internal/spotify`: links Spotify and fetches plays, which must never be stored or logged. See ADR 5
-- `internal/images`: stores covers, artist photos and profile pictures in S3, and copies them from their sources. See ADR 6
+- `internal/images`: stores covers, artist photos and profile pictures in S3, and copies them from their sources. See ADRs 6 and 15
 - `internal/auth`: passwords, tokens and access rules, which come from the contract
 - `internal/apitest`: runs the whole API over HTTP against a copy of the test data
 
