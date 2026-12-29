@@ -25,7 +25,6 @@ import (
 
 	"github.com/SSinghNet/music-central/internal/account"
 	"github.com/SSinghNet/music-central/internal/admin"
-	"github.com/SSinghNet/music-central/internal/api"
 	"github.com/SSinghNet/music-central/internal/auth"
 	"github.com/SSinghNet/music-central/internal/catalog"
 	"github.com/SSinghNet/music-central/internal/database/db"
@@ -101,7 +100,7 @@ func NewGateway(ctx context.Context, conn *grpc.ClientConn) (http.Handler, error
 			return nil, err
 		}
 	}
-	return keepPrivateOutOfCaches(http.MaxBytesHandler(limitExports(mux, longestCall), maxRequestBytes)), nil
+	return keepPrivateOutOfCaches(http.MaxBytesHandler(mux, maxRequestBytes)), nil
 }
 
 func NewHTTP(address string, handler http.Handler) *http.Server {
@@ -109,27 +108,6 @@ func NewHTTP(address string, handler http.Handler) *http.Server {
 		Addr: address, Handler: handler, ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout: readTimeout, WriteTimeout: writeTimeout, IdleTimeout: idleTimeout,
 	}
-}
-
-func limitExports(next http.Handler, longestWait time.Duration) http.Handler {
-	slots := api.NewSlots(1)
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/v1/me/export" {
-			next.ServeHTTP(w, r)
-			return
-		}
-		ctx, cancel := context.WithTimeout(r.Context(), longestWait)
-		defer cancel()
-		release, err := slots.Take(ctx)
-		if err != nil {
-			mux := runtime.NewServeMux()
-			_, marshaler := runtime.MarshalerForRequest(mux, r)
-			runtime.HTTPError(r.Context(), mux, marshaler, w, r, status.Error(codes.ResourceExhausted, "another export is running, try again later"))
-			return
-		}
-		defer release()
-		next.ServeHTTP(w, r)
-	})
 }
 
 func keepPrivateOutOfCaches(next http.Handler) http.Handler {
