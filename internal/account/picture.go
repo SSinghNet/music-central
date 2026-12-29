@@ -33,6 +33,11 @@ func (s *Service) CreateUpload(ctx context.Context, req *pb.CreateUploadRequest)
 	if req.GetSizeBytes() < 1 || req.GetSizeBytes() > images.MaxBytes {
 		return nil, api.Invalid("size_bytes", "must be from 1 to %d", images.MaxBytes)
 	}
+	if !user.Admin {
+		if err := s.countUserAttempt(ctx, user.ID, uploads); err != nil {
+			return nil, err
+		}
+	}
 	upload, err := s.images.CreateUpload(ctx, user.ID, req.GetContentType(), int64(req.GetSizeBytes()))
 	if err != nil {
 		return nil, err

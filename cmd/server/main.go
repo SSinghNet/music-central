@@ -26,7 +26,11 @@ import (
 )
 
 func main() {
-	if err := run(); err != nil {
+	work := run
+	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
+		work = func() error { return checkHealth(context.Background()) }
+	}
+	if err := work(); err != nil {
 		log.Fatal(err)
 	}
 }

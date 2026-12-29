@@ -16,6 +16,10 @@ HTTP listens on `PORT` (8082) and gRPC on `GRPC_PORT` (9091). Migrations run at 
 
 After 10 failed logins, a username is blocked from logging in until 15 minutes after the first failure. An admin can lift the block with `DELETE /v1/admin/users/{id}/login-block`, and setting a new password lifts it too.
 
+A signed-in user gets 10 tries at the current password in 15 minutes when changing it, and 20 uploads an hour. Admins have no upload limit. See ADR 14.
+
+`server healthcheck` asks a running server for `/healthz` and fails if it is not healthy. The image has no shell, so Docker Compose uses this.
+
 | Variable | Purpose |
 | --- | --- |
 | `DATABASE_URL` | Postgres. Required. Up to 16 connections are used, or one per CPU core if that is more. `pool_max_conns` in the address changes that |
