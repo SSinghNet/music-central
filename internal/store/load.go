@@ -92,6 +92,9 @@ func (v View) Release(ctx context.Context, q *db.Queries, id uuid.UUID) (*centra
 		return nil, err
 	}
 	release.Tags = tags[id]
+	if release.RecordLabels, err = releaseRecordLabels(ctx, q, id); err != nil {
+		return nil, err
+	}
 	if release.Media, err = media(ctx, q, id); err != nil {
 		return nil, err
 	}

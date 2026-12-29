@@ -65,6 +65,9 @@ func (s *Service) ListReleases(ctx context.Context, req *pb.ListReleasesRequest)
 	if filter.TagID, err = optionalID("tag_id", req.GetTagId()); err != nil {
 		return nil, err
 	}
+	if filter.RecordLabelID, err = optionalID("record_label_id", req.GetRecordLabelId()); err != nil {
+		return nil, err
+	}
 	if filter.MusicbrainzID, err = optionalID("musicbrainz_id", req.GetMusicbrainzId()); err != nil {
 		return nil, err
 	}
@@ -240,7 +243,7 @@ func (s *Service) Search(ctx context.Context, req *pb.SearchRequest) (*pb.Search
 		}
 		return found.Rows, found.Total
 	}
-	var releases, artists, tags, lists []uuid.UUID
+	var releases, artists, tags, lists, labels []uuid.UUID
 	releases, resp.TotalReleases = find(pb.SearchType_SEARCH_TYPE_RELEASE, func() (api.Listing[uuid.UUID], error) {
 		return api.ListIDs(page, func(limit, offset int32) ([]db.SearchReleaseIDsRow, error) {
 			return s.queries.SearchReleaseIDs(ctx, params(limit, offset))
@@ -261,6 +264,11 @@ func (s *Service) Search(ctx context.Context, req *pb.SearchRequest) (*pb.Search
 			return s.queries.SearchListIDs(ctx, db.SearchListIDsParams(params(limit, offset)))
 		})
 	})
+	labels, resp.TotalRecordLabels = find(pb.SearchType_SEARCH_TYPE_RECORD_LABEL, func() (api.Listing[uuid.UUID], error) {
+		return api.ListIDs(page, func(limit, offset int32) ([]db.SearchRecordLabelIDsRow, error) {
+			return s.queries.SearchRecordLabelIDs(ctx, db.SearchRecordLabelIDsParams(params(limit, offset)))
+		})
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -271,6 +279,9 @@ func (s *Service) Search(ctx context.Context, req *pb.SearchRequest) (*pb.Search
 		return nil, err
 	}
 	if resp.Tags, err = store.Tags(ctx, s.queries, tags); err != nil {
+		return nil, err
+	}
+	if resp.RecordLabels, err = store.RecordLabels(ctx, s.queries, labels); err != nil {
 		return nil, err
 	}
 	if resp.Lists, err = s.view.Lists(ctx, s.queries, lists); err != nil {

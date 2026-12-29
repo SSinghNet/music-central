@@ -75,6 +75,7 @@ func (w *Worker) Run(ctx context.Context, brokers []string) error {
 		}
 		busy = w.step(ctx, "retry", w.RetryOne) || busy
 		busy = w.step(ctx, "artist details", w.DescribeOneArtist) || busy
+		busy = w.step(ctx, "record labels", w.LabelOneRelease) || busy
 	}
 	return nil
 }

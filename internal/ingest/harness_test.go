@@ -46,6 +46,8 @@ type fakeMetadata struct {
 	artistGaps []metadatav1.Source
 	artistURL  string
 	fetchErr   error
+	labels     []*metadatav1.Label
+	fetching   func()
 	matches    []*metadatav1.MatchReleaseRequest
 	releases   []*metadatav1.GetReleaseRequest
 	artists    []string
@@ -95,10 +97,13 @@ func (f *fakeMetadata) GetRelease(ctx context.Context, req *metadatav1.GetReleas
 	defer f.mu.Unlock()
 	f.releases = append(f.releases, req)
 	f.notePriority(ctx, "release")
+	if f.fetching != nil {
+		f.fetching()
+	}
 	if f.fetchErr != nil {
 		return nil, f.fetchErr
 	}
-	edition := &metadatav1.Edition{Id: uuid.NewString(), Title: "Album", Media: []*metadatav1.Medium{{Position: 1, Tracks: []*metadatav1.Track{
+	edition := &metadatav1.Edition{Id: uuid.NewString(), Title: "Album", Labels: f.labels, Media: []*metadatav1.Medium{{Position: 1, Tracks: []*metadatav1.Track{
 		{Position: 1, Title: "Song", RecordingId: recordingID, ArtistCredits: []*metadatav1.ArtistCredit{{ArtistId: guestID, Name: "Guest"}}},
 	}}}}
 	if req.GetEditionId() != "" {

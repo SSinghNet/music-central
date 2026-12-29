@@ -12,6 +12,8 @@ WITH matching AS NOT MATERIALIZED (
            OR releases.id = ANY(ARRAY(SELECT release_artists.release_id FROM release_artists WHERE release_artists.artist_id = sqlc.narg(artist_id))))
       AND (sqlc.narg(tag_id)::uuid IS NULL
            OR releases.id = ANY(ARRAY(SELECT release_tags.release_id FROM release_tags WHERE release_tags.tag_id = sqlc.narg(tag_id))))
+      AND (sqlc.narg(record_label_id)::uuid IS NULL
+           OR releases.id = ANY(ARRAY(SELECT release_record_labels.release_id FROM release_record_labels WHERE release_record_labels.record_label_id = sqlc.narg(record_label_id))))
       AND (sqlc.narg(musicbrainz_id)::uuid IS NULL
            OR sqlc.narg(musicbrainz_id) IN (releases.release_group_id, releases.edition_id, releases.recording_id))
       AND (cardinality(@types::text[]) = 0 OR releases.type = ANY(@types::text[]))

@@ -23,6 +23,7 @@ type Metadata struct {
 	links    []*metadatav1.Link
 	genres   []*metadatav1.Genre
 	media    []*metadatav1.Medium
+	labels   []*metadatav1.Label
 }
 
 func MetadataFields(track bool) []string {
@@ -31,7 +32,7 @@ func MetadataFields(track bool) []string {
 		return append(fields, "duration")
 	}
 	return append(fields, "type", "secondary_types", "tags", "links", "description",
-		"listen_count", "listener_count", "musicbrainz_rating", "musicbrainz_votes", "media")
+		"listen_count", "listener_count", "musicbrainz_rating", "musicbrainz_votes", "media", "record_labels")
 }
 
 func AlbumMetadata(release *metadatav1.Release, editionID string) (*Metadata, error) {
@@ -41,6 +42,7 @@ func AlbumMetadata(release *metadatav1.Release, editionID string) (*Metadata, er
 	}
 	m := &Metadata{
 		row: row, credits: release.GetArtistCredits(), links: release.GetLinks(), genres: release.GetGenres(), media: release.GetEdition().GetMedia(),
+		labels: release.GetEdition().GetLabels(),
 	}
 	for _, source := range release.GetUnavailableSources() {
 		switch source {
@@ -100,6 +102,9 @@ func (m *Metadata) Release(ctx context.Context, q *db.Queries) (*centralv1.Relea
 	for _, link := range WebLinks(m.links) {
 		release.Links = append(release.Links, &centralv1.Link{Type: link.GetType(), Url: link.GetUrl()})
 	}
+	if release.RecordLabels, err = catalogRecordLabels(ctx, q, m.labels); err != nil {
+		return nil, err
+	}
 	for _, source := range m.media {
 		medium := &centralv1.Medium{Position: source.GetPosition(), Format: source.GetFormat(), Title: source.GetTitle()}
 		for _, track := range source.GetTracks() {
@@ -154,6 +159,8 @@ func (m *Metadata) Apply(ctx context.Context, q *db.Queries, id uuid.UUID, field
 			if err = q.DeleteMusicBrainzReleaseTags(ctx, id); err == nil {
 				err = saveGenres(ctx, q, id, m.genres)
 			}
+		case "record_labels":
+			err = SaveRecordLabels(ctx, q, id, m.labels)
 		case "media":
 			if err = q.DeleteReleaseMedia(ctx, id); err == nil {
 				err = saveMedia(ctx, q, id, m.media)
