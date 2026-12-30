@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -193,6 +194,8 @@ func ListIDs[T ~struct {
 	return Listing[uuid.UUID]{Rows: ids, Next: found.Next, Total: found.Total}, err
 }
 
+var statusPrefix = regexp.MustCompile(`rpc error: code = (\w+|Code\(\d+\)) desc = `)
+
 func DateText(field string, d *date.Date) (*string, error) {
 	if d == nil || (d.Year == 0 && d.Month == 0 && d.Day == 0) {
 		return nil, nil
@@ -237,6 +240,10 @@ func Duration(milliseconds *int64) *durationpb.Duration {
 		return nil
 	}
 	return durationpb.New(time.Duration(*milliseconds) * time.Millisecond)
+}
+
+func ErrorText(err error) string {
+	return Printable(statusPrefix.ReplaceAllString(err.Error(), ""))
 }
 
 func Printable(text string) string {

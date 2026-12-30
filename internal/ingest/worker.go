@@ -28,6 +28,7 @@ type Timing struct {
 	Retry       time.Duration
 	Lease       time.Duration
 	ArtistRetry time.Duration
+	LateRetry   time.Duration
 	Idle        time.Duration
 }
 
@@ -36,6 +37,7 @@ var DefaultTiming = Timing{
 	Retry:       5 * time.Minute,
 	Lease:       3 * time.Minute,
 	ArtistRetry: time.Hour,
+	LateRetry:   24 * time.Hour,
 	Idle:        5 * time.Second,
 }
 
@@ -77,6 +79,7 @@ func (w *Worker) Run(ctx context.Context, brokers []string) error {
 		busy = w.step(ctx, "artist details", w.DescribeOneArtist) || busy
 		busy = w.step(ctx, "record labels", w.LabelOneRelease) || busy
 		busy = w.step(ctx, "record label details", w.DescribeOneRecordLabel) || busy
+		busy = w.step(ctx, "release details", w.CompleteOneRelease) || busy
 	}
 	return nil
 }

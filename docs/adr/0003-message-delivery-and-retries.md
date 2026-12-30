@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, 2026-12-27. Changed the same day, with the owner's approval: an outage no longer uses up retries.
+Accepted, 2026-12-27. Changed the same day, with the owner's approval: an outage no longer uses up retries. Changed 2026-12-30: a lookup of details that gets a permanent answer stops, see ADR 18.
 
 ## Context
 
@@ -20,7 +20,7 @@ The consumer first read all its topics through one Kafka client. A client fetche
 - After an outage, the connection to `music-metadata` is tried again at most about 6 seconds apart. The gRPC default of up to 2 minutes would fail calls long after it is back.
 - Lookups happen outside transactions. A retry claims its item by moving `next_retry_at` 3 minutes ahead, and saves only if that claim still stands. A crashed instance's item becomes due again, and an item resolved by hand meanwhile is left alone.
 - A malformed message is kept as an escalated item marked `malformed`. Its key is not used to skip later messages. A key that Postgres cannot store as text makes a message malformed. If Postgres cannot store the payload as JSON, it is kept in `raw_base64`.
-- Each topic has its own Kafka client, all in one consumer group. Each instance does one thing at a time: one message from each topic, then one due retry, then one artist without details.
+- Each topic has its own Kafka client, all in one consumer group. Each instance does one thing at a time: one message from each topic, then one due retry, then one item from each queue of background lookups.
 - `scrape-jobs` messages are saved by job ID. A `started` message never changes a finished job, except to add its start time. The newest 500 jobs are kept. A malformed one is logged and skipped, and never becomes a pending item.
 
 ## Consequences
@@ -29,4 +29,4 @@ The consumer first read all its topics through one Kafka client. A client fetche
 - When the same entry is scraped again, its link, date and label are not updated.
 - Items that arrive during an outage of `music-metadata` are imported within about 5 minutes of its end, plus the time the lookups take.
 - An item whose lookup always ends in one of the outage errors is never escalated. It stays `retrying`, with the error in its attempts.
-- Artist details arrive shortly after the release. A failed artist is tried again after an hour, without a limit.
+- Artist details arrive shortly after the release. An artist whose lookup fails for a temporary reason is tried again after an hour, without a limit.

@@ -10,6 +10,7 @@ import (
 	"github.com/SSinghNet/music-central/internal/database"
 	"github.com/SSinghNet/music-central/internal/database/db"
 	"github.com/SSinghNet/music-central/internal/images"
+	"github.com/SSinghNet/music-central/internal/queue"
 )
 
 const imageField = "image"
@@ -66,7 +67,10 @@ func (s *Service) ResetArtistFields(ctx context.Context, req *pb.ResetArtistFiel
 				return err
 			}
 		}
-		return q.ResetArtistFields(ctx, db.ResetArtistFieldsParams{ID: id, Fields: names})
+		if err := q.ResetArtistFields(ctx, db.ResetArtistFieldsParams{ID: id, Fields: names}); err != nil {
+			return err
+		}
+		return queue.Clear(ctx, q, queue.ArtistDetails, id)
 	})
 	if err != nil {
 		return nil, err

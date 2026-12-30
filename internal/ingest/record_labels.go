@@ -11,6 +11,7 @@ import (
 	"github.com/SSinghNet/music-central/internal/database"
 	"github.com/SSinghNet/music-central/internal/database/db"
 	"github.com/SSinghNet/music-central/internal/priority"
+	"github.com/SSinghNet/music-central/internal/queue"
 	"github.com/SSinghNet/music-central/internal/store"
 )
 
@@ -42,6 +43,9 @@ func (w *Worker) LabelOneRelease(ctx context.Context) (bool, error) {
 		})
 	}
 	if err != nil {
+		err = w.giveUp(ctx, queue.ReleaseLabels, due.ID, err, func(q *db.Queries) (int64, error) {
+			return q.GiveUpReleaseLabels(ctx, db.GiveUpReleaseLabelsParams{ID: due.ID, ClaimedUntil: due.RecordLabelsDueAt})
+		})
 		return true, fmt.Errorf("%s: %w", due.Title, err)
 	}
 	return true, nil
@@ -64,6 +68,9 @@ func (w *Worker) DescribeOneRecordLabel(ctx context.Context) (bool, error) {
 		})
 	}
 	if err != nil {
+		err = w.giveUp(ctx, queue.LabelDetails, due.ID, err, func(q *db.Queries) (int64, error) {
+			return q.GiveUpLabelDetails(ctx, db.GiveUpLabelDetailsParams{ID: due.ID, ClaimedUntil: due.DetailsDueAt, MusicbrainzID: due.MusicbrainzID})
+		})
 		return true, fmt.Errorf("%s: %w", due.Name, err)
 	}
 	return true, nil

@@ -39,19 +39,25 @@ WHERE id = (
     LIMIT 1
     FOR UPDATE SKIP LOCKED
 )
-RETURNING id, musicbrainz_id, name
+RETURNING id, musicbrainz_id, name, details_due_at
 `
 
 type ClaimArtistWithoutDetailsRow struct {
 	ID            uuid.UUID
 	MusicbrainzID uuid.UUID
 	Name          string
+	DetailsDueAt  *time.Time
 }
 
 func (q *Queries) ClaimArtistWithoutDetails(ctx context.Context, leaseSeconds float64) (ClaimArtistWithoutDetailsRow, error) {
 	row := q.db.QueryRow(ctx, claimArtistWithoutDetails, leaseSeconds)
 	var i ClaimArtistWithoutDetailsRow
-	err := row.Scan(&i.ID, &i.MusicbrainzID, &i.Name)
+	err := row.Scan(
+		&i.ID,
+		&i.MusicbrainzID,
+		&i.Name,
+		&i.DetailsDueAt,
+	)
 	return i, err
 }
 

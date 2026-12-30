@@ -184,7 +184,7 @@ func TestALongOutageDoesNotFillTheAttempts(t *testing.T) {
 		h.retry()
 	}
 	item := h.expectPending("retrying", 0, keptAttempts)
-	if last := item.Attempts[keptAttempts-1]; last != status.Error(codes.Unavailable, fmt.Sprintf("down %d", keptAttempts+4)).Error() {
+	if last := item.Attempts[keptAttempts-1]; last != fmt.Sprintf("down %d", keptAttempts+4) {
 		t.Errorf("newest attempt = %q", last)
 	}
 }

@@ -16,6 +16,7 @@ import (
 	"github.com/SSinghNet/music-central/internal/database/db"
 	"github.com/SSinghNet/music-central/internal/images"
 	"github.com/SSinghNet/music-central/internal/priority"
+	"github.com/SSinghNet/music-central/internal/queue"
 	"github.com/SSinghNet/music-central/internal/store"
 )
 
@@ -36,6 +37,9 @@ func (w *Worker) DescribeOneArtist(ctx context.Context) (bool, error) {
 		})
 	}
 	if err != nil {
+		err = w.giveUp(ctx, queue.ArtistDetails, due.ID, err, func(q *db.Queries) (int64, error) {
+			return q.GiveUpArtistDetails(ctx, db.GiveUpArtistDetailsParams{ID: due.ID, ClaimedUntil: due.DetailsDueAt})
+		})
 		return true, fmt.Errorf("%s: %w", due.Name, err)
 	}
 	return true, nil
@@ -54,6 +58,9 @@ func saveArtistDetails(ctx context.Context, q *db.Queries, id uuid.UUID, savedNa
 		BioText: artist.GetBio().GetText(), BioSourceUrl: api.WebURLOrNone(artist.GetBio().GetSourceUrl()), BioLicense: artist.GetBio().GetLicense(),
 		Complete: complete,
 	}); err != nil {
+		return err
+	}
+	if err := queue.Clear(ctx, q, queue.ArtistDetails, id); err != nil {
 		return err
 	}
 	if artist.GetImageUrl() != "" || complete {

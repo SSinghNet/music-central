@@ -32,6 +32,19 @@ type fakeMetadata struct {
 	err      error
 	requests []*metadatav1.GetReleaseRequest
 	priority []string
+	artist   *metadatav1.Artist
+	artists  []string
+	asking   func()
+}
+
+func (f *fakeMetadata) GetArtist(ctx context.Context, req *metadatav1.GetArtistRequest, _ ...grpc.CallOption) (*metadatav1.GetArtistResponse, error) {
+	f.artists = append(f.artists, req.GetId())
+	sent, _ := grpcmetadata.FromOutgoingContext(ctx)
+	f.priority = sent.Get("music-priority")
+	if f.asking != nil {
+		f.asking()
+	}
+	return &metadatav1.GetArtistResponse{Artist: f.artist}, f.err
 }
 
 func (f *fakeMetadata) GetRelease(ctx context.Context, req *metadatav1.GetReleaseRequest, _ ...grpc.CallOption) (*metadatav1.GetReleaseResponse, error) {

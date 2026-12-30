@@ -12,6 +12,7 @@ import (
 
 	"github.com/SSinghNet/music-central/internal/database/databasetest"
 	"github.com/SSinghNet/music-central/internal/images/imagestest"
+	"github.com/SSinghNet/music-central/internal/queue"
 	"github.com/SSinghNet/music-central/internal/server"
 )
 
@@ -166,6 +167,19 @@ func TestAdminRemovesAPicture(t *testing.T) {
 	}
 	equal(t, "picture", api.Expect(200, "GET", "/v1/me", token, nil).Text("profile.picture_url"), "")
 	api.ExpectError(notFound, "", "DELETE", "/v1/admin/users/"+absentID+"/picture", admin, nil)
+}
+
+func TestAPhotoSetOrRemovedByHandClearsItsFailure(t *testing.T) {
+	api := startWithImages(t)
+	admin, artist := api.Login("admin"), api.Artist("blue")
+	path := "/v1/admin/artists/" + artist + "/image"
+	for method, body := range map[string]any{"PUT": object{"upload_id": api.upload(admin, imagestest.PNG(t, 9, 9, color.White))}, "DELETE": nil} {
+		api.fail(queue.ArtistPhotos, artist)
+		equal(t, "failed before "+method, api.queueCounts("ARTIST_PHOTOS")[2], 1)
+		api.Expect(200, method, path, admin, body)
+		equal(t, "failed after "+method, api.queueCounts("ARTIST_PHOTOS")[2], 0)
+		equal(t, "failures after "+method, databasetest.Count(t, api.Pool, "queue_failures"), 0)
+	}
 }
 
 func TestAdminSetsAnArtistPhoto(t *testing.T) {

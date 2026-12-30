@@ -11,6 +11,7 @@ import (
 
 	"github.com/SSinghNet/music-central/internal/api"
 	"github.com/SSinghNet/music-central/internal/database/db"
+	"github.com/SSinghNet/music-central/internal/queue"
 )
 
 type Metadata struct {
@@ -42,15 +43,7 @@ func AlbumMetadata(release *metadatav1.Release, editionID string) (*Metadata, er
 	}
 	m := &Metadata{
 		row: row, credits: release.GetArtistCredits(), links: release.GetLinks(), genres: release.GetGenres(), media: release.GetEdition().GetMedia(),
-		labels: release.GetEdition().GetLabels(),
-	}
-	for _, source := range release.GetUnavailableSources() {
-		switch source {
-		case metadatav1.Source_SOURCE_LISTENBRAINZ:
-			m.Unavailable = append(m.Unavailable, "listen_count", "listener_count")
-		case metadatav1.Source_SOURCE_WIKIPEDIA:
-			m.Unavailable = append(m.Unavailable, "description")
-		}
+		labels: release.GetEdition().GetLabels(), Unavailable: row.MissingFields,
 	}
 	m.Fields = slices.DeleteFunc(MetadataFields(false), func(name string) bool { return slices.Contains(m.Unavailable, name) })
 	return m, nil
@@ -170,7 +163,18 @@ func (m *Metadata) Apply(ctx context.Context, q *db.Queries, id uuid.UUID, field
 			return err
 		}
 	}
-	return q.UpdateReleaseFields(ctx, change)
+	if err := q.UpdateReleaseFields(ctx, change); err != nil {
+		return err
+	}
+	return FieldsNoLongerMissing(ctx, q, id, fields)
+}
+
+func FieldsNoLongerMissing(ctx context.Context, q *db.Queries, id uuid.UUID, fields []string) error {
+	left, err := q.FieldsNoLongerMissing(ctx, db.FieldsNoLongerMissingParams{ID: id, Fields: append([]string{}, fields...)})
+	if err != nil || left > 0 {
+		return err
+	}
+	return queue.Clear(ctx, q, queue.ReleaseDetails, id)
 }
 
 func ReplaceLinks[L link](ctx context.Context, q *db.Queries, id uuid.UUID, links []L) error {

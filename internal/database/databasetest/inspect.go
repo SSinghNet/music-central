@@ -131,3 +131,57 @@ func ParkCover(t testing.TB, pool *pgxpool.Pool, releaseID uuid.UUID, status, du
 		t.Fatal(err)
 	}
 }
+
+func QueueFailures(t testing.TB, pool *pgxpool.Pool) map[string]string {
+	t.Helper()
+	rows, err := pool.Query(t.Context(), "SELECT queue, error FROM queue_failures")
+	if err != nil {
+		t.Fatal(err)
+	}
+	failures := map[string]string{}
+	var queue, message string
+	if _, err := pgx.ForEachRow(rows, []any{&queue, &message}, func() error {
+		failures[queue] = message
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return failures
+}
+
+func DeleteReleases(t testing.TB, pool *pgxpool.Pool) {
+	t.Helper()
+	if _, err := pool.Exec(t.Context(), "DELETE FROM releases"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func FinishQueues(t testing.TB, pool *pgxpool.Pool, releaseID uuid.UUID) {
+	t.Helper()
+	for _, statement := range []string{
+		"UPDATE artists SET details_due_at = NULL, image_source_url = 'https://example.com/photo', image_key = '', image_due_at = NULL WHERE $1::uuid IS NOT NULL",
+		"UPDATE releases SET record_labels_due_at = NULL, record_labels_edited = false WHERE $1::uuid IS NOT NULL",
+		"UPDATE releases SET missing_fields = '{description}', details_due_at = NULL WHERE id = $1",
+		"UPDATE record_labels SET musicbrainz_id = gen_random_uuid(), details_due_at = NULL WHERE $1::uuid IS NOT NULL",
+	} {
+		if _, err := pool.Exec(t.Context(), statement, releaseID); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func LoseDescription(t testing.TB, pool *pgxpool.Pool, releaseID uuid.UUID) {
+	t.Helper()
+	if _, err := pool.Exec(t.Context(), "UPDATE releases SET missing_fields = '{description}', description_text = '' WHERE id = $1", releaseID); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func ForgetCreditsAndLabels(t testing.TB, pool *pgxpool.Pool) {
+	t.Helper()
+	for _, table := range []string{"release_artists", "release_record_labels"} {
+		if _, err := pool.Exec(t.Context(), "DELETE FROM "+table); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

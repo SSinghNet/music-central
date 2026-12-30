@@ -72,6 +72,90 @@ func TestScrapeJobsMigrationKeepsOtherDataWhenUndone(t *testing.T) {
 	}
 }
 
+func TestFailuresMigrationTriesDroppedImagesAgain(t *testing.T) {
+	pool := databasetest.Open(t, "")
+	provider, err := database.Migrations(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer provider.Close()
+	if _, err := provider.UpTo(t.Context(), 16); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(t.Context(), `
+		INSERT INTO artists (id, musicbrainz_id, name, image_source_url, image_key) VALUES
+			(gen_random_uuid(), gen_random_uuid(), 'dropped', 'https://example.com', ''),
+			(gen_random_uuid(), gen_random_uuid(), 'has a photo', 'https://example.com', 'key'),
+			(gen_random_uuid(), gen_random_uuid(), 'has no photo', '', '');
+		INSERT INTO releases (id, release_group_id, title, type, cover_art_url) VALUES
+			('00000000-0000-0000-0000-000000000001', gen_random_uuid(), 'missing', 'album', 'https://example.com'),
+			('00000000-0000-0000-0000-000000000002', gen_random_uuid(), 'found', 'album', 'https://example.com');
+		INSERT INTO pending_items (id, kind, status, release_id) VALUES
+			(gen_random_uuid(), 'missing_cover', 'escalated', '00000000-0000-0000-0000-000000000001'),
+			(gen_random_uuid(), 'missing_cover', 'resolved', '00000000-0000-0000-0000-000000000002');
+		INSERT INTO covers (id, release_id, source, object_key, small_key) VALUES
+			(gen_random_uuid(), '00000000-0000-0000-0000-000000000001', 'admin', 'a', NULL),
+			(gen_random_uuid(), '00000000-0000-0000-0000-000000000002', 'admin', 'b', 'c')`); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if _, err := provider.UpTo(t.Context(), 17); err != nil {
+			t.Fatal(err)
+		}
+		var photos, addresses, covers string
+		if err := pool.QueryRow(t.Context(), `
+			SELECT (SELECT string_agg(name, ',') FROM artists WHERE image_due_at IS NOT NULL),
+			       (SELECT string_agg(title, ',') FROM releases WHERE cover_art_url <> ''),
+			       (SELECT string_agg(object_key, ',') FROM covers WHERE small_due_at IS NOT NULL)`).Scan(&photos, &addresses, &covers); err != nil {
+			t.Fatal(err)
+		}
+		if photos != "dropped" || addresses != "found" || covers != "a" {
+			t.Errorf("photos = %s, addresses = %s, covers = %s", photos, addresses, covers)
+		}
+		if _, err := provider.DownTo(t.Context(), 16); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestUndoingTheFailuresMigrationQueuesFailedLookupsAgain(t *testing.T) {
+	pool := databasetest.Open(t, "")
+	provider, err := database.Migrations(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer provider.Close()
+	if _, err := provider.UpTo(t.Context(), 17); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(t.Context(), `
+		INSERT INTO artists (id, musicbrainz_id, name, details_due_at) VALUES
+			('00000000-0000-0000-0000-000000000001', gen_random_uuid(), 'failed', NULL), (gen_random_uuid(), gen_random_uuid(), 'done', NULL);
+		INSERT INTO releases (id, release_group_id, title, type, record_labels_due_at) VALUES
+			('00000000-0000-0000-0000-000000000002', gen_random_uuid(), 'failed', 'album', NULL), (gen_random_uuid(), gen_random_uuid(), 'done', 'album', NULL);
+		INSERT INTO record_labels (id, musicbrainz_id, name, details_due_at) VALUES
+			('00000000-0000-0000-0000-000000000003', gen_random_uuid(), 'failed', NULL), (gen_random_uuid(), gen_random_uuid(), 'done', NULL);
+		INSERT INTO queue_failures (queue, artist_id, release_id, record_label_id, error) VALUES
+			('artist_details', '00000000-0000-0000-0000-000000000001', NULL, NULL, 'x'),
+			('release_labels', NULL, '00000000-0000-0000-0000-000000000002', NULL, 'x'),
+			('label_details', NULL, NULL, '00000000-0000-0000-0000-000000000003', 'x')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.DownTo(t.Context(), 16); err != nil {
+		t.Fatal(err)
+	}
+	var artists, releases, labels string
+	if err := pool.QueryRow(t.Context(), `
+		SELECT coalesce((SELECT string_agg(name, ',') FROM artists WHERE details_due_at <= now()), ''),
+		       coalesce((SELECT string_agg(title, ',') FROM releases WHERE record_labels_due_at <= now()), ''),
+		       coalesce((SELECT string_agg(name, ',') FROM record_labels WHERE details_due_at <= now()), '')`).Scan(&artists, &releases, &labels); err != nil {
+		t.Fatal(err)
+	}
+	if artists != "failed" || releases != "failed" || labels != "failed" {
+		t.Errorf("due artists = %q, releases = %q, labels = %q", artists, releases, labels)
+	}
+}
+
 func TestConcurrentStartsMigrateOnce(t *testing.T) {
 	pool := databasetest.Open(t, "")
 	results := make(chan error, 3)

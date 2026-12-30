@@ -64,6 +64,10 @@ The web app sends `refresh_token_in_cookie: true` when it logs in. The refresh t
 
 Positions and printed numbers, such as `A1`, stay in place, and the tracks move between them.
 
+## Failed background work
+
+`GET /v1/admin/ingest` counts what is done, waiting, retrying and failed in each background queue. `GET /v1/admin/queue-failures?kind=BACKGROUND_QUEUE_KIND_ARTIST_PHOTOS` lists the failures of one queue with their errors. `POST /v1/admin/queue-failures/retry` tries them again, with the `kind` and either up to 100 `ids` or `"all": true`. Failed covers are pending items, so they are also on the pending list. See ADR 18.
+
 ## Test data
 
 This adds 28 real releases, users, reviews and lists to an empty database. Every user gets the password in `SEED_PASSWORD`. The users are `admin`, `avery`, `blake`, `casey`, `drew` and `robin`, who is disabled.

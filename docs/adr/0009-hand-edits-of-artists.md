@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, 2026-12-27. Changed 2026-12-28: the owner chose to let admins hand a field back to lookups.
+Accepted, 2026-12-27. Changed 2026-12-28: the owner chose to let admins hand a field back to lookups. Changed 2026-12-30: a lookup that gets a permanent answer stops, see ADR 18.
 
 ## Context
 
@@ -17,5 +17,6 @@ An admin can edit a release by hand, and only an update that an admin applies ov
 
 ## Consequences
 
+- A reset or a photo set by hand also clears the failure it replaces.
 - After a reset the looked-up value appears only once `music-metadata` has answered. Only artists credited on a release are looked up.
 - An artist's name on a release is part of that release's credits, so editing the artist does not change it.

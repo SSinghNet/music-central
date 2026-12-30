@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, 2026-12-29. Changes the decision in ADR 6 to store one copy of each image, for covers only.
+Accepted, 2026-12-29. Changes the decision in ADR 6 to store one copy of each image, for covers only. Changed 2026-12-30: a cover that cannot be made smaller is kept as a failure, see ADR 18.
 
 ## Context
 
@@ -15,7 +15,7 @@ On 2026-12-29 the 25 covers of one page of releases were 9.5 MB in total, shown 
 - Releases and lists return the address of the small copy next to the full one. Without a small copy, it is the address of the full one.
 - Both copies are deleted together.
 - Covers stored before this get their small copy from the image loop, one at a time and after new covers. It is made from our own stored copy, not from outside sources. Covers still to do have a due time in the database, so a restart continues where it stopped.
-- If storage does not answer, this work waits a minute, and the cover that failed is tried again after 15 minutes. A cover whose stored file is missing or unusable is logged and not tried again.
+- If storage does not answer, this work waits a minute, and the cover that failed is tried again after 15 minutes. A cover whose stored file is missing or unusable is listed as a failure and tried again only when an admin asks.
 - Unused memory is given back before and after reading an image of over 5 million pixels. With 25-megapixel images added during the work on old covers, `music-central` went past its 768 MB limit in some test runs and was stopped. With this it stayed under 670 MB.
 - Artist photos and profile pictures still have one copy.
 

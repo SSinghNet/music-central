@@ -12,20 +12,6 @@ import (
 	"github.com/google/uuid"
 )
 
-const artistImageHandled = `-- name: ArtistImageHandled :exec
-UPDATE artists SET image_due_at = NULL WHERE id = $1 AND image_source_url = $2
-`
-
-type ArtistImageHandledParams struct {
-	ID             uuid.UUID
-	ImageSourceUrl string
-}
-
-func (q *Queries) ArtistImageHandled(ctx context.Context, arg ArtistImageHandledParams) error {
-	_, err := q.db.Exec(ctx, artistImageHandled, arg.ID, arg.ImageSourceUrl)
-	return err
-}
-
 const claimArtistWithoutImage = `-- name: ClaimArtistWithoutImage :one
 UPDATE artists
 SET image_due_at = now() + make_interval(secs => $1)
@@ -37,19 +23,29 @@ WHERE id = (
     LIMIT 1
     FOR UPDATE SKIP LOCKED
 )
-RETURNING id, name, image_source_url
+RETURNING id, musicbrainz_id, name, image_source_url, image_due_at, image_address_stale
 `
 
 type ClaimArtistWithoutImageRow struct {
-	ID             uuid.UUID
-	Name           string
-	ImageSourceUrl string
+	ID                uuid.UUID
+	MusicbrainzID     uuid.UUID
+	Name              string
+	ImageSourceUrl    string
+	ImageDueAt        *time.Time
+	ImageAddressStale bool
 }
 
 func (q *Queries) ClaimArtistWithoutImage(ctx context.Context, leaseSeconds float64) (ClaimArtistWithoutImageRow, error) {
 	row := q.db.QueryRow(ctx, claimArtistWithoutImage, leaseSeconds)
 	var i ClaimArtistWithoutImageRow
-	err := row.Scan(&i.ID, &i.Name, &i.ImageSourceUrl)
+	err := row.Scan(
+		&i.ID,
+		&i.MusicbrainzID,
+		&i.Name,
+		&i.ImageSourceUrl,
+		&i.ImageDueAt,
+		&i.ImageAddressStale,
+	)
 	return i, err
 }
 
@@ -64,19 +60,25 @@ WHERE id = (
     LIMIT 1
     FOR UPDATE SKIP LOCKED
 )
-RETURNING id, release_id, object_key
+RETURNING id, release_id, object_key, small_due_at
 `
 
 type ClaimCoverWithoutSmallRow struct {
-	ID        uuid.UUID
-	ReleaseID uuid.UUID
-	ObjectKey string
+	ID         uuid.UUID
+	ReleaseID  uuid.UUID
+	ObjectKey  string
+	SmallDueAt *time.Time
 }
 
 func (q *Queries) ClaimCoverWithoutSmall(ctx context.Context, leaseSeconds float64) (ClaimCoverWithoutSmallRow, error) {
 	row := q.db.QueryRow(ctx, claimCoverWithoutSmall, leaseSeconds)
 	var i ClaimCoverWithoutSmallRow
-	err := row.Scan(&i.ID, &i.ReleaseID, &i.ObjectKey)
+	err := row.Scan(
+		&i.ID,
+		&i.ReleaseID,
+		&i.ObjectKey,
+		&i.SmallDueAt,
+	)
 	return i, err
 }
 
@@ -431,11 +433,45 @@ func (q *Queries) PutUnusedImage(ctx context.Context, arg PutUnusedImageParams) 
 	return err
 }
 
+const refreshArtistImageSource = `-- name: RefreshArtistImageSource :execrows
+UPDATE artists
+SET image_source_url = $1, image_author = $2, image_license = $3,
+    image_license_url = $4, image_page_url = $5,
+    image_due_at = CASE WHEN $1::text = '' THEN NULL ELSE image_due_at END, image_address_stale = false
+WHERE id = $6 AND image_due_at = $7 AND image_key = '' AND NOT ('image' = ANY(edited_fields))
+`
+
+type RefreshArtistImageSourceParams struct {
+	ImageSourceUrl  string
+	ImageAuthor     string
+	ImageLicense    string
+	ImageLicenseUrl string
+	ImagePageUrl    string
+	ID              uuid.UUID
+	ClaimedUntil    *time.Time
+}
+
+func (q *Queries) RefreshArtistImageSource(ctx context.Context, arg RefreshArtistImageSourceParams) (int64, error) {
+	result, err := q.db.Exec(ctx, refreshArtistImageSource,
+		arg.ImageSourceUrl,
+		arg.ImageAuthor,
+		arg.ImageLicense,
+		arg.ImageLicenseUrl,
+		arg.ImagePageUrl,
+		arg.ID,
+		arg.ClaimedUntil,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const replaceArtistImageSource = `-- name: ReplaceArtistImageSource :exec
 UPDATE artists
 SET image_key = '', image_source_url = $1, image_author = $2, image_license = $3,
     image_license_url = $4, image_page_url = $5,
-    image_due_at = CASE WHEN $1::text = '' THEN NULL ELSE now() END
+    image_due_at = CASE WHEN $1::text = '' THEN NULL ELSE now() END, image_address_stale = false
 WHERE id = $6
 `
 
