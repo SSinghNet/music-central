@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	centralv1 "github.com/SSinghNet/music-contracts/gen/go/music/central/v1"
 	metadatav1 "github.com/SSinghNet/music-contracts/gen/go/music/metadata/v1"
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/types/known/durationpb"
@@ -48,6 +49,22 @@ func SaveAlbum(ctx context.Context, q *db.Queries, release *metadatav1.Release, 
 		return uuid.Nil, err
 	}
 	return id, saveMedia(ctx, q, id, release.GetEdition().GetMedia())
+}
+
+func SavedRelease(ctx context.Context, q *db.Queries, reference *centralv1.MusicBrainzReference) (uuid.UUID, error) {
+	if reference.GetRecordingId() != "" {
+		recordingID, err := uuid.Parse(reference.GetRecordingId())
+		if err != nil {
+			return uuid.Nil, err
+		}
+		return q.TrackReleaseID(ctx, &recordingID)
+	}
+	groupID, groupErr := uuid.Parse(reference.GetReleaseGroupId())
+	editionID, editionErr := optionalID(reference.GetEditionId())
+	if err := errors.Join(groupErr, editionErr); err != nil {
+		return uuid.Nil, err
+	}
+	return q.AlbumID(ctx, db.AlbumIDParams{ReleaseGroupID: groupID, EditionID: editionID})
 }
 
 func albumRow(release *metadatav1.Release, requested Edition) (db.InsertAlbumParams, error) {

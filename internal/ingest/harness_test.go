@@ -55,6 +55,7 @@ type fakeMetadata struct {
 	labelErr   error
 	matches    []*metadatav1.MatchReleaseRequest
 	releases   []*metadatav1.GetReleaseRequest
+	tracks     int
 	artists    []string
 	labelIDs   []string
 	priorities map[string][]string
@@ -80,6 +81,12 @@ func (f *fakeMetadata) matchCount() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return len(f.matches)
+}
+
+func (f *fakeMetadata) fetchCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return len(f.releases) + f.tracks
 }
 
 func (f *fakeMetadata) MatchRelease(ctx context.Context, req *metadatav1.MatchReleaseRequest, _ ...grpc.CallOption) (*metadatav1.MatchReleaseResponse, error) {
@@ -144,6 +151,7 @@ func (f *fakeMetadata) GetLabel(ctx context.Context, req *metadatav1.GetLabelReq
 func (f *fakeMetadata) GetTrack(ctx context.Context, req *metadatav1.GetTrackRequest, _ ...grpc.CallOption) (*metadatav1.GetTrackResponse, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.tracks++
 	f.notePriority(ctx, "track")
 	return &metadatav1.GetTrackResponse{Recording: &metadatav1.Recording{
 		Id: req.GetId(), Title: "Song", ArtistCredits: []*metadatav1.ArtistCredit{{ArtistId: artistID, Name: "Credited Name"}},
