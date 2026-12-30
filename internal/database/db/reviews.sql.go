@@ -88,6 +88,76 @@ func (q *Queries) ListReleaseReviews(ctx context.Context, arg ListReleaseReviews
 	return items, nil
 }
 
+const listReviews = `-- name: ListReviews :many
+WITH people AS MATERIALIZED (
+    SELECT users.id, search_text(users.username || ' ' || users.display_name) AS names
+    FROM users
+    WHERE cardinality($1::text[]) > 0
+), matching AS (
+    SELECT reviews.id, reviews.created_at
+    FROM reviews
+    WHERE cardinality($1::text[]) = 0
+    UNION ALL
+    SELECT reviews.id, reviews.created_at
+    FROM reviews
+    JOIN people ON people.id = reviews.user_id
+    JOIN releases ON releases.id = reviews.release_id
+    WHERE cardinality($1::text[]) > 0
+      AND (releases.title_search || ' ' || people.names || ' '
+           || coalesce((SELECT string_agg(release_artists.name_search, ' ') FROM release_artists WHERE release_artists.release_id = releases.id), ''))
+          LIKE ALL($1::text[])
+), page AS (
+    SELECT matching.id, matching.created_at, (SELECT count(*) FROM matching AS counted)::integer AS total
+    FROM matching
+    ORDER BY matching.created_at DESC, matching.id DESC
+    LIMIT $2 OFFSET $3
+)
+SELECT reviews.id, reviews.user_id, reviews.release_id, reviews.score, reviews.text_markdown, reviews.created_at, reviews.updated_at, page.total
+FROM page
+JOIN reviews ON reviews.id = page.id
+ORDER BY page.created_at DESC, page.id DESC
+`
+
+type ListReviewsParams struct {
+	Patterns  []string
+	RowLimit  int32
+	RowOffset int32
+}
+
+type ListReviewsRow struct {
+	Review Review
+	Total  int32
+}
+
+func (q *Queries) ListReviews(ctx context.Context, arg ListReviewsParams) ([]ListReviewsRow, error) {
+	rows, err := q.db.Query(ctx, listReviews, arg.Patterns, arg.RowLimit, arg.RowOffset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListReviewsRow
+	for rows.Next() {
+		var i ListReviewsRow
+		if err := rows.Scan(
+			&i.Review.ID,
+			&i.Review.UserID,
+			&i.Review.ReleaseID,
+			&i.Review.Score,
+			&i.Review.TextMarkdown,
+			&i.Review.CreatedAt,
+			&i.Review.UpdatedAt,
+			&i.Total,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUserReviews = `-- name: ListUserReviews :many
 SELECT reviews.id, reviews.user_id, reviews.release_id, reviews.score, reviews.text_markdown, reviews.created_at, reviews.updated_at, (count(*) OVER ())::integer AS total
 FROM reviews

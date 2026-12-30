@@ -110,6 +110,8 @@ func TestPagingVisitsEveryRowOnce(t *testing.T) {
 		{"/v1/users/" + avery + "/lists", "lists", "id", 2},
 		{"/v1/lists/" + api.List("radiohead") + "/items", "items", "id", 4},
 		{"/v1/admin/users", "users", "profile.id", 6},
+		{"/v1/admin/reviews", "reviews", "id", 0},
+		{"/v1/admin/reviews?q=radiohead", "reviews", "id", 0},
 	} {
 		t.Run(endpoint.path, func(t *testing.T) {
 			api := api.in(t)

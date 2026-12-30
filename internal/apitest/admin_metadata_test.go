@@ -9,6 +9,7 @@ import (
 	metadatav1 "github.com/SSinghNet/music-contracts/gen/go/music/metadata/v1"
 	"google.golang.org/genproto/googleapis/type/date"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/protobuf/proto"
 )
 
 func (a *adminAPI) diff(release string) map[string][2]any {
@@ -62,6 +63,47 @@ func TestAdminSearchesMetadata(t *testing.T) {
 		if (code == codes.InvalidArgument) != strings.Contains(got.Raw, "the upstream message") {
 			t.Errorf("%v = %s", code, got.Raw)
 		}
+	}
+}
+
+func TestAdminSearchesMetadataByType(t *testing.T) {
+	a := startAdmin(t, nil)
+	a.metadata.found = &metadatav1.SearchResponse{Tracks: []*metadatav1.ReleaseMatch{{
+		RecordingId: adminNewRecording,
+		Release: &metadatav1.ReleaseSummary{
+			Id: adminNewGroup, Title: "New Song", PrimaryType: metadatav1.ReleaseType_RELEASE_TYPE_ALBUM, ArtistCredits: []*metadatav1.ArtistCredit{{ArtistId: adminNewArtist, Name: "New Artist"}},
+		},
+	}}}
+	release := metadatav1.EntityType_ENTITY_TYPE_RELEASE
+	for wanted, want := range map[string]*metadatav1.SearchRequest{
+		"":            {},
+		"UNSPECIFIED": {},
+		"ALBUM":       {Types: []metadatav1.EntityType{release}, ReleaseTypes: []metadatav1.ReleaseType{metadatav1.ReleaseType_RELEASE_TYPE_ALBUM}},
+		"EP":          {Types: []metadatav1.EntityType{release}, ReleaseTypes: []metadatav1.ReleaseType{metadatav1.ReleaseType_RELEASE_TYPE_EP}},
+		"SINGLE":      {Types: []metadatav1.EntityType{release}, ReleaseTypes: []metadatav1.ReleaseType{metadatav1.ReleaseType_RELEASE_TYPE_SINGLE}},
+		"TRACK":       {Types: []metadatav1.EntityType{metadatav1.EntityType_ENTITY_TYPE_TRACK}},
+		"ARTIST":      {Types: []metadatav1.EntityType{metadatav1.EntityType_ENTITY_TYPE_ARTIST}},
+	} {
+		path := "metadata/search?q=new&page_size=5"
+		if wanted != "" {
+			path += "&type=METADATA_SEARCH_TYPE_" + wanted
+		}
+		a.do(200, "GET", path, nil)
+		want.Query, want.PageSize = "new", 5
+		if !proto.Equal(a.metadata.searched, want) {
+			t.Errorf("%q: sent = %v, want %v", wanted, a.metadata.searched, want)
+		}
+	}
+	a.do(400, "GET", "metadata/search?q=new&type=99", nil)
+	a.do(400, "GET", "metadata/search?q=new&type=METADATA_SEARCH_TYPE_LABEL", nil)
+
+	track := a.do(200, "GET", "metadata/search?q=new&type=METADATA_SEARCH_TYPE_TRACK", nil)
+	if track.Text("releases.0.type") != "RELEASE_TYPE_TRACK" || track.Text("releases.0.title") != "New Song" || track.Text("releases.0.artist_credits.0.name") != "New Artist" {
+		t.Errorf("track = %s", track.Raw)
+	}
+	added := a.do(200, "POST", "releases", map[string]any{"musicbrainz": track.Get("releases.0.musicbrainz")})
+	if added.Text("release.title") != "New Song" || added.Text("release.type") != "RELEASE_TYPE_TRACK" {
+		t.Errorf("added = %s", added.Raw)
 	}
 }
 
