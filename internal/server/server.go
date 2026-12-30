@@ -14,7 +14,6 @@ import (
 	pb "github.com/SSinghNet/music-contracts/gen/go/music/central/v1"
 	metadatav1 "github.com/SSinghNet/music-contracts/gen/go/music/metadata/v1"
 	"github.com/grpc-ecosystem/grpc-gateway/v2/runtime"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
@@ -27,6 +26,7 @@ import (
 	"github.com/SSinghNet/music-central/internal/admin"
 	"github.com/SSinghNet/music-central/internal/auth"
 	"github.com/SSinghNet/music-central/internal/catalog"
+	"github.com/SSinghNet/music-central/internal/database"
 	"github.com/SSinghNet/music-central/internal/database/db"
 	"github.com/SSinghNet/music-central/internal/images"
 	"github.com/SSinghNet/music-central/internal/library"
@@ -46,7 +46,7 @@ const (
 )
 
 type Dependencies struct {
-	Pool      *pgxpool.Pool
+	Pool      *database.Pool
 	Signer    *auth.Signer
 	Metadata  metadatav1.MetadataServiceClient
 	Completer admin.Completer
@@ -144,7 +144,7 @@ func rejectInvalidUTF8(next runtime.HandlerFunc) runtime.HandlerFunc {
 
 type healthServer struct {
 	grpc_health_v1.UnimplementedHealthServer
-	pool *pgxpool.Pool
+	pool *database.Pool
 }
 
 func (h *healthServer) Check(ctx context.Context, _ *grpc_health_v1.HealthCheckRequest) (*grpc_health_v1.HealthCheckResponse, error) {

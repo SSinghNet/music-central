@@ -12,7 +12,6 @@ import (
 
 	metadatav1 "github.com/SSinghNet/music-contracts/gen/go/music/metadata/v1"
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/genproto/googleapis/type/date"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -173,7 +172,7 @@ func (f *fakeMetadata) GetArtist(ctx context.Context, req *metadatav1.GetArtistR
 type harness struct {
 	*Worker
 	t        *testing.T
-	pool     *pgxpool.Pool
+	pool     *database.Pool
 	metadata *fakeMetadata
 	reviewer uuid.UUID
 }

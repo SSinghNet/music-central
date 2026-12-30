@@ -6,7 +6,6 @@ import (
 
 	pb "github.com/SSinghNet/music-contracts/gen/go/music/central/v1"
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -52,7 +51,7 @@ func CreateUser(ctx context.Context, q *db.Queries, user NewUser) (uuid.UUID, er
 	return id, err
 }
 
-func EnsureAdmin(ctx context.Context, pool *pgxpool.Pool, username, password string) (bool, error) {
+func EnsureAdmin(ctx context.Context, pool *database.Pool, username, password string) (bool, error) {
 	created := false
 	err := database.InTransaction(ctx, pool, func(q *db.Queries) error {
 		if err := q.LockUsers(ctx); err != nil {
@@ -77,7 +76,7 @@ type UserChange struct {
 	Disabled    *bool
 }
 
-func UpdateUser(ctx context.Context, pool *pgxpool.Pool, id uuid.UUID, change UserChange) error {
+func UpdateUser(ctx context.Context, pool *database.Pool, id uuid.UUID, change UserChange) error {
 	var err error
 	if change.Username != nil {
 		if *change.Username, err = checkUsername(*change.Username); err != nil {

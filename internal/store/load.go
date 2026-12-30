@@ -87,11 +87,13 @@ func (v View) Release(ctx context.Context, q *db.Queries, id uuid.UUID) (*centra
 	for _, link := range links {
 		release.Links = append(release.Links, &centralv1.Link{Type: link.Type, Url: link.Url})
 	}
-	tags, err := releaseTags(ctx, q, []uuid.UUID{id})
+	tags, err := q.OneReleaseTags(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	release.Tags = tags[id]
+	for _, tag := range tags {
+		release.Tags = append(release.Tags, &centralv1.ReleaseTag{Id: tag.ID.String(), Name: tag.Name, Source: TagSource(tag.Source)})
+	}
 	if release.RecordLabels, err = releaseRecordLabels(ctx, q, id); err != nil {
 		return nil, err
 	}

@@ -68,6 +68,40 @@ func (q *Queries) ListTagIDs(ctx context.Context, arg ListTagIDsParams) ([]ListT
 	return items, nil
 }
 
+const oneReleaseTags = `-- name: OneReleaseTags :many
+SELECT tags.id, tags.name, release_tags.source
+FROM release_tags
+JOIN tags ON tags.id = release_tags.tag_id
+WHERE release_tags.release_id = $1
+ORDER BY lower(tags.name)
+`
+
+type OneReleaseTagsRow struct {
+	ID     uuid.UUID
+	Name   string
+	Source string
+}
+
+func (q *Queries) OneReleaseTags(ctx context.Context, releaseID uuid.UUID) ([]OneReleaseTagsRow, error) {
+	rows, err := q.db.Query(ctx, oneReleaseTags, releaseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OneReleaseTagsRow
+	for rows.Next() {
+		var i OneReleaseTagsRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.Source); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const releaseTags = `-- name: ReleaseTags :many
 SELECT release_tags.release_id, tags.id, tags.name, release_tags.source
 FROM release_tags

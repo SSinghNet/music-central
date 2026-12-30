@@ -10,7 +10,6 @@ import (
 
 	metadatav1 "github.com/SSinghNet/music-contracts/gen/go/music/metadata/v1"
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/protobuf/encoding/protojson"
 
 	"github.com/SSinghNet/music-central/internal/account"
@@ -128,7 +127,7 @@ var newMusic = []struct {
 	{"blonde", "NPR", "2026-12-20T12:00:00Z", ""},
 }
 
-func Load(ctx context.Context, pool *pgxpool.Pool, password string) (*Data, error) {
+func Load(ctx context.Context, pool *database.Pool, password string) (*Data, error) {
 	data := &Data{Releases: map[string]uuid.UUID{}, Users: map[string]uuid.UUID{}, Lists: map[string]uuid.UUID{}}
 	return data, database.InTransaction(ctx, pool, func(q *db.Queries) error {
 		exists, err := q.AnyReleaseExists(ctx)

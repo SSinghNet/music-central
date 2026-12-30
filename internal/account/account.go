@@ -10,7 +10,6 @@ import (
 	pb "github.com/SSinghNet/music-contracts/gen/go/music/central/v1"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -38,7 +37,7 @@ var (
 
 type Service struct {
 	pb.UnimplementedAccountServiceServer
-	pool    *pgxpool.Pool
+	pool    *database.Pool
 	queries *db.Queries
 	signer  *auth.Signer
 	view    store.View
@@ -48,7 +47,7 @@ type Service struct {
 	trustedProxies  int
 }
 
-func NewService(pool *pgxpool.Pool, signer *auth.Signer, view store.View, library *images.Library, insecureCookies bool, trustedProxies int) *Service {
+func NewService(pool *database.Pool, signer *auth.Signer, view store.View, library *images.Library, insecureCookies bool, trustedProxies int) *Service {
 	return &Service{pool: pool, queries: db.New(pool), signer: signer, view: view, images: library, insecureCookies: insecureCookies, trustedProxies: trustedProxies}
 }
 

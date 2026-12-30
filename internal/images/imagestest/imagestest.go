@@ -15,14 +15,14 @@ import (
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/SSinghNet/music-central/internal/database"
 	"github.com/SSinghNet/music-central/internal/images"
 )
 
 const endpointVariable = "TEST_S3_ENDPOINT"
 
-func Open(t testing.TB, pool *pgxpool.Pool) (library *images.Library, publicURL string) {
+func Open(t testing.TB, pool *database.Pool) (library *images.Library, publicURL string) {
 	t.Helper()
 	endpoint := os.Getenv(endpointVariable)
 	if endpoint == "" {

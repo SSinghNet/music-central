@@ -21,7 +21,7 @@ This repo is public. Never commit passwords, keys or tokens.
 - `internal/auth`: passwords, tokens and access rules, which come from the contract
 - `internal/apitest`: runs the whole API over HTTP against a copy of the test data
 
-Put SQL only in the query files. Then run `sqlc generate`.
+Put SQL only in the query files. Then run `sqlc generate`. Add a query to `internal/database/lookups.go` only if it finds rows by ID. See ADR 19.
 
 ## Commands
 

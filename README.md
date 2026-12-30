@@ -22,7 +22,7 @@ A signed-in user gets 10 tries at the current password in 15 minutes when changi
 
 | Variable | Purpose |
 | --- | --- |
-| `DATABASE_URL` | Postgres. Required. Up to 16 connections are used, or one per CPU core if that is more. `pool_max_conns` in the address changes that |
+| `DATABASE_URL` | Postgres. Required. Up to 16 connections are used, or one per CPU core if that is more. `pool_max_conns` in the address changes that. Half of them are for lookups by ID, see ADR 19 |
 | `JWT_SECRET` | Signs access tokens. Required, at least 32 characters. The default in `docker-compose.yml` is public, so it is refused unless `INSECURE_COOKIES` is `true` |
 | `INSECURE_COOKIES` | `true` leaves `Secure` out of the refresh token cookie. For local use over plain HTTP |
 | `WEB_ORIGIN` | The address of the web app, such as `https://music.example.com`, if it is not served from the same address as the API. Only this one may call the API from a browser. Both must share a parent domain, or the browser does not send the sign-in cookie |

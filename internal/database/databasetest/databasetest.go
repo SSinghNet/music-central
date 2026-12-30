@@ -9,7 +9,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/SSinghNet/music-central/internal/database"
 )
@@ -51,7 +50,7 @@ func Create(ctx context.Context, server, template string) (address string, drop 
 	}, nil
 }
 
-func Open(t testing.TB, template string) *pgxpool.Pool {
+func Open(t testing.TB, template string) *database.Pool {
 	t.Helper()
 	address, drop, err := Create(t.Context(), URL(t), template)
 	if err != nil {

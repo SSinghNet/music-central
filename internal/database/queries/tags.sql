@@ -31,3 +31,10 @@ FROM release_tags
 JOIN tags ON tags.id = release_tags.tag_id
 WHERE release_tags.release_id = ANY(@release_ids::uuid[])
 ORDER BY release_tags.release_id, lower(tags.name);
+
+-- name: OneReleaseTags :many
+SELECT tags.id, tags.name, release_tags.source
+FROM release_tags
+JOIN tags ON tags.id = release_tags.tag_id
+WHERE release_tags.release_id = @release_id
+ORDER BY lower(tags.name);

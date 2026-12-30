@@ -9,9 +9,9 @@ import (
 	"time"
 
 	metadatav1 "github.com/SSinghNet/music-contracts/gen/go/music/metadata/v1"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/twmb/franz-go/pkg/kgo"
 
+	"github.com/SSinghNet/music-central/internal/database"
 	"github.com/SSinghNet/music-central/internal/database/db"
 	"github.com/SSinghNet/music-central/internal/resolve"
 )
@@ -42,7 +42,7 @@ var DefaultTiming = Timing{
 }
 
 type Worker struct {
-	pool      *pgxpool.Pool
+	pool      *database.Pool
 	queries   *db.Queries
 	metadata  metadatav1.MetadataServiceClient
 	resolver  *resolve.Resolver
@@ -50,7 +50,7 @@ type Worker struct {
 	timing    Timing
 }
 
-func NewWorker(pool *pgxpool.Pool, metadata metadatav1.MetadataServiceClient, completer Completer, timing Timing) *Worker {
+func NewWorker(pool *database.Pool, metadata metadatav1.MetadataServiceClient, completer Completer, timing Timing) *Worker {
 	return &Worker{pool: pool, queries: db.New(pool), metadata: metadata, resolver: resolve.New(metadata), completer: completer, timing: timing}
 }
 
