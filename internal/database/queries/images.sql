@@ -121,7 +121,7 @@ WHERE id = (
     LIMIT 1
     FOR UPDATE SKIP LOCKED
 )
-RETURNING id, release_id, object_key;
+RETURNING id, release_id, object_key, small_due_at;
 
 -- name: SetSmallCover :execrows
 UPDATE covers SET small_key = @small_key::text, small_due_at = NULL WHERE id = @id AND small_due_at IS NOT NULL;
@@ -150,13 +150,10 @@ WHERE id = (
     LIMIT 1
     FOR UPDATE SKIP LOCKED
 )
-RETURNING id, name, image_source_url;
+RETURNING id, name, image_source_url, image_due_at;
 
 -- name: SetArtistImage :execrows
 UPDATE artists SET image_key = @image_key, image_due_at = NULL WHERE id = @id AND image_source_url = @image_source_url AND image_key = '';
-
--- name: ArtistImageHandled :exec
-UPDATE artists SET image_due_at = NULL WHERE id = @id AND image_source_url = @image_source_url;
 
 -- name: SetPicture :one
 UPDATE users

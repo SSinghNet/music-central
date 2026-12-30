@@ -7,6 +7,7 @@ package db
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -42,19 +43,25 @@ WHERE id = (
     LIMIT 1
     FOR UPDATE SKIP LOCKED
 )
-RETURNING id, musicbrainz_id, name
+RETURNING id, musicbrainz_id, name, details_due_at
 `
 
 type ClaimRecordLabelWithoutDetailsRow struct {
 	ID            uuid.UUID
 	MusicbrainzID *uuid.UUID
 	Name          string
+	DetailsDueAt  *time.Time
 }
 
 func (q *Queries) ClaimRecordLabelWithoutDetails(ctx context.Context, leaseSeconds float64) (ClaimRecordLabelWithoutDetailsRow, error) {
 	row := q.db.QueryRow(ctx, claimRecordLabelWithoutDetails, leaseSeconds)
 	var i ClaimRecordLabelWithoutDetailsRow
-	err := row.Scan(&i.ID, &i.MusicbrainzID, &i.Name)
+	err := row.Scan(
+		&i.ID,
+		&i.MusicbrainzID,
+		&i.Name,
+		&i.DetailsDueAt,
+	)
 	return i, err
 }
 
@@ -69,14 +76,15 @@ WHERE id = (
     LIMIT 1
     FOR UPDATE SKIP LOCKED
 )
-RETURNING id, title, release_group_id, edition_id
+RETURNING id, title, release_group_id, edition_id, record_labels_due_at
 `
 
 type ClaimReleaseWithoutRecordLabelsRow struct {
-	ID             uuid.UUID
-	Title          string
-	ReleaseGroupID uuid.UUID
-	EditionID      *uuid.UUID
+	ID                uuid.UUID
+	Title             string
+	ReleaseGroupID    uuid.UUID
+	EditionID         *uuid.UUID
+	RecordLabelsDueAt *time.Time
 }
 
 func (q *Queries) ClaimReleaseWithoutRecordLabels(ctx context.Context, leaseSeconds float64) (ClaimReleaseWithoutRecordLabelsRow, error) {
@@ -87,6 +95,7 @@ func (q *Queries) ClaimReleaseWithoutRecordLabels(ctx context.Context, leaseSeco
 		&i.Title,
 		&i.ReleaseGroupID,
 		&i.EditionID,
+		&i.RecordLabelsDueAt,
 	)
 	return i, err
 }

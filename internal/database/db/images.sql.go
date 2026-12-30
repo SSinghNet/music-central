@@ -12,20 +12,6 @@ import (
 	"github.com/google/uuid"
 )
 
-const artistImageHandled = `-- name: ArtistImageHandled :exec
-UPDATE artists SET image_due_at = NULL WHERE id = $1 AND image_source_url = $2
-`
-
-type ArtistImageHandledParams struct {
-	ID             uuid.UUID
-	ImageSourceUrl string
-}
-
-func (q *Queries) ArtistImageHandled(ctx context.Context, arg ArtistImageHandledParams) error {
-	_, err := q.db.Exec(ctx, artistImageHandled, arg.ID, arg.ImageSourceUrl)
-	return err
-}
-
 const claimArtistWithoutImage = `-- name: ClaimArtistWithoutImage :one
 UPDATE artists
 SET image_due_at = now() + make_interval(secs => $1)
@@ -37,19 +23,25 @@ WHERE id = (
     LIMIT 1
     FOR UPDATE SKIP LOCKED
 )
-RETURNING id, name, image_source_url
+RETURNING id, name, image_source_url, image_due_at
 `
 
 type ClaimArtistWithoutImageRow struct {
 	ID             uuid.UUID
 	Name           string
 	ImageSourceUrl string
+	ImageDueAt     *time.Time
 }
 
 func (q *Queries) ClaimArtistWithoutImage(ctx context.Context, leaseSeconds float64) (ClaimArtistWithoutImageRow, error) {
 	row := q.db.QueryRow(ctx, claimArtistWithoutImage, leaseSeconds)
 	var i ClaimArtistWithoutImageRow
-	err := row.Scan(&i.ID, &i.Name, &i.ImageSourceUrl)
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.ImageSourceUrl,
+		&i.ImageDueAt,
+	)
 	return i, err
 }
 
@@ -64,19 +56,25 @@ WHERE id = (
     LIMIT 1
     FOR UPDATE SKIP LOCKED
 )
-RETURNING id, release_id, object_key
+RETURNING id, release_id, object_key, small_due_at
 `
 
 type ClaimCoverWithoutSmallRow struct {
-	ID        uuid.UUID
-	ReleaseID uuid.UUID
-	ObjectKey string
+	ID         uuid.UUID
+	ReleaseID  uuid.UUID
+	ObjectKey  string
+	SmallDueAt *time.Time
 }
 
 func (q *Queries) ClaimCoverWithoutSmall(ctx context.Context, leaseSeconds float64) (ClaimCoverWithoutSmallRow, error) {
 	row := q.db.QueryRow(ctx, claimCoverWithoutSmall, leaseSeconds)
 	var i ClaimCoverWithoutSmallRow
-	err := row.Scan(&i.ID, &i.ReleaseID, &i.ObjectKey)
+	err := row.Scan(
+		&i.ID,
+		&i.ReleaseID,
+		&i.ObjectKey,
+		&i.SmallDueAt,
+	)
 	return i, err
 }
 

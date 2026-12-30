@@ -11,6 +11,7 @@ import (
 	"github.com/SSinghNet/music-central/internal/database"
 	"github.com/SSinghNet/music-central/internal/database/db"
 	"github.com/SSinghNet/music-central/internal/images"
+	"github.com/SSinghNet/music-central/internal/queue"
 )
 
 func (s *Service) UpdateArtist(ctx context.Context, req *pb.UpdateArtistRequest) (*pb.UpdateArtistResponse, error) {
@@ -124,7 +125,10 @@ func (s *Service) changeArtistImage(ctx context.Context, change db.SetArtistImag
 				return err
 			}
 		}
-		return q.SetArtistImageByHand(ctx, change)
+		if err := q.SetArtistImageByHand(ctx, change); err != nil {
+			return err
+		}
+		return queue.Clear(ctx, q, queue.ArtistPhotos, change.ID)
 	})
 }
 

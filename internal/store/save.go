@@ -81,7 +81,21 @@ func albumRow(release *metadatav1.Release, requested Edition) (db.InsertAlbumPar
 		DescriptionSourceUrl: api.WebURLOrNone(release.GetDescription().GetSourceUrl()), DescriptionLicense: release.GetDescription().GetLicense(),
 		ListenCount: release.GetListeningStats().GetListenCount(), ListenerCount: release.GetListeningStats().GetListenerCount(),
 		MusicbrainzRating: rating, MusicbrainzVotes: release.GetRating().GetVotes(), CoverArtUrl: release.GetCoverArtUrl(),
+		MissingFields: missingFields(release),
 	}, nil
+}
+
+func missingFields(release *metadatav1.Release) []string {
+	missing := []string{}
+	for _, source := range release.GetUnavailableSources() {
+		switch source {
+		case metadatav1.Source_SOURCE_LISTENBRAINZ:
+			missing = append(missing, "listen_count", "listener_count")
+		case metadatav1.Source_SOURCE_WIKIPEDIA:
+			missing = append(missing, "description")
+		}
+	}
+	return missing
 }
 
 func SaveTrack(ctx context.Context, q *db.Queries, recording *metadatav1.Recording, releaseGroupID string) (uuid.UUID, error) {

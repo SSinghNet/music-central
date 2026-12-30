@@ -42,7 +42,7 @@ WHERE id = (
     LIMIT 1
     FOR UPDATE SKIP LOCKED
 )
-RETURNING id, title, release_group_id, edition_id;
+RETURNING id, title, release_group_id, edition_id, record_labels_due_at;
 
 -- name: LockReleaseForRecordLabels :one
 SELECT id FROM releases WHERE id = @id AND NOT record_labels_edited FOR UPDATE;
@@ -130,7 +130,7 @@ WHERE id = (
     LIMIT 1
     FOR UPDATE SKIP LOCKED
 )
-RETURNING id, musicbrainz_id, name;
+RETURNING id, musicbrainz_id, name, details_due_at;
 
 -- name: SetRecordLabelDetails :execrows
 UPDATE record_labels

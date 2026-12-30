@@ -111,11 +111,12 @@ func (q *Queries) GetRelease(ctx context.Context, id uuid.UUID) (GetReleaseRow, 
 const insertAlbum = `-- name: InsertAlbum :execrows
 INSERT INTO releases (id, release_group_id, edition_id, title, type, secondary_types, release_date, first_release_date,
                       disambiguation, edition_note, description_text, description_source_url, description_license,
-                      listen_count, listener_count, musicbrainz_rating, musicbrainz_votes, cover_art_url)
+                      listen_count, listener_count, musicbrainz_rating, musicbrainz_votes, cover_art_url, missing_fields, details_due_at)
 VALUES ($1, $2, $3, $4, $5, $6::text[],
         $7::text, $8::text,
         $9, $10, $11, $12, $13,
-        $14, $15, $16, $17, $18)
+        $14, $15, $16, $17, $18,
+        $19::text[], CASE WHEN cardinality($19::text[]) > 0 THEN now() END)
 ON CONFLICT DO NOTHING
 `
 
@@ -138,6 +139,7 @@ type InsertAlbumParams struct {
 	MusicbrainzRating    *float64
 	MusicbrainzVotes     int32
 	CoverArtUrl          string
+	MissingFields        []string
 }
 
 func (q *Queries) InsertAlbum(ctx context.Context, arg InsertAlbumParams) (int64, error) {
@@ -160,6 +162,7 @@ func (q *Queries) InsertAlbum(ctx context.Context, arg InsertAlbumParams) (int64
 		arg.MusicbrainzRating,
 		arg.MusicbrainzVotes,
 		arg.CoverArtUrl,
+		arg.MissingFields,
 	)
 	if err != nil {
 		return 0, err

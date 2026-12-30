@@ -94,7 +94,7 @@ WHERE id = (
     LIMIT 1
     FOR UPDATE SKIP LOCKED
 )
-RETURNING id, musicbrainz_id, name;
+RETURNING id, musicbrainz_id, name, details_due_at;
 
 -- name: SetArtistDetails :exec
 UPDATE artists

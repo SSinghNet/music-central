@@ -27,7 +27,7 @@ func TestBackgroundQueuesShowWhatIsDoneAndWaiting(t *testing.T) {
 		return queue
 	}
 
-	equal(t, "queues", len(api.backgroundQueues()), 6)
+	equal(t, "queues", len(api.backgroundQueues()), 7)
 	databasetest.SetLabelLookups(t, api.Pool, "NULL")
 	equal(t, "next try when all is done", expect("finished", "RELEASE_LABELS", releases, 0, 0).Get("next_retry_at"), nil)
 

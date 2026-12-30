@@ -13,6 +13,7 @@ import (
 
 	"github.com/SSinghNet/music-central/internal/api"
 	"github.com/SSinghNet/music-central/internal/database/db"
+	"github.com/SSinghNet/music-central/internal/queue"
 )
 
 const (
@@ -95,7 +96,10 @@ func putRecordLabels(ctx context.Context, q *db.Queries, releaseID uuid.UUID, id
 			return err
 		}
 	}
-	return q.RecordLabelsHandled(ctx, db.RecordLabelsHandledParams{ID: releaseID, Edited: edited})
+	if err := q.RecordLabelsHandled(ctx, db.RecordLabelsHandledParams{ID: releaseID, Edited: edited}); err != nil {
+		return err
+	}
+	return queue.Clear(ctx, q, queue.ReleaseLabels, releaseID)
 }
 
 func releaseRecordLabels(ctx context.Context, q *db.Queries, id uuid.UUID) ([]*centralv1.ReleaseRecordLabel, error) {
@@ -171,6 +175,9 @@ func MergeRecordLabels(ctx context.Context, q *db.Queries, from, to uuid.UUID) e
 	if err := q.PointRecordLabelsTo(ctx, db.PointRecordLabelsToParams{FromID: from, ToID: &to}); err != nil {
 		return err
 	}
+	if err := queue.Clear(ctx, q, queue.LabelDetails, from); err != nil {
+		return err
+	}
 	if source.MusicbrainzID == nil || target.MusicbrainzID != nil {
 		return nil
 	}
@@ -192,6 +199,9 @@ func SaveRecordLabelDetails(ctx context.Context, q *db.Queries, id, musicBrainzI
 		Complete: !slices.Contains(label.GetUnavailableSources(), metadatav1.Source_SOURCE_WIKIPEDIA),
 	})
 	if err != nil || saved == 0 {
+		return err
+	}
+	if err := queue.Clear(ctx, q, queue.LabelDetails, id); err != nil {
 		return err
 	}
 	if err := q.DeleteRecordLabelLinks(ctx, id); err != nil {

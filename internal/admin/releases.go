@@ -58,6 +58,11 @@ func (s *Service) UpdateRelease(ctx context.Context, req *pb.UpdateReleaseReques
 		if err := q.UpdateReleaseFields(ctx, change); err != nil {
 			return err
 		}
+		if req.Description != nil {
+			if err := store.FieldsNoLongerMissing(ctx, q, id, []string{"description"}); err != nil {
+				return err
+			}
+		}
 		if req.ArtistCredits != nil {
 			if err := store.ReplaceCredits(ctx, q, id, credits); err != nil {
 				return err

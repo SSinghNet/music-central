@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -47,6 +48,7 @@ type fakeMetadata struct {
 	artistURL  string
 	fetchErr   error
 	labels     []*metadatav1.Label
+	gaps       []metadatav1.Source
 	fetching   func()
 	label      *metadatav1.LabelDetails
 	labelErr   error
@@ -112,10 +114,18 @@ func (f *fakeMetadata) GetRelease(ctx context.Context, req *metadatav1.GetReleas
 	if req.GetEditionId() != "" {
 		edition.Id, edition.Title = req.GetEditionId(), "Album (Deluxe)"
 	}
-	return &metadatav1.GetReleaseResponse{Release: &metadatav1.Release{
+	release := &metadatav1.Release{
 		Id: req.GetId(), Title: "Album", PrimaryType: metadatav1.ReleaseType_RELEASE_TYPE_ALBUM, Edition: edition,
 		ArtistCredits: []*metadatav1.ArtistCredit{{ArtistId: artistID, Name: "Credited Name"}}, Genres: []*metadatav1.Genre{{Name: "rock"}},
-	}}, nil
+		UnavailableSources: f.gaps,
+	}
+	if !slices.Contains(f.gaps, metadatav1.Source_SOURCE_WIKIPEDIA) {
+		release.Description = &metadatav1.SourcedText{Text: "An album.", SourceUrl: "https://example.com/album", License: "CC BY-SA 4.0"}
+	}
+	if !slices.Contains(f.gaps, metadatav1.Source_SOURCE_LISTENBRAINZ) {
+		release.ListeningStats = &metadatav1.ListeningStats{ListenCount: 50, ListenerCount: 5}
+	}
+	return &metadatav1.GetReleaseResponse{Release: release}, nil
 }
 
 func (f *fakeMetadata) GetLabel(ctx context.Context, req *metadatav1.GetLabelRequest, _ ...grpc.CallOption) (*metadatav1.GetLabelResponse, error) {

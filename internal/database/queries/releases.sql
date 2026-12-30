@@ -88,11 +88,12 @@ ORDER BY medium_position, track_position, position;
 -- name: InsertAlbum :execrows
 INSERT INTO releases (id, release_group_id, edition_id, title, type, secondary_types, release_date, first_release_date,
                       disambiguation, edition_note, description_text, description_source_url, description_license,
-                      listen_count, listener_count, musicbrainz_rating, musicbrainz_votes, cover_art_url)
+                      listen_count, listener_count, musicbrainz_rating, musicbrainz_votes, cover_art_url, missing_fields, details_due_at)
 VALUES (@id, @release_group_id, sqlc.narg(edition_id), @title, @type, @secondary_types::text[],
         sqlc.narg(release_date)::text, sqlc.narg(first_release_date)::text,
         @disambiguation, @edition_note, @description_text, @description_source_url, @description_license,
-        @listen_count, @listener_count, sqlc.narg(musicbrainz_rating), @musicbrainz_votes, @cover_art_url)
+        @listen_count, @listener_count, sqlc.narg(musicbrainz_rating), @musicbrainz_votes, @cover_art_url,
+        @missing_fields::text[], CASE WHEN cardinality(@missing_fields::text[]) > 0 THEN now() END)
 ON CONFLICT DO NOTHING;
 
 -- name: AlbumID :one

@@ -17,6 +17,7 @@ import (
 	"github.com/SSinghNet/music-central/internal/database"
 	"github.com/SSinghNet/music-central/internal/database/db"
 	"github.com/SSinghNet/music-central/internal/priority"
+	"github.com/SSinghNet/music-central/internal/queue"
 )
 
 const (
@@ -96,6 +97,9 @@ func (w *Worker) FetchOneCover(ctx context.Context) (bool, error) {
 		if covered, err := q.HasCover(ctx, id); err != nil || covered {
 			return err
 		}
+		if err := q.SetCoverArtURL(ctx, db.SetCoverArtURLParams{ID: id}); err != nil {
+			return err
+		}
 		if parked, err := q.HasMissingCoverItem(ctx, &id); err != nil || parked {
 			return err
 		}
@@ -120,6 +124,11 @@ func (w *Worker) RetryOneCover(ctx context.Context) (bool, error) {
 		return true, about("release", *item.ReleaseID, cause)
 	}
 	return true, database.InTransaction(ctx, w.library.pool, func(q *db.Queries) error {
+		if _, err := q.LockRelease(ctx, *item.ReleaseID); errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		} else if err != nil {
+			return err
+		}
 		_, err := q.FailClaimedItem(ctx, db.FailClaimedItemParams{
 			ID: item.ID, ClaimedUntil: item.NextRetryAt, MaxRetries: maxRetries, DelaySeconds: w.timing.Retry.Seconds(),
 		})
@@ -127,6 +136,9 @@ func (w *Worker) RetryOneCover(ctx context.Context) (bool, error) {
 			return nil
 		}
 		if err != nil {
+			return err
+		}
+		if err := q.SetCoverArtURL(ctx, db.SetCoverArtURLParams{ID: *item.ReleaseID}); err != nil {
 			return err
 		}
 		return recordAttempt(ctx, q, item.ID, cause)
@@ -208,7 +220,9 @@ func (w *Worker) FetchOneArtistImage(ctx context.Context) (bool, error) {
 	saved, err := w.library.SaveURL(ctx, Artist, artist.ImageSourceUrl)
 	if err != nil {
 		if !isTemporary(ctx, err) {
-			err = errors.Join(err, w.library.queries.ArtistImageHandled(ctx, db.ArtistImageHandledParams{ID: artist.ID, ImageSourceUrl: artist.ImageSourceUrl}))
+			err = w.giveUp(ctx, queue.ArtistPhotos, artist.ID, err, func(q *db.Queries) (int64, error) {
+				return q.GiveUpArtistPhoto(ctx, db.GiveUpArtistPhotoParams{ID: artist.ID, ClaimedUntil: artist.ImageDueAt, ImageSourceUrl: artist.ImageSourceUrl})
+			})
 		}
 		return true, about("artist", artist.ID, err)
 	}
@@ -217,8 +231,21 @@ func (w *Worker) FetchOneArtistImage(ctx context.Context) (bool, error) {
 		if err != nil || updated == 0 {
 			return err
 		}
+		if err := queue.Clear(ctx, q, queue.ArtistPhotos, artist.ID); err != nil {
+			return err
+		}
 		return Use(ctx, q, saved.Key)
 	})
+}
+
+func (w *Worker) giveUp(ctx context.Context, name queue.Name, id uuid.UUID, cause error, stop func(*db.Queries) (int64, error)) error {
+	return errors.Join(cause, database.InTransaction(ctx, w.library.pool, func(q *db.Queries) error {
+		stopped, err := stop(q)
+		if err != nil || stopped == 0 {
+			return err
+		}
+		return queue.Fail(ctx, q, name, id, cause)
+	}))
 }
 
 func (w *Worker) ShrinkOneCover(ctx context.Context) (bool, error) {
@@ -233,14 +260,22 @@ func (w *Worker) ShrinkOneCover(ctx context.Context) (bool, error) {
 	if err != nil && isTemporary(ctx, err) {
 		return true, about("cover", cover.ID, err)
 	}
-	if err != nil || key == "" {
-		return true, about("cover", cover.ID, errors.Join(err, w.library.queries.SmallCoverHandled(ctx, cover.ID)))
+	if err != nil {
+		return true, about("cover", cover.ID, w.giveUp(ctx, queue.SmallCovers, cover.ID, err, func(q *db.Queries) (int64, error) {
+			return q.GiveUpSmallCover(ctx, db.GiveUpSmallCoverParams{ID: cover.ID, ClaimedUntil: cover.SmallDueAt})
+		}))
 	}
 	return true, database.InTransaction(ctx, w.library.pool, func(q *db.Queries) error {
 		if _, err := q.LockRelease(ctx, cover.ReleaseID); errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		} else if err != nil {
 			return err
+		}
+		if err := queue.Clear(ctx, q, queue.SmallCovers, cover.ID); err != nil {
+			return err
+		}
+		if key == "" {
+			return q.SmallCoverHandled(ctx, cover.ID)
 		}
 		updated, err := q.SetSmallCover(ctx, db.SetSmallCoverParams{ID: cover.ID, SmallKey: key})
 		if err != nil || updated == 0 {
@@ -256,6 +291,9 @@ func SetArtistImageSource(ctx context.Context, q *db.Queries, id uuid.UUID, arti
 		return err
 	}
 	if err := Discard(ctx, q, current.ImageKey); err != nil {
+		return err
+	}
+	if err := queue.Clear(ctx, q, queue.ArtistPhotos, id); err != nil {
 		return err
 	}
 	credit := artist.GetImageCredit()
