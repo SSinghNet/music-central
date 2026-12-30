@@ -14,7 +14,6 @@ import (
 	"testing"
 
 	metadatav1 "github.com/SSinghNet/music-contracts/gen/go/music/metadata/v1"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/test/bufconn"
 
@@ -76,7 +75,7 @@ func prepare(ctx context.Context, address string) error {
 type API struct {
 	t    testing.TB
 	URL  string
-	Pool *pgxpool.Pool
+	Pool *database.Pool
 	Data *seed.Data
 	Conn *grpc.ClientConn
 
@@ -103,7 +102,7 @@ func StartWith(t testing.TB, deps server.Dependencies) *API {
 	return serve(t, databasetest.Open(t, template), deps)
 }
 
-func serve(t testing.TB, pool *pgxpool.Pool, deps server.Dependencies) *API {
+func serve(t testing.TB, pool *database.Pool, deps server.Dependencies) *API {
 	t.Helper()
 	signer, err := auth.NewSigner(Secret)
 	if err != nil {

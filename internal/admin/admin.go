@@ -6,13 +6,13 @@ import (
 	pb "github.com/SSinghNet/music-contracts/gen/go/music/central/v1"
 	metadatav1 "github.com/SSinghNet/music-contracts/gen/go/music/metadata/v1"
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
 	"github.com/SSinghNet/music-central/internal/account"
 	"github.com/SSinghNet/music-central/internal/api"
 	"github.com/SSinghNet/music-central/internal/auth"
+	"github.com/SSinghNet/music-central/internal/database"
 	"github.com/SSinghNet/music-central/internal/database/db"
 	"github.com/SSinghNet/music-central/internal/images"
 	"github.com/SSinghNet/music-central/internal/resolve"
@@ -21,7 +21,7 @@ import (
 
 type Service struct {
 	pb.UnimplementedAdminServiceServer
-	pool      *pgxpool.Pool
+	pool      *database.Pool
 	queries   *db.Queries
 	resolver  *resolve.Resolver
 	metadata  metadatav1.MetadataServiceClient
@@ -35,7 +35,7 @@ type Completer interface {
 	Complete(ctx context.Context, q *db.Queries, pendingItemID, releaseID uuid.UUID, score *int32) error
 }
 
-func NewService(pool *pgxpool.Pool, resolver *resolve.Resolver, metadata metadatav1.MetadataServiceClient, completer Completer, lag LagReader, view store.View, library *images.Library) *Service {
+func NewService(pool *database.Pool, resolver *resolve.Resolver, metadata metadatav1.MetadataServiceClient, completer Completer, lag LagReader, view store.View, library *images.Library) *Service {
 	return &Service{pool: pool, queries: db.New(pool), resolver: resolver, metadata: metadata, completer: completer, lag: lag, view: view, images: library}
 }
 

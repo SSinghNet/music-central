@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, 2026-12-27.
+Accepted, 2026-12-27. Lookups by ID reuse their plans since ADR 19.
 
 ## Context
 

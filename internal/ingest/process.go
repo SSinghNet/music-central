@@ -173,6 +173,9 @@ func (w *Worker) resolve(ctx context.Context, m *message) (resolve.Save, error) 
 	if err != nil {
 		return nil, err
 	}
+	if saved, err := resolve.Saved(ctx, w.queries, reference); saved != nil || err != nil {
+		return saved, err
+	}
 	fetchCtx, cancelFetch := context.WithTimeout(ctx, w.timing.Call)
 	defer cancelFetch()
 	return w.resolver.Fetch(fetchCtx, reference, editionNote)

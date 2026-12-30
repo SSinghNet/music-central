@@ -3,6 +3,9 @@ package database_test
 import (
 	"context"
 	"errors"
+	"maps"
+	"reflect"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -10,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/SSinghNet/music-central/internal/database"
@@ -311,21 +315,188 @@ func TestPoolLeavesRoomForSlowRequests(t *testing.T) {
 	if strings.Contains(address, "?") {
 		separator = "&"
 	}
-	for url, enough := range map[string]func(int32) bool{
-		address:                                  func(most int32) bool { return most >= 16 },
-		address + separator + "pool_max_conns=3": func(most int32) bool { return most == 3 },
+	for url, enough := range map[string]func(main, lookups int32) bool{
+		address:                                  func(main, lookups int32) bool { return main >= 16 && lookups == main/2 },
+		address + separator + "pool_max_conns=6": func(main, lookups int32) bool { return main == 6 && lookups == 3 },
+		address + separator + "pool_max_conns=1": func(main, lookups int32) bool { return main == 1 && lookups == 1 },
 	} {
 		pool, err := database.Open(t.Context(), url)
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer pool.Close()
-		if most := pool.Config().MaxConns; !enough(most) {
-			t.Errorf("most connections = %d", most)
+		if main, lookups := pool.Config().MaxConns, pool.Lookups().Config().MaxConns; !enough(main, lookups) {
+			t.Errorf("most connections = %d and %d for lookups", main, lookups)
 		}
-		var plans, jit string
-		if err := pool.QueryRow(t.Context(), `SELECT current_setting('plan_cache_mode'), current_setting('jit')`).Scan(&plans, &jit); err != nil || plans != "force_custom_plan" || jit != "off" {
-			t.Errorf("plans = %q, jit = %q, err = %v", plans, jit, err)
+		for mode, connections := range map[string]*pgxpool.Pool{"force_custom_plan": pool.Pool, "force_generic_plan": pool.Lookups()} {
+			var plans, jit string
+			if err := connections.QueryRow(t.Context(), `SELECT current_setting('plan_cache_mode'), current_setting('jit')`).Scan(&plans, &jit); err != nil || plans != mode || jit != "off" {
+				t.Errorf("plans = %q, want %q, jit = %q, err = %v", plans, mode, jit, err)
+			}
+		}
+	}
+}
+
+func TestPlanModeInTheAddressWins(t *testing.T) {
+	address := databasetest.URL(t)
+	separator := "?"
+	if strings.Contains(address, "?") {
+		separator = "&"
+	}
+	pool, err := database.Open(t.Context(), address+separator+"plan_cache_mode=auto")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	for _, connections := range []*pgxpool.Pool{pool.Pool, pool.Lookups()} {
+		var plans string
+		if err := connections.QueryRow(t.Context(), `SELECT current_setting('plan_cache_mode')`).Scan(&plans); err != nil || plans != "auto" {
+			t.Errorf("plans = %q, err = %v", plans, err)
+		}
+	}
+}
+
+type recorder struct{ query string }
+
+func (r *recorder) Exec(_ context.Context, query string, _ ...any) (pgconn.CommandTag, error) {
+	r.query = query
+	return pgconn.CommandTag{}, errExplained
+}
+
+func (r *recorder) Query(_ context.Context, query string, _ ...any) (pgx.Rows, error) {
+	r.query = query
+	return nil, errExplained
+}
+
+func (r *recorder) QueryRow(_ context.Context, query string, _ ...any) pgx.Row {
+	r.query = query
+	return failedRow{errExplained}
+}
+
+func lookupQueries(t *testing.T) map[string]string {
+	t.Helper()
+	queries := map[string]string{}
+	for _, name := range database.LookupNames() {
+		recorded := &recorder{}
+		method := reflect.ValueOf(db.New(recorded)).MethodByName(name)
+		if !method.IsValid() {
+			t.Errorf("lookup %s is not a query", name)
+			continue
+		}
+		arguments := []reflect.Value{reflect.ValueOf(t.Context())}
+		for i := 1; i < method.Type().NumIn(); i++ {
+			arguments = append(arguments, reflect.Zero(method.Type().In(i)))
+		}
+		method.Call(arguments)
+		queries[name] = recorded.query
+	}
+	return queries
+}
+
+func TestLookupsHaveNoFiltersOrPages(t *testing.T) {
+	varying := regexp.MustCompile(`(?i)\blimit\b|\boffset\b|\blike\b|\bcardinality\(|\$\d+(::\w+(\[\])?)? is null|case when \$`)
+	for name, query := range lookupQueries(t) {
+		if found := varying.FindString(query); found != "" {
+			t.Errorf("%s has %q, so it needs a plan for its values", name, found)
+		}
+	}
+}
+
+func TestLookupsReusePlansAndOtherQueriesDoNot(t *testing.T) {
+	pool := databasetest.Open(t, "")
+	if err := database.Migrate(t.Context(), pool); err != nil {
+		t.Fatal(err)
+	}
+	address := pool.Config().ConnString()
+	separator := "?"
+	if strings.Contains(address, "?") {
+		separator = "&"
+	}
+	single, err := database.Open(t.Context(), address+separator+"pool_max_conns=1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer single.Close()
+	queries, ids := db.New(single), []uuid.UUID{uuid.New()}
+	for range 7 {
+		for _, run := range []func() error{
+			func() error {
+				_, err := queries.ListReleaseIDs(t.Context(), db.ListReleaseIDsParams{Types: []string{}, Sort: "newest", RowLimit: 1})
+				return err
+			},
+			func() error {
+				_, err := queries.ListNewMusic(t.Context(), db.ListNewMusicParams{Sources: []string{}, SpecialLabels: []string{}, Types: []string{}, RowLimit: 1})
+				return err
+			},
+			func() error {
+				_, err := queries.SearchReleaseIDs(t.Context(), db.SearchReleaseIDsParams{Patterns: []string{"%love%"}, Query: "love", RowLimit: 1})
+				return err
+			},
+			func() error {
+				_, err := queries.SearchArtistIDs(t.Context(), db.SearchArtistIDsParams{Patterns: []string{"%love%"}, Query: "love", RowLimit: 1})
+				return err
+			},
+			func() error {
+				_, err := queries.ListUserReviews(t.Context(), db.ListUserReviewsParams{UserID: ids[0], RowLimit: 1})
+				return err
+			},
+			func() error { _, err := queries.ReleaseSummaries(t.Context(), ids); return err },
+			func() error { _, err := queries.ReleaseExists(t.Context(), ids[0]); return err },
+		} {
+			if err := run(); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	for connections, want := range map[*pgxpool.Pool]map[string][2]int64{
+		single.Pool: {
+			"ListReleaseIDs": {0, 7}, "ListNewMusic": {0, 7}, "SearchReleaseIDs": {0, 7}, "SearchArtistIDs": {0, 7}, "ListUserReviews": {0, 7},
+		},
+		single.Lookups(): {"ReleaseSummaries": {7, 0}, "ReleaseExists": {7, 0}},
+	} {
+		rows, err := connections.Query(t.Context(), `SELECT substring(statement FROM '^-- name: (\w+)'), generic_plans, custom_plans FROM pg_prepared_statements WHERE statement LIKE '-- name: %'`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := map[string][2]int64{}
+		var name string
+		var reused, custom int64
+		if _, err := pgx.ForEachRow(rows, []any{&name, &reused, &custom}, func() error {
+			got[name] = [2]int64{reused, custom}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if !maps.Equal(got, want) {
+			t.Errorf("reused and custom plans = %v, want %v", got, want)
+		}
+	}
+}
+
+func TestReusedPlansSurviveMigrations(t *testing.T) {
+	pool := databasetest.Open(t, "")
+	provider, err := database.Migrations(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer provider.Close()
+	if _, err := provider.UpTo(t.Context(), 16); err != nil {
+		t.Fatal(err)
+	}
+	queries, id := db.New(pool), uuid.New()
+	if _, err := pool.Exec(t.Context(), `INSERT INTO releases (id, release_group_id, title, type) VALUES ($1, gen_random_uuid(), 'x', 'album')`, id); err != nil {
+		t.Fatal(err)
+	}
+	for _, migrate := range []func() error{
+		func() error { return nil },
+		func() error { _, err := provider.UpTo(t.Context(), 17); return err },
+		func() error { _, err := provider.DownTo(t.Context(), 16); return err },
+	} {
+		if err := migrate(); err != nil {
+			t.Fatal(err)
+		}
+		if release, err := queries.GetRelease(t.Context(), id); err != nil || release.Title != "x" {
+			t.Errorf("title = %q, err = %v", release.Title, err)
 		}
 	}
 }
@@ -374,15 +545,40 @@ func TestCommonQueriesUseIndexes(t *testing.T) {
 			JOIN (SELECT id, name, row_number() OVER () AS n FROM artists) AS artist ON artist.n = release.n;
 		INSERT INTO new_music (id, event_id, release_id, source, link, publish_date)
 			SELECT gen_random_uuid(), id::text, id, 'Pitchfork', '', now() - random() * interval '1 year' FROM releases;
-		INSERT INTO users (id, username, display_name, password_hash) VALUES (gen_random_uuid(), 'sam', 'Sam', 'x');
-		INSERT INTO reviews (id, user_id, release_id, score, text_markdown) SELECT gen_random_uuid(), users.id, releases.id, 50, repeat('x', 1000) FROM users, releases;`,
+		INSERT INTO users (id, username, display_name, password_hash) SELECT gen_random_uuid(), n::text, 'Sam', 'x' FROM generate_series(1, 20000) AS n;
+		CREATE TEMP TABLE pairs AS
+			SELECT release.id AS release_id, person.id AS user_id, release.n
+			FROM (SELECT id, row_number() OVER () AS n FROM releases) AS release
+			JOIN (SELECT id, row_number() OVER () AS n FROM users) AS person ON person.n = release.n;
+		INSERT INTO reviews (id, user_id, release_id, score, text_markdown) SELECT gen_random_uuid(), user_id, release_id, 50, repeat('x', 1000) FROM pairs;
+		CREATE TEMP TABLE fewer AS SELECT * FROM pairs WHERE n <= 5000;
+		INSERT INTO listened (user_id, release_id) SELECT user_id, release_id FROM fewer;
+		INSERT INTO to_listen (user_id, release_id) SELECT user_id, release_id FROM fewer;
+		INSERT INTO follows (follower_id, followed_id) SELECT one.user_id, other.user_id FROM fewer AS one JOIN fewer AS other ON other.n = one.n + 1;
+		INSERT INTO login_attempts (username, attempts, expires_at) SELECT username, 1, now() FROM users LIMIT 5000;
+		INSERT INTO spotify_links (user_id, id, access_token, access_token_expires_at, refresh_token) SELECT user_id, user_id, '', now(), '' FROM fewer;
+		INSERT INTO lists (id, user_id, name) SELECT release_id, user_id, 'x' FROM fewer;
+		INSERT INTO list_items (id, list_id, release_id, position) SELECT gen_random_uuid(), release_id, release_id, 1 FROM fewer;
+		INSERT INTO covers (id, release_id, source, object_key, shown) SELECT gen_random_uuid(), release_id, 'admin', n::text, true FROM fewer;
+		INSERT INTO tags (id, name) SELECT release_id, n::text FROM fewer;
+		INSERT INTO release_tags (release_id, tag_id, source) SELECT release_id, release_id, 'manual' FROM fewer;
+		INSERT INTO record_labels (id, musicbrainz_id, name) SELECT release_id, release_id, n::text FROM fewer;
+		INSERT INTO release_record_labels (release_id, position, record_label_id) SELECT release_id, 1, release_id FROM fewer;
+		INSERT INTO record_label_links (record_label_id, position, type, url) SELECT release_id, 1, '', '' FROM fewer;
+		INSERT INTO record_label_parents (record_label_id, position, musicbrainz_id, name) SELECT release_id, 1, release_id, 'x' FROM fewer;
+		INSERT INTO release_links (release_id, position, type, url) SELECT release_id, 1, '', '' FROM fewer;
+		INSERT INTO media (release_id, position) SELECT release_id, 1 FROM fewer;
+		INSERT INTO tracks (release_id, medium_position, position, title) SELECT release_id, 1, 1, 'x' FROM fewer;
+		INSERT INTO track_artists (release_id, medium_position, track_position, position, artist_id, name)
+			SELECT release_id, 1, 1, 1, artist_id, name FROM release_artists WHERE release_id IN (SELECT release_id FROM fewer);
+		INSERT INTO artist_links (artist_id, position, type, url) SELECT id, 1, '', '' FROM artists LIMIT 5000;`,
 		pgx.QueryExecModeSimpleProtocol); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := pool.Exec(t.Context(), "VACUUM ANALYZE"); err != nil {
 		t.Fatal(err)
 	}
-	explained := &explainer{Pool: pool}
+	explained := &explainer{Pool: pool.Pool}
 	queries, id := db.New(explained), uuid.New()
 	list := func(change func(*db.ListReleaseIDsParams)) error {
 		params := db.ListReleaseIDsParams{Types: []string{}, RowLimit: 26}
@@ -425,6 +621,26 @@ func TestCommonQueriesUseIndexes(t *testing.T) {
 			}
 			if !strings.Contains(explained.plan, test.index) || strings.Contains(explained.plan, "Seq Scan on releases") {
 				t.Errorf("plan without %s:\n%s", test.index, explained.plan)
+			}
+		})
+	}
+	conn, err := pool.Lookups().Acquire(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Release()
+	for name, query := range lookupQueries(t) {
+		t.Run(name, func(t *testing.T) {
+			results, err := conn.Conn().PgConn().Exec(t.Context(), "EXPLAIN (GENERIC_PLAN) "+query).ReadAll()
+			if err != nil {
+				t.Fatal(err)
+			}
+			var lines []string
+			for _, row := range results[0].Rows {
+				lines = append(lines, string(row[0]))
+			}
+			if plan := strings.Join(lines, "\n"); strings.Contains(plan, "Seq Scan") || !strings.Contains(plan, "Index") {
+				t.Errorf("plan reads a whole table:\n%s", plan)
 			}
 		})
 	}

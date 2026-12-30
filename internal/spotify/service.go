@@ -12,7 +12,6 @@ import (
 	metadatav1 "github.com/SSinghNet/music-contracts/gen/go/music/metadata/v1"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -42,7 +41,7 @@ var (
 
 type Service struct {
 	pb.UnimplementedSpotifyServiceServer
-	pool     *pgxpool.Pool
+	pool     *database.Pool
 	queries  *db.Queries
 	resolver *resolve.Resolver
 	sealer   *sealer
@@ -53,7 +52,7 @@ type Service struct {
 	plays map[uuid.UUID]*pb.ListSpotifyPlaysResponse
 }
 
-func NewService(pool *pgxpool.Pool, signer *auth.Signer, resolver *resolve.Resolver, app *App, view store.View) (*Service, error) {
+func NewService(pool *database.Pool, signer *auth.Signer, resolver *resolve.Resolver, app *App, view store.View) (*Service, error) {
 	s := &Service{pool: pool, queries: db.New(pool), resolver: resolver, view: view, plays: map[uuid.UUID]*pb.ListSpotifyPlaysResponse{}}
 	if app == nil {
 		return s, nil

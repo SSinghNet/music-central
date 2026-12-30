@@ -5,7 +5,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/SSinghNet/music-central/internal/database"
 )
 
 type PendingItem struct {
@@ -21,7 +22,7 @@ type PendingItem struct {
 	Attempts   []string
 }
 
-func PendingItems(t testing.TB, pool *pgxpool.Pool) []PendingItem {
+func PendingItems(t testing.TB, pool *database.Pool) []PendingItem {
 	t.Helper()
 	rows, err := pool.Query(t.Context(), `
 		SELECT id, kind, status, topic, message_key, coalesce(payload::text, ''), malformed, release_id, retry_count,
@@ -37,7 +38,7 @@ func PendingItems(t testing.TB, pool *pgxpool.Pool) []PendingItem {
 	return items
 }
 
-func Snapshot(t testing.TB, pool *pgxpool.Pool, tables ...string) map[string]string {
+func Snapshot(t testing.TB, pool *database.Pool, tables ...string) map[string]string {
 	t.Helper()
 	contents := map[string]string{}
 	for _, table := range tables {
@@ -50,7 +51,7 @@ func Snapshot(t testing.TB, pool *pgxpool.Pool, tables ...string) map[string]str
 	return contents
 }
 
-func Count(t testing.TB, pool *pgxpool.Pool, table string) int {
+func Count(t testing.TB, pool *database.Pool, table string) int {
 	t.Helper()
 	var count int
 	if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM "+pgx.Identifier{table}.Sanitize()).Scan(&count); err != nil {
@@ -59,49 +60,49 @@ func Count(t testing.TB, pool *pgxpool.Pool, table string) int {
 	return count
 }
 
-func ExpireLoginAttempts(t testing.TB, pool *pgxpool.Pool) {
+func ExpireLoginAttempts(t testing.TB, pool *database.Pool) {
 	t.Helper()
 	if _, err := pool.Exec(t.Context(), "UPDATE login_attempts SET expires_at = now()"); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func ExpireLoginAddressAttempts(t testing.TB, pool *pgxpool.Pool) {
+func ExpireLoginAddressAttempts(t testing.TB, pool *database.Pool) {
 	t.Helper()
 	if _, err := pool.Exec(t.Context(), "UPDATE login_address_attempts SET expires_at = now()"); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func ExpireUserAttempts(t testing.TB, pool *pgxpool.Pool) {
+func ExpireUserAttempts(t testing.TB, pool *database.Pool) {
 	t.Helper()
 	if _, err := pool.Exec(t.Context(), "UPDATE user_attempts SET expires_at = now()"); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func ExpireRefreshTokens(t testing.TB, pool *pgxpool.Pool) {
+func ExpireRefreshTokens(t testing.TB, pool *database.Pool) {
 	t.Helper()
 	if _, err := pool.Exec(t.Context(), "UPDATE refresh_tokens SET expires_at = now()"); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func ForgetSmallCovers(t testing.TB, pool *pgxpool.Pool) {
+func ForgetSmallCovers(t testing.TB, pool *database.Pool) {
 	t.Helper()
 	if _, err := pool.Exec(t.Context(), "UPDATE covers SET small_key = NULL, small_due_at = now()"); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func LoseCoverObjects(t testing.TB, pool *pgxpool.Pool) {
+func LoseCoverObjects(t testing.TB, pool *database.Pool) {
 	t.Helper()
 	if _, err := pool.Exec(t.Context(), "UPDATE covers SET object_key = 'images/covers/lost-' || id"); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func AddExpiredRefreshToken(t testing.TB, pool *pgxpool.Pool) {
+func AddExpiredRefreshToken(t testing.TB, pool *database.Pool) {
 	t.Helper()
 	if _, err := pool.Exec(t.Context(), `
 		INSERT INTO refresh_tokens (token_hash, user_id, session_id, expires_at, used_at)
@@ -110,21 +111,21 @@ func AddExpiredRefreshToken(t testing.TB, pool *pgxpool.Pool) {
 	}
 }
 
-func SetLabelLookups(t testing.TB, pool *pgxpool.Pool, due string) {
+func SetLabelLookups(t testing.TB, pool *database.Pool, due string) {
 	t.Helper()
 	if _, err := pool.Exec(t.Context(), "UPDATE releases SET record_labels_due_at = "+due); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func SetCoverLookup(t testing.TB, pool *pgxpool.Pool, releaseID uuid.UUID, due string) {
+func SetCoverLookup(t testing.TB, pool *database.Pool, releaseID uuid.UUID, due string) {
 	t.Helper()
 	if _, err := pool.Exec(t.Context(), "UPDATE releases SET cover_due_at = "+due+" WHERE id = $1", releaseID); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func ParkCover(t testing.TB, pool *pgxpool.Pool, releaseID uuid.UUID, status, due string) {
+func ParkCover(t testing.TB, pool *database.Pool, releaseID uuid.UUID, status, due string) {
 	t.Helper()
 	SetCoverLookup(t, pool, releaseID, due)
 	if _, err := pool.Exec(t.Context(), "INSERT INTO pending_items (id, kind, status, release_id) VALUES ($1, 'missing_cover', $2, $3)", uuid.New(), status, releaseID); err != nil {
@@ -132,7 +133,7 @@ func ParkCover(t testing.TB, pool *pgxpool.Pool, releaseID uuid.UUID, status, du
 	}
 }
 
-func QueueFailures(t testing.TB, pool *pgxpool.Pool) map[string]string {
+func QueueFailures(t testing.TB, pool *database.Pool) map[string]string {
 	t.Helper()
 	rows, err := pool.Query(t.Context(), "SELECT queue, error FROM queue_failures")
 	if err != nil {
@@ -149,14 +150,14 @@ func QueueFailures(t testing.TB, pool *pgxpool.Pool) map[string]string {
 	return failures
 }
 
-func DeleteReleases(t testing.TB, pool *pgxpool.Pool) {
+func DeleteReleases(t testing.TB, pool *database.Pool) {
 	t.Helper()
 	if _, err := pool.Exec(t.Context(), "DELETE FROM releases"); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func FinishQueues(t testing.TB, pool *pgxpool.Pool, releaseID uuid.UUID) {
+func FinishQueues(t testing.TB, pool *database.Pool, releaseID uuid.UUID) {
 	t.Helper()
 	for _, statement := range []string{
 		"UPDATE artists SET details_due_at = NULL, image_source_url = 'https://example.com/photo', image_key = '', image_due_at = NULL WHERE $1::uuid IS NOT NULL",
@@ -170,14 +171,14 @@ func FinishQueues(t testing.TB, pool *pgxpool.Pool, releaseID uuid.UUID) {
 	}
 }
 
-func LoseDescription(t testing.TB, pool *pgxpool.Pool, releaseID uuid.UUID) {
+func LoseDescription(t testing.TB, pool *database.Pool, releaseID uuid.UUID) {
 	t.Helper()
 	if _, err := pool.Exec(t.Context(), "UPDATE releases SET missing_fields = '{description}', description_text = '' WHERE id = $1", releaseID); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func ForgetCreditsAndLabels(t testing.TB, pool *pgxpool.Pool) {
+func ForgetCreditsAndLabels(t testing.TB, pool *database.Pool) {
 	t.Helper()
 	for _, table := range []string{"release_artists", "release_record_labels"} {
 		if _, err := pool.Exec(t.Context(), "DELETE FROM "+table); err != nil {

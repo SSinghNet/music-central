@@ -12,7 +12,6 @@ import (
 
 	metadatav1 "github.com/SSinghNet/music-contracts/gen/go/music/metadata/v1"
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	grpcmetadata "google.golang.org/grpc/metadata"
@@ -57,7 +56,7 @@ func (f *fakeMetadata) GetRelease(ctx context.Context, req *metadatav1.GetReleas
 type harness struct {
 	*images.Worker
 	t         *testing.T
-	pool      *pgxpool.Pool
+	pool      *database.Pool
 	queries   *db.Queries
 	metadata  *fakeMetadata
 	view      store.View

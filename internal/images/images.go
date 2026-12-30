@@ -7,7 +7,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/SSinghNet/music-central/internal/database"
 	"github.com/SSinghNet/music-central/internal/database/db"
@@ -32,13 +31,13 @@ var (
 )
 
 type Library struct {
-	pool    *pgxpool.Pool
+	pool    *database.Pool
 	queries *db.Queries
 	storage *Storage
 	fetcher *Fetcher
 }
 
-func NewLibrary(pool *pgxpool.Pool, storage *Storage, fetcher *Fetcher) *Library {
+func NewLibrary(pool *database.Pool, storage *Storage, fetcher *Fetcher) *Library {
 	return &Library{pool: pool, queries: db.New(pool), storage: storage, fetcher: fetcher}
 }
 

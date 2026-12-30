@@ -7,7 +7,6 @@ import (
 
 	pb "github.com/SSinghNet/music-contracts/gen/go/music/central/v1"
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/SSinghNet/music-central/internal/api"
@@ -85,11 +84,11 @@ func (s *Service) DeletePicture(ctx context.Context, _ *pb.DeletePictureRequest)
 	return &pb.DeletePictureResponse{}, replacePicture(ctx, s.pool, user.ID, "")
 }
 
-func RemovePicture(ctx context.Context, pool *pgxpool.Pool, userID uuid.UUID) error {
+func RemovePicture(ctx context.Context, pool *database.Pool, userID uuid.UUID) error {
 	return replacePicture(ctx, pool, userID, "")
 }
 
-func replacePicture(ctx context.Context, pool *pgxpool.Pool, userID uuid.UUID, key string) error {
+func replacePicture(ctx context.Context, pool *database.Pool, userID uuid.UUID, key string) error {
 	return database.InTransaction(ctx, pool, func(q *db.Queries) error {
 		if key != "" {
 			if err := images.Use(ctx, q, key); err != nil {
