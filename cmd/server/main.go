@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -46,6 +47,10 @@ func run() error {
 		}
 		log.Print("WARNING: JWT_SECRET is the public default, so anyone who can reach this server can sign in as the admin. Never deploy this")
 	}
+	trustedProxies, err := strconv.ParseUint(cmp.Or(os.Getenv("TRUSTED_PROXIES"), "0"), 10, 8)
+	if err != nil {
+		return errors.New("TRUSTED_PROXIES must be the number of proxies in front of this server")
+	}
 	signer, err := auth.NewSigner(os.Getenv("JWT_SECRET"))
 	if err != nil {
 		return err
@@ -80,7 +85,7 @@ func run() error {
 	defer metadataConn.Close()
 	metadata := metadatav1.NewMetadataServiceClient(metadataConn)
 	completer := ingest.Completer{LegacyReviewer: os.Getenv("LEGACY_REVIEWER")}
-	deps := server.Dependencies{Pool: db, Signer: signer, Metadata: metadata, Completer: completer, InsecureCookies: insecureCookies}
+	deps := server.Dependencies{Pool: db, Signer: signer, Metadata: metadata, Completer: completer, InsecureCookies: insecureCookies, TrustedProxies: int(trustedProxies)}
 	var brokers []string
 	if list := os.Getenv("KAFKA_BROKERS"); list != "" {
 		brokers = strings.Split(list, ",")

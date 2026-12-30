@@ -66,6 +66,13 @@ func ExpireLoginAttempts(t testing.TB, pool *pgxpool.Pool) {
 	}
 }
 
+func ExpireLoginAddressAttempts(t testing.TB, pool *pgxpool.Pool) {
+	t.Helper()
+	if _, err := pool.Exec(t.Context(), "UPDATE login_address_attempts SET expires_at = now()"); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func ExpireUserAttempts(t testing.TB, pool *pgxpool.Pool) {
 	t.Helper()
 	if _, err := pool.Exec(t.Context(), "UPDATE user_attempts SET expires_at = now()"); err != nil {
@@ -99,6 +106,28 @@ func AddExpiredRefreshToken(t testing.TB, pool *pgxpool.Pool) {
 	if _, err := pool.Exec(t.Context(), `
 		INSERT INTO refresh_tokens (token_hash, user_id, session_id, expires_at, used_at)
 		SELECT 'expired', user_id, session_id, now() - interval '1 day', now() - interval '30 days' FROM refresh_tokens LIMIT 1`); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func SetLabelLookups(t testing.TB, pool *pgxpool.Pool, due string) {
+	t.Helper()
+	if _, err := pool.Exec(t.Context(), "UPDATE releases SET record_labels_due_at = "+due); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func SetCoverLookup(t testing.TB, pool *pgxpool.Pool, releaseID uuid.UUID, due string) {
+	t.Helper()
+	if _, err := pool.Exec(t.Context(), "UPDATE releases SET cover_due_at = "+due+" WHERE id = $1", releaseID); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func ParkCover(t testing.TB, pool *pgxpool.Pool, releaseID uuid.UUID, status, due string) {
+	t.Helper()
+	SetCoverLookup(t, pool, releaseID, due)
+	if _, err := pool.Exec(t.Context(), "INSERT INTO pending_items (id, kind, status, release_id) VALUES ($1, 'missing_cover', $2, $3)", uuid.New(), status, releaseID); err != nil {
 		t.Fatal(err)
 	}
 }

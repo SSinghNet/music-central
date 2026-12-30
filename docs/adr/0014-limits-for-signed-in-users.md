@@ -20,4 +20,4 @@ Changing a password asks for the current one, and nothing limited wrong guesses 
 
 - Someone using another person's open session can stop them from changing the password for 15 minutes at a time. The owner can still log in and end that session.
 - An upload address counts even if nothing is sent to it.
-- Limits by address are still missing. See ADR 4.
+- Failed logins are also limited by address since ADR 17. These two limits are not.

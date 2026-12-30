@@ -45,10 +45,11 @@ type Service struct {
 	images  *images.Library
 
 	insecureCookies bool
+	trustedProxies  int
 }
 
-func NewService(pool *pgxpool.Pool, signer *auth.Signer, view store.View, library *images.Library, insecureCookies bool) *Service {
-	return &Service{pool: pool, queries: db.New(pool), signer: signer, view: view, images: library, insecureCookies: insecureCookies}
+func NewService(pool *pgxpool.Pool, signer *auth.Signer, view store.View, library *images.Library, insecureCookies bool, trustedProxies int) *Service {
+	return &Service{pool: pool, queries: db.New(pool), signer: signer, view: view, images: library, insecureCookies: insecureCookies, trustedProxies: trustedProxies}
 }
 
 func (s *Service) Login(ctx context.Context, req *pb.LoginRequest) (*pb.LoginResponse, error) {
@@ -66,6 +67,10 @@ func (s *Service) Login(ctx context.Context, req *pb.LoginRequest) (*pb.LoginRes
 	username := strings.ToLower(strings.TrimSpace(req.GetUsername()))
 	if len(req.GetPassword()) > longestPassword*4 || !usernames.MatchString(username) {
 		return nil, errLogin
+	}
+	address := clientAddress(ctx, s.trustedProxies)
+	if err := s.countLoginAddressAttempt(ctx, address); err != nil {
+		return nil, err
 	}
 	if err := s.countLoginAttempt(ctx, username); err != nil {
 		return nil, err
@@ -95,6 +100,9 @@ func (s *Service) Login(ctx context.Context, req *pb.LoginRequest) (*pb.LoginRes
 			return err
 		}
 		if err := q.ClearLoginAttempts(ctx, user.ID); err != nil {
+			return err
+		}
+		if err := q.ForgiveLoginAddressAttempt(ctx, address); err != nil {
 			return err
 		}
 		if err := q.DeleteExpiredRefreshTokens(ctx, user.ID); err != nil {

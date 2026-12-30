@@ -56,6 +56,7 @@ type Dependencies struct {
 	ImagesURL string
 
 	InsecureCookies bool
+	TrustedProxies  int
 }
 
 func NewGRPC(deps Dependencies) (*grpc.Server, error) {
@@ -66,7 +67,7 @@ func NewGRPC(deps Dependencies) (*grpc.Server, error) {
 		return nil, err
 	}
 	srv := grpc.NewServer(grpc.MaxRecvMsgSize(maxRequestBytes), grpc.ChainUnaryInterceptor(translateErrors, auth.Intercept(signer, db.New(pool))))
-	pb.RegisterAccountServiceServer(srv, account.NewService(pool, signer, view, deps.Images, deps.InsecureCookies))
+	pb.RegisterAccountServiceServer(srv, account.NewService(pool, signer, view, deps.Images, deps.InsecureCookies, deps.TrustedProxies))
 	pb.RegisterCatalogServiceServer(srv, catalog.NewService(db.New(pool), view))
 	pb.RegisterLibraryServiceServer(srv, library.NewService(pool, view))
 	pb.RegisterAdminServiceServer(srv, admin.NewService(pool, resolver, deps.Metadata, deps.Completer, deps.Lag, view, deps.Images))
