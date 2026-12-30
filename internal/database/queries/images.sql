@@ -136,8 +136,15 @@ SELECT image_key, image_source_url, ('image' = ANY(edited_fields))::boolean AS i
 UPDATE artists
 SET image_key = '', image_source_url = @image_source_url, image_author = @image_author, image_license = @image_license,
     image_license_url = @image_license_url, image_page_url = @image_page_url,
-    image_due_at = CASE WHEN @image_source_url::text = '' THEN NULL ELSE now() END
+    image_due_at = CASE WHEN @image_source_url::text = '' THEN NULL ELSE now() END, image_address_stale = false
 WHERE id = @id;
+
+-- name: RefreshArtistImageSource :execrows
+UPDATE artists
+SET image_source_url = @image_source_url, image_author = @image_author, image_license = @image_license,
+    image_license_url = @image_license_url, image_page_url = @image_page_url,
+    image_due_at = CASE WHEN @image_source_url::text = '' THEN NULL ELSE image_due_at END, image_address_stale = false
+WHERE id = @id AND image_due_at = @claimed_until AND image_key = '' AND NOT ('image' = ANY(edited_fields));
 
 -- name: ClaimArtistWithoutImage :one
 UPDATE artists
@@ -150,7 +157,7 @@ WHERE id = (
     LIMIT 1
     FOR UPDATE SKIP LOCKED
 )
-RETURNING id, name, image_source_url, image_due_at;
+RETURNING id, musicbrainz_id, name, image_source_url, image_due_at, image_address_stale;
 
 -- name: SetArtistImage :execrows
 UPDATE artists SET image_key = @image_key, image_due_at = NULL WHERE id = @id AND image_source_url = @image_source_url AND image_key = '';

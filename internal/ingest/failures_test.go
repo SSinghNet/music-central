@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	metadatav1 "github.com/SSinghNet/music-contracts/gen/go/music/metadata/v1"
+	"github.com/google/uuid"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -90,7 +91,7 @@ func TestLookupsStopOnlyAfterAPermanentAnswer(t *testing.T) {
 			lookup.fail(h, absent)
 			h.expectWork(work, true, true)
 			h.expectWork(work, false, false)
-			if got := databasetest.QueueFailures(t, h.pool); len(got) != 1 || got[string(lookup.queue)] != absent.Error() {
+			if got := databasetest.QueueFailures(t, h.pool); len(got) != 1 || got[string(lookup.queue)] != "not found" {
 				t.Errorf("failures = %v", got)
 			}
 
@@ -218,5 +219,76 @@ func TestCompletingAnAlbumLeavesEverythingElseAlone(t *testing.T) {
 func TestACompleteAlbumIsNotQueued(t *testing.T) {
 	h := start(t)
 	h.consume(TopicReleases, "event-1", scraped(nil))
+	h.expectWork(h.CompleteOneRelease, false, false)
+}
+
+func startWithTwoLabels(t *testing.T) (h *harness, from, to uuid.UUID) {
+	t.Helper()
+	h = startWithLabels(t, &metadatav1.Label{Id: labelID, Name: "Creation"}, &metadatav1.Label{Id: otherLabelID, Name: "Sire"})
+	h.metadata.labelErr = absent
+	return h, h.labelled("Creation"), h.labelled("Sire")
+}
+
+func TestALabelMergedDuringItsLookupLeavesNoFailure(t *testing.T) {
+	h, creation, sire := startWithTwoLabels(t)
+	h.metadata.fetching = func() {
+		from, to := creation, sire
+		if h.metadata.labelIDs[0] == otherLabelID {
+			from, to = sire, creation
+		}
+		h.inTransaction(func(q *db.Queries) error { return store.MergeRecordLabels(t.Context(), q, from, to) })
+	}
+	h.expectWork(h.DescribeOneRecordLabel, true, true)
+	h.counts(map[string]int{"queue_failures": 0})
+}
+
+func TestMergingALabelClearsOnlyItsOwnFailure(t *testing.T) {
+	h, creation, sire := startWithTwoLabels(t)
+	h.expectWork(h.DescribeOneRecordLabel, true, true)
+	h.expectWork(h.DescribeOneRecordLabel, true, true)
+	h.counts(map[string]int{"queue_failures": 2})
+	h.inTransaction(func(q *db.Queries) error { return store.MergeRecordLabels(t.Context(), q, creation, sire) })
+	left, err := h.queries.ListQueueFailures(t.Context(), db.ListQueueFailuresParams{Queue: string(queue.LabelDetails), RowLimit: 10})
+	if err != nil || len(left) != 1 || left[0].ItemID != sire {
+		t.Errorf("left = %+v, %v, want only %s", left, err, sire)
+	}
+	h.counts(map[string]int{"queue_failures": 1})
+}
+
+func TestAnAlbumThatStaysIncompleteIsTriedLessOften(t *testing.T) {
+	h := startIncomplete(t)
+	for range 5 {
+		h.expectWork(h.CompleteOneRelease, true, false)
+	}
+	h.expectWork(h.CompleteOneRelease, false, false)
+}
+
+func TestARetryOfAnAlbumStartsWithFrequentTriesAgain(t *testing.T) {
+	h := startIncomplete(t)
+	for range 4 {
+		h.expectWork(h.CompleteOneRelease, true, false)
+	}
+	h.metadata.fetchErr = absent
+	h.expectWork(h.CompleteOneRelease, true, true)
+	h.metadata.fetchErr = nil
+	if retried := h.retryFailures(queue.ReleaseDetails); retried != 1 {
+		t.Errorf("retried = %d", retried)
+	}
+	for range 5 {
+		h.expectWork(h.CompleteOneRelease, true, false)
+	}
+}
+
+func TestAnAnswerWithAnotherEditionIsPermanent(t *testing.T) {
+	h := start(t)
+	h.timing.ArtistRetry = 0
+	h.metadata.gaps = []metadatav1.Source{metadatav1.Source_SOURCE_WIKIPEDIA}
+	h.metadata.answer(&metadatav1.ReleaseMatch{Release: albumMatch.Release, EditionId: editionID, EditionNote: "Deluxe Edition"}, nil)
+	h.consume(TopicReleases, "event-1", scraped(nil))
+	h.metadata.edition = labelID
+	h.expectWork(h.CompleteOneRelease, true, true)
+	if got := databasetest.QueueFailures(t, h.pool)[string(queue.ReleaseDetails)]; got == "" {
+		t.Error("the mismatch is not a failure")
+	}
 	h.expectWork(h.CompleteOneRelease, false, false)
 }

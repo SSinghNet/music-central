@@ -1,6 +1,7 @@
 package ingest
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -33,7 +34,7 @@ const (
 )
 
 var (
-	fast        = Timing{Call: 5 * time.Second, Lease: time.Minute, ArtistRetry: time.Hour, Idle: 20 * time.Millisecond}
+	fast        = Timing{Call: 5 * time.Second, Lease: time.Minute, ArtistRetry: time.Hour, LateRetry: 24 * time.Hour, Idle: 20 * time.Millisecond}
 	albumMatch  = &metadatav1.ReleaseMatch{Release: &metadatav1.ReleaseSummary{Id: groupID}}
 	trackMatch  = &metadatav1.ReleaseMatch{Release: &metadatav1.ReleaseSummary{Id: groupID}, RecordingId: recordingID}
 	unavailable = status.Error(codes.Unavailable, "metadata source is unavailable")
@@ -49,6 +50,7 @@ type fakeMetadata struct {
 	fetchErr   error
 	labels     []*metadatav1.Label
 	gaps       []metadatav1.Source
+	edition    string
 	fetching   func()
 	label      *metadatav1.LabelDetails
 	labelErr   error
@@ -114,6 +116,7 @@ func (f *fakeMetadata) GetRelease(ctx context.Context, req *metadatav1.GetReleas
 	if req.GetEditionId() != "" {
 		edition.Id, edition.Title = req.GetEditionId(), "Album (Deluxe)"
 	}
+	edition.Id = cmp.Or(f.edition, edition.Id)
 	release := &metadatav1.Release{
 		Id: req.GetId(), Title: "Album", PrimaryType: metadatav1.ReleaseType_RELEASE_TYPE_ALBUM, Edition: edition,
 		ArtistCredits: []*metadatav1.ArtistCredit{{ArtistId: artistID, Name: "Credited Name"}}, Genres: []*metadatav1.Genre{{Name: "rock"}},

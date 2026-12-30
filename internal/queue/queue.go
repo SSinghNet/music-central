@@ -23,7 +23,7 @@ const (
 )
 
 func Fail(ctx context.Context, q *db.Queries, name Name, id uuid.UUID, cause error) error {
-	failure := db.PutQueueFailureParams{Queue: string(name), Error: api.Printable(cause.Error())}
+	failure := db.PutQueueFailureParams{Queue: string(name), Error: api.ErrorText(cause)}
 	switch name {
 	case ArtistDetails, ArtistPhotos:
 		failure.ArtistID = &id

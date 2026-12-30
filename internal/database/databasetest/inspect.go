@@ -176,3 +176,12 @@ func LoseDescription(t testing.TB, pool *pgxpool.Pool, releaseID uuid.UUID) {
 		t.Fatal(err)
 	}
 }
+
+func ForgetCreditsAndLabels(t testing.TB, pool *pgxpool.Pool) {
+	t.Helper()
+	for _, table := range []string{"release_artists", "release_record_labels"} {
+		if _, err := pool.Exec(t.Context(), "DELETE FROM "+table); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

@@ -14,7 +14,8 @@ import (
 
 const claimIncompleteRelease = `-- name: ClaimIncompleteRelease :one
 UPDATE releases
-SET details_due_at = now() + make_interval(secs => $1)
+SET details_tries = details_tries + 1,
+    details_due_at = now() + make_interval(secs => CASE WHEN details_tries + 1 < $1::integer THEN $2::float8 ELSE $3::float8 END)
 WHERE id = (
     SELECT due.id
     FROM releases AS due
@@ -26,6 +27,12 @@ WHERE id = (
 RETURNING id, title, release_group_id, edition_id, details_due_at
 `
 
+type ClaimIncompleteReleaseParams struct {
+	FrequentTries    int32
+	RetrySeconds     float64
+	LateRetrySeconds float64
+}
+
 type ClaimIncompleteReleaseRow struct {
 	ID             uuid.UUID
 	Title          string
@@ -34,8 +41,8 @@ type ClaimIncompleteReleaseRow struct {
 	DetailsDueAt   *time.Time
 }
 
-func (q *Queries) ClaimIncompleteRelease(ctx context.Context, leaseSeconds float64) (ClaimIncompleteReleaseRow, error) {
-	row := q.db.QueryRow(ctx, claimIncompleteRelease, leaseSeconds)
+func (q *Queries) ClaimIncompleteRelease(ctx context.Context, arg ClaimIncompleteReleaseParams) (ClaimIncompleteReleaseRow, error) {
+	row := q.db.QueryRow(ctx, claimIncompleteRelease, arg.FrequentTries, arg.RetrySeconds, arg.LateRetrySeconds)
 	var i ClaimIncompleteReleaseRow
 	err := row.Scan(
 		&i.ID,
@@ -79,7 +86,7 @@ func (q *Queries) ClearQueueFailures(ctx context.Context, arg ClearQueueFailures
 }
 
 const countQueueFailures = `-- name: CountQueueFailures :many
-SELECT queue, count(*)::integer AS failed FROM queue_failures GROUP BY queue
+SELECT queue, count(*)::integer AS failed FROM open_queue_failures GROUP BY queue
 UNION ALL
 SELECT 'covers'::text AS queue, count(*)::integer AS failed FROM pending_items WHERE kind = 'missing_cover' AND status = 'escalated'
 `
@@ -165,7 +172,7 @@ func (q *Queries) GiveUpArtistPhoto(ctx context.Context, arg GiveUpArtistPhotoPa
 }
 
 const giveUpLabelDetails = `-- name: GiveUpLabelDetails :execrows
-UPDATE record_labels SET details_due_at = NULL WHERE id = $1 AND details_due_at = $2 AND musicbrainz_id = $3
+UPDATE record_labels SET details_due_at = NULL WHERE id = $1 AND details_due_at = $2 AND musicbrainz_id = $3 AND merged_into IS NULL
 `
 
 type GiveUpLabelDetailsParams struct {
@@ -287,16 +294,16 @@ func (q *Queries) ListMissingCovers(ctx context.Context, arg ListMissingCoversPa
 }
 
 const listQueueFailures = `-- name: ListQueueFailures :many
-SELECT queue_failures.item_id::uuid AS item_id, coalesce(releases.title, artists.name, record_labels.name, '')::text AS name,
-       releases.id AS release_id, queue_failures.artist_id, queue_failures.record_label_id,
-       queue_failures.error, queue_failures.failed_at, (count(*) OVER ())::integer AS total
-FROM queue_failures
-LEFT JOIN covers ON covers.id = queue_failures.cover_id
-LEFT JOIN releases ON releases.id = coalesce(queue_failures.release_id, covers.release_id)
-LEFT JOIN artists ON artists.id = queue_failures.artist_id
-LEFT JOIN record_labels ON record_labels.id = queue_failures.record_label_id
-WHERE queue_failures.queue = $1
-ORDER BY queue_failures.failed_at DESC, queue_failures.item_id
+SELECT failures.item_id::uuid AS item_id, coalesce(releases.title, artists.name, record_labels.name, '')::text AS name,
+       releases.id AS release_id, failures.artist_id, failures.record_label_id,
+       failures.error, failures.failed_at, (count(*) OVER ())::integer AS total
+FROM open_queue_failures AS failures
+LEFT JOIN covers ON covers.id = failures.cover_id
+LEFT JOIN releases ON releases.id = coalesce(failures.release_id, covers.release_id)
+LEFT JOIN artists ON artists.id = failures.artist_id
+LEFT JOIN record_labels ON record_labels.id = failures.record_label_id
+WHERE failures.queue = $1
+ORDER BY failures.failed_at DESC, failures.item_id
 LIMIT $2 OFFSET $3
 `
 
@@ -385,7 +392,7 @@ func (q *Queries) PutQueueFailure(ctx context.Context, arg PutQueueFailureParams
 }
 
 const queueFailureIDs = `-- name: QueueFailureIDs :many
-SELECT item_id::uuid AS item_id FROM queue_failures WHERE queue = $1 AND ($2::boolean OR item_id = ANY($3::uuid[]))
+SELECT item_id::uuid AS item_id FROM open_queue_failures WHERE queue = $1 AND ($2::boolean OR item_id = ANY($3::uuid[]))
 `
 
 type QueueFailureIDsParams struct {
@@ -424,7 +431,7 @@ func (q *Queries) RequeueArtistDetails(ctx context.Context, ids []uuid.UUID) err
 }
 
 const requeueArtistPhotos = `-- name: RequeueArtistPhotos :exec
-UPDATE artists SET image_due_at = now() WHERE id = ANY($1::uuid[]) AND image_source_url <> '' AND image_key = ''
+UPDATE artists SET image_due_at = now(), image_address_stale = true WHERE id = ANY($1::uuid[]) AND image_source_url <> '' AND image_key = ''
 `
 
 func (q *Queries) RequeueArtistPhotos(ctx context.Context, ids []uuid.UUID) error {
@@ -442,7 +449,7 @@ func (q *Queries) RequeueLabelDetails(ctx context.Context, ids []uuid.UUID) erro
 }
 
 const requeueReleaseDetails = `-- name: RequeueReleaseDetails :exec
-UPDATE releases SET details_due_at = now() WHERE id = ANY($1::uuid[]) AND cardinality(missing_fields) > 0
+UPDATE releases SET details_due_at = now(), details_tries = 0 WHERE id = ANY($1::uuid[]) AND cardinality(missing_fields) > 0
 `
 
 func (q *Queries) RequeueReleaseDetails(ctx context.Context, ids []uuid.UUID) error {

@@ -16,8 +16,12 @@ import (
 	"github.com/SSinghNet/music-central/internal/store"
 )
 
+const frequentTries = 5
+
 func (w *Worker) CompleteOneRelease(ctx context.Context) (bool, error) {
-	due, err := w.queries.ClaimIncompleteRelease(ctx, w.timing.ArtistRetry.Seconds())
+	due, err := w.queries.ClaimIncompleteRelease(ctx, db.ClaimIncompleteReleaseParams{
+		FrequentTries: frequentTries, RetrySeconds: w.timing.ArtistRetry.Seconds(), LateRetrySeconds: w.timing.LateRetry.Seconds(),
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}

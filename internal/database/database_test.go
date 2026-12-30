@@ -118,6 +118,44 @@ func TestFailuresMigrationTriesDroppedImagesAgain(t *testing.T) {
 	}
 }
 
+func TestUndoingTheFailuresMigrationQueuesFailedLookupsAgain(t *testing.T) {
+	pool := databasetest.Open(t, "")
+	provider, err := database.Migrations(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer provider.Close()
+	if _, err := provider.UpTo(t.Context(), 17); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(t.Context(), `
+		INSERT INTO artists (id, musicbrainz_id, name, details_due_at) VALUES
+			('00000000-0000-0000-0000-000000000001', gen_random_uuid(), 'failed', NULL), (gen_random_uuid(), gen_random_uuid(), 'done', NULL);
+		INSERT INTO releases (id, release_group_id, title, type, record_labels_due_at) VALUES
+			('00000000-0000-0000-0000-000000000002', gen_random_uuid(), 'failed', 'album', NULL), (gen_random_uuid(), gen_random_uuid(), 'done', 'album', NULL);
+		INSERT INTO record_labels (id, musicbrainz_id, name, details_due_at) VALUES
+			('00000000-0000-0000-0000-000000000003', gen_random_uuid(), 'failed', NULL), (gen_random_uuid(), gen_random_uuid(), 'done', NULL);
+		INSERT INTO queue_failures (queue, artist_id, release_id, record_label_id, error) VALUES
+			('artist_details', '00000000-0000-0000-0000-000000000001', NULL, NULL, 'x'),
+			('release_labels', NULL, '00000000-0000-0000-0000-000000000002', NULL, 'x'),
+			('label_details', NULL, NULL, '00000000-0000-0000-0000-000000000003', 'x')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.DownTo(t.Context(), 16); err != nil {
+		t.Fatal(err)
+	}
+	var artists, releases, labels string
+	if err := pool.QueryRow(t.Context(), `
+		SELECT coalesce((SELECT string_agg(name, ',') FROM artists WHERE details_due_at <= now()), ''),
+		       coalesce((SELECT string_agg(title, ',') FROM releases WHERE record_labels_due_at <= now()), ''),
+		       coalesce((SELECT string_agg(name, ',') FROM record_labels WHERE details_due_at <= now()), '')`).Scan(&artists, &releases, &labels); err != nil {
+		t.Fatal(err)
+	}
+	if artists != "failed" || releases != "failed" || labels != "failed" {
+		t.Errorf("due artists = %q, releases = %q, labels = %q", artists, releases, labels)
+	}
+}
+
 func TestConcurrentStartsMigrateOnce(t *testing.T) {
 	pool := databasetest.Open(t, "")
 	results := make(chan error, 3)

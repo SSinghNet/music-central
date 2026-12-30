@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"slices"
 	"time"
 
 	metadatav1 "github.com/SSinghNet/music-contracts/gen/go/music/metadata/v1"
@@ -217,14 +218,19 @@ func (w *Worker) FetchOneArtistImage(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	if artist.ImageAddressStale {
+		current, err := w.refreshArtistImage(ctx, artist)
+		if err != nil {
+			return true, w.artistImageFailed(ctx, artist, err)
+		}
+		if current == "" {
+			return true, nil
+		}
+		artist.ImageSourceUrl = current
+	}
 	saved, err := w.library.SaveURL(ctx, Artist, artist.ImageSourceUrl)
 	if err != nil {
-		if !isTemporary(ctx, err) {
-			err = w.giveUp(ctx, queue.ArtistPhotos, artist.ID, err, func(q *db.Queries) (int64, error) {
-				return q.GiveUpArtistPhoto(ctx, db.GiveUpArtistPhotoParams{ID: artist.ID, ClaimedUntil: artist.ImageDueAt, ImageSourceUrl: artist.ImageSourceUrl})
-			})
-		}
-		return true, about("artist", artist.ID, err)
+		return true, w.artistImageFailed(ctx, artist, err)
 	}
 	return true, database.InTransaction(ctx, w.library.pool, func(q *db.Queries) error {
 		updated, err := q.SetArtistImage(ctx, db.SetArtistImageParams{ID: artist.ID, ImageKey: saved.Key, ImageSourceUrl: artist.ImageSourceUrl})
@@ -236,6 +242,43 @@ func (w *Worker) FetchOneArtistImage(ctx context.Context) (bool, error) {
 		}
 		return Use(ctx, q, saved.Key)
 	})
+}
+
+func (w *Worker) artistImageFailed(ctx context.Context, artist db.ClaimArtistWithoutImageRow, cause error) error {
+	if !isTemporary(ctx, cause) {
+		cause = w.giveUp(ctx, queue.ArtistPhotos, artist.ID, cause, func(q *db.Queries) (int64, error) {
+			return q.GiveUpArtistPhoto(ctx, db.GiveUpArtistPhotoParams{ID: artist.ID, ClaimedUntil: artist.ImageDueAt, ImageSourceUrl: artist.ImageSourceUrl})
+		})
+	}
+	return about("artist", artist.ID, cause)
+}
+
+func (w *Worker) refreshArtistImage(ctx context.Context, artist db.ClaimArtistWithoutImageRow) (string, error) {
+	callCtx, cancel := context.WithTimeout(priority.Background(ctx), w.timing.Lookup)
+	defer cancel()
+	resp, err := w.metadata.GetArtist(callCtx, &metadatav1.GetArtistRequest{Id: artist.MusicbrainzID.String()})
+	if code := status.Code(err); code == codes.NotFound || code == codes.InvalidArgument {
+		return "", err
+	}
+	if err != nil {
+		return "", &TemporaryError{Cause: err}
+	}
+	found := resp.GetArtist()
+	if found.GetImageUrl() == "" && slices.Contains(found.GetUnavailableSources(), metadatav1.Source_SOURCE_WIKIPEDIA) {
+		return "", &TemporaryError{Cause: errors.New("music-metadata cannot tell the address of the photo now")}
+	}
+	credit := found.GetImageCredit()
+	updated, err := w.library.queries.RefreshArtistImageSource(ctx, db.RefreshArtistImageSourceParams{
+		ID: artist.ID, ClaimedUntil: artist.ImageDueAt, ImageSourceUrl: found.GetImageUrl(), ImageAuthor: credit.GetAuthor(), ImageLicense: credit.GetLicense(),
+		ImageLicenseUrl: api.WebURLOrNone(credit.GetLicenseUrl()), ImagePageUrl: api.WebURLOrNone(credit.GetSourceUrl()),
+	})
+	if err != nil {
+		return "", &TemporaryError{Cause: err}
+	}
+	if updated == 0 {
+		return "", nil
+	}
+	return found.GetImageUrl(), nil
 }
 
 func (w *Worker) giveUp(ctx context.Context, name queue.Name, id uuid.UUID, cause error, stop func(*db.Queries) (int64, error)) error {
@@ -304,7 +347,7 @@ func SetArtistImageSource(ctx context.Context, q *db.Queries, id uuid.UUID, arti
 }
 
 func recordAttempt(ctx context.Context, q *db.Queries, itemID uuid.UUID, cause error) error {
-	return q.InsertPendingAttempt(ctx, db.InsertPendingAttemptParams{PendingItemID: itemID, AttemptedAt: time.Now(), Error: api.Printable(cause.Error())})
+	return q.InsertPendingAttempt(ctx, db.InsertPendingAttemptParams{PendingItemID: itemID, AttemptedAt: time.Now(), Error: api.ErrorText(cause)})
 }
 
 func isTemporary(ctx context.Context, err error) bool {

@@ -10,24 +10,24 @@ DELETE FROM queue_failures WHERE queue = @queue AND item_id = @item_id::uuid;
 DELETE FROM queue_failures WHERE queue = @queue AND item_id = ANY(@item_ids::uuid[]);
 
 -- name: QueueFailureIDs :many
-SELECT item_id::uuid AS item_id FROM queue_failures WHERE queue = @queue AND (@everything::boolean OR item_id = ANY(@ids::uuid[]));
+SELECT item_id::uuid AS item_id FROM open_queue_failures WHERE queue = @queue AND (@everything::boolean OR item_id = ANY(@ids::uuid[]));
 
 -- name: CountQueueFailures :many
-SELECT queue, count(*)::integer AS failed FROM queue_failures GROUP BY queue
+SELECT queue, count(*)::integer AS failed FROM open_queue_failures GROUP BY queue
 UNION ALL
 SELECT 'covers'::text AS queue, count(*)::integer AS failed FROM pending_items WHERE kind = 'missing_cover' AND status = 'escalated';
 
 -- name: ListQueueFailures :many
-SELECT queue_failures.item_id::uuid AS item_id, coalesce(releases.title, artists.name, record_labels.name, '')::text AS name,
-       releases.id AS release_id, queue_failures.artist_id, queue_failures.record_label_id,
-       queue_failures.error, queue_failures.failed_at, (count(*) OVER ())::integer AS total
-FROM queue_failures
-LEFT JOIN covers ON covers.id = queue_failures.cover_id
-LEFT JOIN releases ON releases.id = coalesce(queue_failures.release_id, covers.release_id)
-LEFT JOIN artists ON artists.id = queue_failures.artist_id
-LEFT JOIN record_labels ON record_labels.id = queue_failures.record_label_id
-WHERE queue_failures.queue = @queue
-ORDER BY queue_failures.failed_at DESC, queue_failures.item_id
+SELECT failures.item_id::uuid AS item_id, coalesce(releases.title, artists.name, record_labels.name, '')::text AS name,
+       releases.id AS release_id, failures.artist_id, failures.record_label_id,
+       failures.error, failures.failed_at, (count(*) OVER ())::integer AS total
+FROM open_queue_failures AS failures
+LEFT JOIN covers ON covers.id = failures.cover_id
+LEFT JOIN releases ON releases.id = coalesce(failures.release_id, covers.release_id)
+LEFT JOIN artists ON artists.id = failures.artist_id
+LEFT JOIN record_labels ON record_labels.id = failures.record_label_id
+WHERE failures.queue = @queue
+ORDER BY failures.failed_at DESC, failures.item_id
 LIMIT @row_limit OFFSET @row_offset;
 
 -- name: ListMissingCovers :many
@@ -50,7 +50,7 @@ WHERE kind = 'missing_cover' AND status = 'escalated' AND (@everything::boolean 
 UPDATE artists SET details_due_at = now() WHERE id = ANY(@ids::uuid[]);
 
 -- name: RequeueArtistPhotos :exec
-UPDATE artists SET image_due_at = now() WHERE id = ANY(@ids::uuid[]) AND image_source_url <> '' AND image_key = '';
+UPDATE artists SET image_due_at = now(), image_address_stale = true WHERE id = ANY(@ids::uuid[]) AND image_source_url <> '' AND image_key = '';
 
 -- name: RequeueReleaseLabels :exec
 UPDATE releases SET record_labels_due_at = now() WHERE id = ANY(@ids::uuid[]) AND NOT record_labels_edited;
@@ -62,7 +62,7 @@ UPDATE record_labels SET details_due_at = now() WHERE id = ANY(@ids::uuid[]) AND
 UPDATE covers SET small_due_at = now() WHERE id = ANY(@ids::uuid[]) AND small_key IS NULL;
 
 -- name: RequeueReleaseDetails :exec
-UPDATE releases SET details_due_at = now() WHERE id = ANY(@ids::uuid[]) AND cardinality(missing_fields) > 0;
+UPDATE releases SET details_due_at = now(), details_tries = 0 WHERE id = ANY(@ids::uuid[]) AND cardinality(missing_fields) > 0;
 
 -- name: GiveUpArtistDetails :execrows
 UPDATE artists SET details_due_at = NULL WHERE id = @id AND details_due_at = @claimed_until;
@@ -74,7 +74,7 @@ UPDATE artists SET image_due_at = NULL WHERE id = @id AND image_due_at = @claime
 UPDATE releases SET record_labels_due_at = NULL WHERE id = @id AND record_labels_due_at = @claimed_until;
 
 -- name: GiveUpLabelDetails :execrows
-UPDATE record_labels SET details_due_at = NULL WHERE id = @id AND details_due_at = @claimed_until AND musicbrainz_id = @musicbrainz_id;
+UPDATE record_labels SET details_due_at = NULL WHERE id = @id AND details_due_at = @claimed_until AND musicbrainz_id = @musicbrainz_id AND merged_into IS NULL;
 
 -- name: GiveUpSmallCover :execrows
 UPDATE covers SET small_due_at = NULL WHERE id = @id AND small_due_at = @claimed_until;
@@ -84,7 +84,8 @@ UPDATE releases SET details_due_at = NULL WHERE id = @id AND details_due_at = @c
 
 -- name: ClaimIncompleteRelease :one
 UPDATE releases
-SET details_due_at = now() + make_interval(secs => @lease_seconds)
+SET details_tries = details_tries + 1,
+    details_due_at = now() + make_interval(secs => CASE WHEN details_tries + 1 < @frequent_tries::integer THEN @retry_seconds::float8 ELSE @late_retry_seconds::float8 END)
 WHERE id = (
     SELECT due.id
     FROM releases AS due

@@ -23,14 +23,16 @@ WHERE id = (
     LIMIT 1
     FOR UPDATE SKIP LOCKED
 )
-RETURNING id, name, image_source_url, image_due_at
+RETURNING id, musicbrainz_id, name, image_source_url, image_due_at, image_address_stale
 `
 
 type ClaimArtistWithoutImageRow struct {
-	ID             uuid.UUID
-	Name           string
-	ImageSourceUrl string
-	ImageDueAt     *time.Time
+	ID                uuid.UUID
+	MusicbrainzID     uuid.UUID
+	Name              string
+	ImageSourceUrl    string
+	ImageDueAt        *time.Time
+	ImageAddressStale bool
 }
 
 func (q *Queries) ClaimArtistWithoutImage(ctx context.Context, leaseSeconds float64) (ClaimArtistWithoutImageRow, error) {
@@ -38,9 +40,11 @@ func (q *Queries) ClaimArtistWithoutImage(ctx context.Context, leaseSeconds floa
 	var i ClaimArtistWithoutImageRow
 	err := row.Scan(
 		&i.ID,
+		&i.MusicbrainzID,
 		&i.Name,
 		&i.ImageSourceUrl,
 		&i.ImageDueAt,
+		&i.ImageAddressStale,
 	)
 	return i, err
 }
@@ -429,11 +433,45 @@ func (q *Queries) PutUnusedImage(ctx context.Context, arg PutUnusedImageParams) 
 	return err
 }
 
+const refreshArtistImageSource = `-- name: RefreshArtistImageSource :execrows
+UPDATE artists
+SET image_source_url = $1, image_author = $2, image_license = $3,
+    image_license_url = $4, image_page_url = $5,
+    image_due_at = CASE WHEN $1::text = '' THEN NULL ELSE image_due_at END, image_address_stale = false
+WHERE id = $6 AND image_due_at = $7 AND image_key = '' AND NOT ('image' = ANY(edited_fields))
+`
+
+type RefreshArtistImageSourceParams struct {
+	ImageSourceUrl  string
+	ImageAuthor     string
+	ImageLicense    string
+	ImageLicenseUrl string
+	ImagePageUrl    string
+	ID              uuid.UUID
+	ClaimedUntil    *time.Time
+}
+
+func (q *Queries) RefreshArtistImageSource(ctx context.Context, arg RefreshArtistImageSourceParams) (int64, error) {
+	result, err := q.db.Exec(ctx, refreshArtistImageSource,
+		arg.ImageSourceUrl,
+		arg.ImageAuthor,
+		arg.ImageLicense,
+		arg.ImageLicenseUrl,
+		arg.ImagePageUrl,
+		arg.ID,
+		arg.ClaimedUntil,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const replaceArtistImageSource = `-- name: ReplaceArtistImageSource :exec
 UPDATE artists
 SET image_key = '', image_source_url = $1, image_author = $2, image_license = $3,
     image_license_url = $4, image_page_url = $5,
-    image_due_at = CASE WHEN $1::text = '' THEN NULL ELSE now() END
+    image_due_at = CASE WHEN $1::text = '' THEN NULL ELSE now() END, image_address_stale = false
 WHERE id = $6
 `
 

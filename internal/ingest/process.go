@@ -123,7 +123,7 @@ func (w *Worker) postpone(ctx context.Context, item db.ClaimPendingItemRow, caus
 			return err
 		}
 		if err := q.InsertPendingAttemptUnlessRepeated(ctx, db.InsertPendingAttemptUnlessRepeatedParams{
-			PendingItemID: item.ID, AttemptedAt: time.Now(), Error: api.Printable(cause.Error()),
+			PendingItemID: item.ID, AttemptedAt: time.Now(), Error: api.ErrorText(cause),
 		}); err != nil {
 			return err
 		}
@@ -228,7 +228,7 @@ func parkWithoutScore(ctx context.Context, q *db.Queries, m *message, releaseID 
 }
 
 func recordAttempt(ctx context.Context, q *db.Queries, itemID uuid.UUID, cause error) error {
-	return q.InsertPendingAttempt(ctx, db.InsertPendingAttemptParams{PendingItemID: itemID, AttemptedAt: time.Now(), Error: api.Printable(cause.Error())})
+	return q.InsertPendingAttempt(ctx, db.InsertPendingAttemptParams{PendingItemID: itemID, AttemptedAt: time.Now(), Error: api.ErrorText(cause)})
 }
 
 func isDataException(err error) bool {

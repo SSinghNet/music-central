@@ -18,6 +18,8 @@ type Edition struct {
 	Note string
 }
 
+var ErrOtherEdition = errors.New("the answer has another edition")
+
 func SaveAlbum(ctx context.Context, q *db.Queries, release *metadatav1.Release, requested Edition) (uuid.UUID, error) {
 	album, err := albumRow(release, requested)
 	if err != nil {
@@ -61,7 +63,7 @@ func albumRow(release *metadatav1.Release, requested Edition) (db.InsertAlbumPar
 	if editionID != nil {
 		edition := release.GetEdition()
 		if edition.GetId() != editionID.String() {
-			return db.InsertAlbumParams{}, fmt.Errorf("release %s has edition %q, not the requested %q", release.GetId(), edition.GetId(), requested.ID)
+			return db.InsertAlbumParams{}, fmt.Errorf("release %s: %w: got %q, want %q", release.GetId(), ErrOtherEdition, edition.GetId(), requested.ID)
 		}
 		title, disambiguation, released = edition.GetTitle(), edition.GetDisambiguation(), edition.GetDate()
 	}

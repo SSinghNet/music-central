@@ -161,3 +161,32 @@ func TestResettingAnArtistClearsItsFailure(t *testing.T) {
 	api.Expect(200, "POST", "/v1/admin/artists/"+artist+"/edits/reset", admin, object{"fields": []string{"ARTIST_FIELD_BIO"}})
 	equal(t, "failed", api.queueCounts("ARTIST_DETAILS")[2], 0)
 }
+
+func TestFailuresOfUnusedArtistsAndLabelsAreLeftOut(t *testing.T) {
+	t.Parallel()
+	api := Start(t, nil)
+	admin, artist, release := api.Login("admin"), api.Artist("loveless"), api.Data.Releases["loveless"]
+	api.Change(func(ctx context.Context, q *db.Queries) error {
+		return store.EditRecordLabels(ctx, q, release, []store.RecordLabelChoice{{Name: "Creation"}})
+	})
+	label := api.Expect(200, "GET", "/v1/releases/"+release.String(), "", nil).Text("release.record_labels.0.id")
+	databasetest.FinishQueues(t, api.Pool, release)
+	api.fail(queue.ArtistDetails, artist)
+	api.fail(queue.LabelDetails, label)
+	expect := func(when string, want int) {
+		t.Helper()
+		for _, kind := range []string{"ARTIST_DETAILS", "LABEL_DETAILS"} {
+			listed := api.Expect(200, "GET", failuresPath+"?kind="+queuePrefix+kind, admin, nil)
+			equal(t, kind+" "+when, []any{api.queueCounts(kind)[2], len(items(listed, "failures")), listed.Get("total_size")}, []any{want, want, want})
+		}
+	}
+	expect("in use", 1)
+	databasetest.ForgetCreditsAndLabels(t, api.Pool)
+	expect("unused", 0)
+	for kind, id := range map[string]string{"ARTIST_DETAILS": artist, "LABEL_DETAILS": label} {
+		for _, body := range []object{{"all": true}, {"ids": []string{id}}} {
+			body["kind"] = queuePrefix + kind
+			equal(t, kind+" retried", api.Expect(200, "POST", retryPath, admin, body).Get("retried_count"), 0)
+		}
+	}
+}

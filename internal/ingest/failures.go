@@ -11,11 +11,12 @@ import (
 	"github.com/SSinghNet/music-central/internal/database"
 	"github.com/SSinghNet/music-central/internal/database/db"
 	"github.com/SSinghNet/music-central/internal/queue"
+	"github.com/SSinghNet/music-central/internal/store"
 )
 
 func isPermanent(err error) bool {
 	code := status.Code(err)
-	return code == codes.NotFound || code == codes.InvalidArgument
+	return code == codes.NotFound || code == codes.InvalidArgument || errors.Is(err, store.ErrOtherEdition)
 }
 
 func (w *Worker) giveUp(ctx context.Context, name queue.Name, id uuid.UUID, cause error, stop func(*db.Queries) (int64, error)) error {
