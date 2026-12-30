@@ -7,6 +7,7 @@ import (
 	centralv1 "github.com/SSinghNet/music-contracts/gen/go/music/central/v1"
 	metadatav1 "github.com/SSinghNet/music-contracts/gen/go/music/metadata/v1"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/SSinghNet/music-central/internal/database/db"
 	"github.com/SSinghNet/music-central/internal/store"
@@ -39,6 +40,23 @@ func (r *Resolver) Fetch(ctx context.Context, reference *centralv1.MusicBrainzRe
 	}
 	return func(ctx context.Context, q *db.Queries) (uuid.UUID, error) {
 		return store.SaveAlbum(ctx, q, resp.GetRelease(), edition)
+	}, nil
+}
+
+func Saved(ctx context.Context, q *db.Queries, reference *centralv1.MusicBrainzReference) (Save, error) {
+	_, err := store.SavedRelease(ctx, q, reference)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return func(ctx context.Context, q *db.Queries) (uuid.UUID, error) {
+		id, err := store.SavedRelease(ctx, q, reference)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return uuid.Nil, ErrReleaseGone
+		}
+		return id, err
 	}, nil
 }
 

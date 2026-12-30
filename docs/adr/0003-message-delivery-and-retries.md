@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, 2026-12-27. Changed the same day, with the owner's approval: an outage no longer uses up retries. Changed 2026-12-30: a lookup of details that gets a permanent answer stops, see ADR 18.
+Accepted, 2026-12-27. Changed the same day, with the owner's approval: an outage no longer uses up retries. Changed 2026-12-30: a lookup of details that gets a permanent answer stops, see ADR 18, and a matched release that is already saved is not fetched again.
 
 ## Context
 
@@ -18,6 +18,7 @@ The consumer first read all its topics through one Kafka client. A client fetche
 - A message that cannot be resolved or saved becomes a pending item, and its offset is committed. It is retried from the database 3 times, 5 minutes apart, and then escalated. An admin's retry gives it 3 new tries. Only a failure to store anything at all holds up the partition.
 - A lookup that fails with `UNAVAILABLE`, `DEADLINE_EXCEEDED` or `RESOURCE_EXHAUSTED` is an outage and does not count as a retry. The item is tried again after 5 minutes, without a limit. The attempt is recorded only if its error differs from the last one, and an item keeps its newest 100 attempts, because an outage with varying errors would otherwise add rows without end.
 - After an outage, the connection to `music-metadata` is tried again at most about 6 seconds apart. The gRPC default of up to 2 minutes would fail calls long after it is back.
+- After the match, a release that is already in the catalog is not fetched from `music-metadata`, because saving it again would change nothing. If it is deleted before the message is saved, the message becomes a pending item and its retry fetches the release.
 - Lookups happen outside transactions. A retry claims its item by moving `next_retry_at` 3 minutes ahead, and saves only if that claim still stands. A crashed instance's item becomes due again, and an item resolved by hand meanwhile is left alone.
 - A malformed message is kept as an escalated item marked `malformed`. Its key is not used to skip later messages. A key that Postgres cannot store as text makes a message malformed. If Postgres cannot store the payload as JSON, it is kept in `raw_base64`.
 - Each topic has its own Kafka client, all in one consumer group. Each instance does one thing at a time: one message from each topic, then one due retry, then one item from each queue of background lookups.

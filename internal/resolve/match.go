@@ -13,6 +13,7 @@ import (
 
 var (
 	ErrNoMatch     = errors.New("no match")
+	ErrReleaseGone = errors.New("the release was deleted during the lookup")
 	errNoRecording = errors.New("the track match has no recording ID")
 )
 

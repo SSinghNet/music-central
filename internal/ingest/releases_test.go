@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/SSinghNet/music-central/internal/database/databasetest"
 	"github.com/SSinghNet/music-central/internal/database/db"
+	"github.com/SSinghNet/music-central/internal/resolve"
 )
 
 func TestMatchedReleaseBecomesNewMusic(t *testing.T) {
@@ -304,4 +306,80 @@ func TestCompleteByHand(t *testing.T) {
 	if err := h.complete(uuid.New(), release, nil); status.Code(err) != codes.NotFound {
 		t.Errorf("unknown item: %v", err)
 	}
+}
+
+func TestReleaseInTheCatalogIsNotFetchedAgain(t *testing.T) {
+	edition := &metadatav1.ReleaseMatch{Release: albumMatch.Release, EditionId: editionID, EditionNote: "Deluxe Edition"}
+	for name, c := range map[string]struct {
+		match *metadatav1.ReleaseMatch
+		kind  string
+	}{"album": {albumMatch, "album"}, "edition": {edition, "album"}, "track": {trackMatch, "track"}} {
+		t.Run(name, func(t *testing.T) {
+			h := start(t)
+			h.metadata.answer(c.match, nil)
+			h.metadata.gaps = []metadatav1.Source{metadatav1.Source_SOURCE_WIKIPEDIA}
+			h.consume(TopicReleases, "event-1", scraped(map[string]any{"release_type": c.kind}))
+			before := h.release()
+			h.consume(TopicReleases, "event-2", scraped(map[string]any{"id": "event-2", "source": "Stereogum", "release_type": c.kind}))
+			h.counts(map[string]int{"releases": 1, "new_music": 2, "pending_items": 0})
+			if got := h.metadata.fetchCount(); got != 1 {
+				t.Errorf("fetched %d times", got)
+			}
+			if after := h.release(); !reflect.DeepEqual(before, after) {
+				t.Errorf("release changed from %+v to %+v", before, after)
+			}
+			if c.kind == "album" {
+				if worked, err := h.CompleteOneRelease(t.Context()); !worked || err != nil {
+					t.Errorf("the missing description is not looked up: %v, %v", worked, err)
+				}
+			}
+		})
+	}
+}
+
+func TestLegacyAlbumInTheCatalogIsNotFetchedAgain(t *testing.T) {
+	h := start(t)
+	h.consume(TopicReleases, "event-1", scraped(nil))
+	h.consume(TopicLegacyAlbums, "412", legacy(nil))
+	h.counts(map[string]int{"releases": 1, "new_music": 1, "legacy_albums": 1, "reviews": 1, "pending_items": 0})
+	if tags := h.tags(h.releaseID()); tags["art rock"] != "manual" || h.metadata.fetchCount() != 1 {
+		t.Errorf("tags = %v after %d fetches", tags, h.metadata.fetchCount())
+	}
+}
+
+func TestAnotherEditionOfAReleaseInTheCatalogIsFetched(t *testing.T) {
+	h := start(t)
+	h.consume(TopicReleases, "event-1", scraped(nil))
+	h.metadata.answer(&metadatav1.ReleaseMatch{Release: albumMatch.Release, EditionId: editionID, EditionNote: "Deluxe Edition"}, nil)
+	h.consume(TopicReleases, "event-2", scraped(map[string]any{"id": "event-2"}))
+	h.counts(map[string]int{"releases": 2, "new_music": 2})
+	if got := h.metadata.fetchCount(); got != 2 {
+		t.Errorf("fetched %d times", got)
+	}
+}
+
+func TestReleaseDeletedDuringTheMatchIsFetchedOnRetry(t *testing.T) {
+	h := start(t)
+	h.consume(TopicReleases, "event-1", scraped(nil))
+	save, err := h.resolve(t.Context(), mustDecode(t, "event-2", scraped(map[string]any{"id": "event-2"})))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.queries.DeleteRelease(t.Context(), h.releaseID()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := save(t.Context(), h.queries); !errors.Is(err, resolve.ErrReleaseGone) {
+		t.Errorf("err = %v", err)
+	}
+	h.consume(TopicReleases, "event-2", scraped(map[string]any{"id": "event-2"}))
+	h.counts(map[string]int{"releases": 1, "new_music": 1})
+}
+
+func mustDecode(t *testing.T, key string, payload []byte) *message {
+	t.Helper()
+	m, err := decode(TopicReleases, key, payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m
 }
