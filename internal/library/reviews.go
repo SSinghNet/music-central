@@ -128,6 +128,28 @@ func (s *Service) ListReleaseReviews(ctx context.Context, req *pb.ListReleaseRev
 	return &pb.ListReleaseReviewsResponse{Reviews: reviews, NextPageToken: found.Next, TotalSize: found.Total}, nil
 }
 
+func (s *Service) ListRecentReviews(ctx context.Context, req *pb.ListRecentReviewsRequest) (*pb.ListRecentReviewsResponse, error) {
+	page, err := api.ParsePage(req)
+	if err != nil {
+		return nil, err
+	}
+	found, err := api.List(page, func(limit, offset int32) ([]db.ListRecentReviewsRow, error) {
+		return s.queries.ListRecentReviews(ctx, db.ListRecentReviewsParams{RowLimit: limit, RowOffset: offset})
+	}, func(row db.ListRecentReviewsRow) int32 { return row.Total })
+	if err != nil {
+		return nil, err
+	}
+	var rows []db.Review
+	for _, row := range found.Rows {
+		rows = append(rows, row.Review)
+	}
+	reviews, err := s.reviews(ctx, rows)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.ListRecentReviewsResponse{Reviews: reviews, NextPageToken: found.Next, TotalSize: found.Total}, nil
+}
+
 func (s *Service) GetUser(ctx context.Context, req *pb.GetUserRequest) (*pb.GetUserResponse, error) {
 	id, err := api.ParseID("id", req.GetId())
 	if err != nil {

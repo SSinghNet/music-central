@@ -40,6 +40,52 @@ func (q *Queries) DeleteUserReleaseReview(ctx context.Context, arg DeleteUserRel
 	return result.RowsAffected(), nil
 }
 
+const listRecentReviews = `-- name: ListRecentReviews :many
+SELECT reviews.id, reviews.user_id, reviews.release_id, reviews.score, reviews.text_markdown, reviews.created_at, reviews.updated_at, (SELECT count(*) FROM reviews AS counted)::integer AS total
+FROM reviews
+ORDER BY created_at DESC, id DESC
+LIMIT $1 OFFSET $2
+`
+
+type ListRecentReviewsParams struct {
+	RowLimit  int32
+	RowOffset int32
+}
+
+type ListRecentReviewsRow struct {
+	Review Review
+	Total  int32
+}
+
+func (q *Queries) ListRecentReviews(ctx context.Context, arg ListRecentReviewsParams) ([]ListRecentReviewsRow, error) {
+	rows, err := q.db.Query(ctx, listRecentReviews, arg.RowLimit, arg.RowOffset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRecentReviewsRow
+	for rows.Next() {
+		var i ListRecentReviewsRow
+		if err := rows.Scan(
+			&i.Review.ID,
+			&i.Review.UserID,
+			&i.Review.ReleaseID,
+			&i.Review.Score,
+			&i.Review.TextMarkdown,
+			&i.Review.CreatedAt,
+			&i.Review.UpdatedAt,
+			&i.Total,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listReleaseReviews = `-- name: ListReleaseReviews :many
 SELECT reviews.id, reviews.user_id, reviews.release_id, reviews.score, reviews.text_markdown, reviews.created_at, reviews.updated_at, (count(*) OVER ())::integer AS total
 FROM reviews

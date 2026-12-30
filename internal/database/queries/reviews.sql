@@ -19,6 +19,12 @@ WHERE release_id = @release_id
 ORDER BY created_at DESC, id DESC
 LIMIT @row_limit OFFSET @row_offset;
 
+-- name: ListRecentReviews :many
+SELECT sqlc.embed(reviews), (SELECT count(*) FROM reviews AS counted)::integer AS total
+FROM reviews
+ORDER BY created_at DESC, id DESC
+LIMIT @row_limit OFFSET @row_offset;
+
 -- name: ListUserReviews :many
 SELECT sqlc.embed(reviews), (count(*) OVER ())::integer AS total
 FROM reviews
