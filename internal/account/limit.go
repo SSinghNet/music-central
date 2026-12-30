@@ -14,8 +14,10 @@ import (
 )
 
 const (
-	mostLoginAttempts = 10
-	loginWindow       = 15 * time.Minute
+	mostLoginAttempts        = 100
+	mostLoginAddressAttempts = 20
+	loginWindow              = 15 * time.Minute
+	tooManyLogins            = "too many failed logins, try again later"
 )
 
 type userLimit struct {
@@ -41,7 +43,24 @@ func (s *Service) countLoginAttempt(ctx context.Context, username string) error 
 	if counted.Attempts <= mostLoginAttempts {
 		return nil
 	}
-	return limited("too many failed logins, try again later", counted.SecondsLeft)
+	return limited(tooManyLogins, counted.SecondsLeft)
+}
+
+func (s *Service) countLoginAddressAttempt(ctx context.Context, address string) error {
+	if address == "" {
+		return nil
+	}
+	if err := s.queries.DeleteExpiredLoginAddressAttempts(ctx); err != nil {
+		return err
+	}
+	counted, err := s.queries.CountLoginAddressAttempt(ctx, db.CountLoginAddressAttemptParams{Address: address, WindowSeconds: loginWindow.Seconds()})
+	if err != nil {
+		return err
+	}
+	if counted.Attempts <= mostLoginAddressAttempts {
+		return nil
+	}
+	return limited(tooManyLogins, counted.SecondsLeft)
 }
 
 func (s *Service) countUserAttempt(ctx context.Context, userID uuid.UUID, limit userLimit) error {

@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, 2026-12-27.
+Accepted, 2026-12-27. ADR 17 raises the limit to 100 attempts and adds a limit by address.
 
 ## Context
 
