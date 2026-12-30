@@ -26,7 +26,6 @@ func Open(ctx context.Context, url string) (*Pool, error) {
 	}
 	forLookups := config.Copy()
 	forLookups.MaxConns = max(1, config.MaxConns/2)
-	config.MaxConns = max(1, config.MaxConns-forLookups.MaxConns)
 	setUnlessChosen(config, "plan_cache_mode", "force_custom_plan")
 	setUnlessChosen(forLookups, "plan_cache_mode", "force_generic_plan")
 	main, err := connect(ctx, config)

@@ -315,18 +315,18 @@ func TestPoolLeavesRoomForSlowRequests(t *testing.T) {
 	if strings.Contains(address, "?") {
 		separator = "&"
 	}
-	for url, enough := range map[string]func(int32) bool{
-		address:                                  func(most int32) bool { return most >= 16 },
-		address + separator + "pool_max_conns=3": func(most int32) bool { return most == 3 },
-		address + separator + "pool_max_conns=1": func(most int32) bool { return most == 2 },
+	for url, enough := range map[string]func(main, lookups int32) bool{
+		address:                                  func(main, lookups int32) bool { return main >= 16 && lookups == main/2 },
+		address + separator + "pool_max_conns=6": func(main, lookups int32) bool { return main == 6 && lookups == 3 },
+		address + separator + "pool_max_conns=1": func(main, lookups int32) bool { return main == 1 && lookups == 1 },
 	} {
 		pool, err := database.Open(t.Context(), url)
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer pool.Close()
-		if most := pool.Config().MaxConns + pool.Lookups().Config().MaxConns; !enough(most) {
-			t.Errorf("most connections = %d", most)
+		if main, lookups := pool.Config().MaxConns, pool.Lookups().Config().MaxConns; !enough(main, lookups) {
+			t.Errorf("most connections = %d and %d for lookups", main, lookups)
 		}
 		for mode, connections := range map[string]*pgxpool.Pool{"force_custom_plan": pool.Pool, "force_generic_plan": pool.Lookups()} {
 			var plans, jit string
@@ -412,7 +412,7 @@ func TestLookupsReusePlansAndOtherQueriesDoNot(t *testing.T) {
 	if strings.Contains(address, "?") {
 		separator = "&"
 	}
-	single, err := database.Open(t.Context(), address+separator+"pool_max_conns=2")
+	single, err := database.Open(t.Context(), address+separator+"pool_max_conns=1")
 	if err != nil {
 		t.Fatal(err)
 	}
