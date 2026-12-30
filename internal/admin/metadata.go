@@ -31,7 +31,13 @@ func (s *Service) SearchMetadata(ctx context.Context, req *pb.SearchMetadataRequ
 	if err != nil {
 		return nil, err
 	}
-	found, err := s.metadata.Search(ctx, &metadatav1.SearchRequest{Query: query, PageSize: limit, PageToken: req.GetPageToken()})
+	types, releaseTypes, err := searchTypes(req.GetType())
+	if err != nil {
+		return nil, err
+	}
+	found, err := s.metadata.Search(ctx, &metadatav1.SearchRequest{
+		Query: query, Types: types, ReleaseTypes: releaseTypes, PageSize: limit, PageToken: req.GetPageToken(),
+	})
 	if err != nil {
 		return nil, resolve.PublicError(err)
 	}
@@ -40,6 +46,7 @@ func (s *Service) SearchMetadata(ctx context.Context, req *pb.SearchMetadataRequ
 	for _, release := range found.GetReleases() {
 		matches = append(matches, &metadatav1.ReleaseMatch{Release: release})
 	}
+	matches = append(matches, found.GetTracks()...)
 	if resp.Releases, err = s.candidates(ctx, matches); err != nil {
 		return nil, err
 	}
@@ -47,6 +54,25 @@ func (s *Service) SearchMetadata(ctx context.Context, req *pb.SearchMetadataRequ
 		resp.Artists = append(resp.Artists, &pb.MetadataArtist{MusicbrainzId: artist.GetId(), Name: artist.GetName(), Disambiguation: artist.GetDisambiguation()})
 	}
 	return resp, nil
+}
+
+func searchTypes(wanted pb.MetadataSearchType) ([]metadatav1.EntityType, []metadatav1.ReleaseType, error) {
+	releases := []metadatav1.EntityType{metadatav1.EntityType_ENTITY_TYPE_RELEASE}
+	switch wanted {
+	case pb.MetadataSearchType_METADATA_SEARCH_TYPE_UNSPECIFIED:
+		return nil, nil, nil
+	case pb.MetadataSearchType_METADATA_SEARCH_TYPE_ALBUM:
+		return releases, []metadatav1.ReleaseType{metadatav1.ReleaseType_RELEASE_TYPE_ALBUM}, nil
+	case pb.MetadataSearchType_METADATA_SEARCH_TYPE_EP:
+		return releases, []metadatav1.ReleaseType{metadatav1.ReleaseType_RELEASE_TYPE_EP}, nil
+	case pb.MetadataSearchType_METADATA_SEARCH_TYPE_SINGLE:
+		return releases, []metadatav1.ReleaseType{metadatav1.ReleaseType_RELEASE_TYPE_SINGLE}, nil
+	case pb.MetadataSearchType_METADATA_SEARCH_TYPE_TRACK:
+		return []metadatav1.EntityType{metadatav1.EntityType_ENTITY_TYPE_TRACK}, nil, nil
+	case pb.MetadataSearchType_METADATA_SEARCH_TYPE_ARTIST:
+		return []metadatav1.EntityType{metadatav1.EntityType_ENTITY_TYPE_ARTIST}, nil, nil
+	}
+	return nil, nil, api.Invalid("type", "must be one of the search types")
 }
 
 func (s *Service) ListReleaseGroupEditions(ctx context.Context, req *pb.ListReleaseGroupEditionsRequest) (*pb.ListReleaseGroupEditionsResponse, error) {

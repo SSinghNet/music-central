@@ -47,3 +47,32 @@ JOIN releases ON releases.id = reviews.release_id
 WHERE reviews.user_id = @user_id AND releases.release_date IS NOT NULL
   AND (releases.type IN ('track', 'single')) = @tracks::boolean
 ORDER BY year DESC;
+
+-- name: ListReviews :many
+WITH people AS MATERIALIZED (
+    SELECT users.id, search_text(users.username || ' ' || users.display_name) AS names
+    FROM users
+    WHERE cardinality(@patterns::text[]) > 0
+), matching AS (
+    SELECT reviews.id, reviews.created_at
+    FROM reviews
+    WHERE cardinality(@patterns::text[]) = 0
+    UNION ALL
+    SELECT reviews.id, reviews.created_at
+    FROM reviews
+    JOIN people ON people.id = reviews.user_id
+    JOIN releases ON releases.id = reviews.release_id
+    WHERE cardinality(@patterns::text[]) > 0
+      AND (releases.title_search || ' ' || people.names || ' '
+           || coalesce((SELECT string_agg(release_artists.name_search, ' ') FROM release_artists WHERE release_artists.release_id = releases.id), ''))
+          LIKE ALL(@patterns::text[])
+), page AS (
+    SELECT matching.id, matching.created_at, (SELECT count(*) FROM matching AS counted)::integer AS total
+    FROM matching
+    ORDER BY matching.created_at DESC, matching.id DESC
+    LIMIT @row_limit OFFSET @row_offset
+)
+SELECT sqlc.embed(reviews), page.total
+FROM page
+JOIN reviews ON reviews.id = page.id
+ORDER BY page.created_at DESC, page.id DESC;
