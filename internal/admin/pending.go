@@ -339,6 +339,15 @@ func (s *Service) RestorePendingItem(ctx context.Context, req *pb.RestorePending
 	}
 	var item *pb.PendingItem
 	err = database.InTransaction(ctx, s.pool, func(q *db.Queries) error {
+		found, err := q.AdminGetPendingItem(ctx, id)
+		if err != nil {
+			return api.OrNotFound(err, "pending item")
+		}
+		if found.Kind == kindMissingCover {
+			if _, err := q.LockRelease(ctx, *found.ReleaseID); err != nil {
+				return api.OrNotFound(err, "pending item")
+			}
+		}
 		row, err := q.AdminLockPendingItem(ctx, id)
 		if err != nil {
 			return api.OrNotFound(err, "pending item")

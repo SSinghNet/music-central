@@ -2,6 +2,7 @@ package apitest
 
 import (
 	"bytes"
+	"context"
 	"image"
 	"image/color"
 	_ "image/jpeg"
@@ -10,7 +11,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"github.com/SSinghNet/music-central/internal/database/databasetest"
+	"github.com/SSinghNet/music-central/internal/database/db"
 	"github.com/SSinghNet/music-central/internal/images/imagestest"
 	"github.com/SSinghNet/music-central/internal/queue"
 	"github.com/SSinghNet/music-central/internal/server"
@@ -143,6 +147,54 @@ func TestAdminCovers(t *testing.T) {
 	}
 	api.ExpectError(invalidArgument, "image", "POST", covers, admin, object{})
 	equal(t, "busy source", api.Call("POST", covers, admin, object{"url": source.URL + "/busy"}).Status, 503)
+}
+
+func TestDeletingTheOnlyCoverListsItAsMissing(t *testing.T) {
+	api := startWithImages(t)
+	admin := api.Login("admin")
+	statuses := func(release string) []string {
+		t.Helper()
+		found := []string{}
+		for _, item := range api.Items("/v1/admin/pending?kinds=PENDING_KIND_MISSING_COVER", "items", admin) {
+			if item.Text("release_id") == release {
+				found = append(found, item.Text("status"))
+			}
+		}
+		return found
+	}
+	add := func(release string) string {
+		t.Helper()
+		body := object{"upload_id": api.upload(admin, imagestest.PNG(t, 9, 9, color.White))}
+		return api.Expect(200, "POST", "/v1/admin/releases/"+release+"/covers", admin, body).Text("cover.id")
+	}
+	remove := func(release, cover string) {
+		t.Helper()
+		api.Expect(200, "DELETE", "/v1/admin/releases/"+release+"/covers/"+cover, admin, nil)
+	}
+
+	flagged := api.Release("rival-dealer")
+	first, second := add(flagged), add(flagged)
+	remove(flagged, first)
+	equal(t, "with a cover left", statuses(flagged), []string{"PENDING_STATUS_RESOLVED"})
+	remove(flagged, second)
+	equal(t, "without a cover", statuses(flagged), []string{"PENDING_STATUS_ESCALATED"})
+	add(flagged)
+	equal(t, "with a new cover", statuses(flagged), []string{"PENDING_STATUS_RESOLVED"})
+
+	added := api.AddAlbums(newAlbum{title: "Handled", artist: "Someone"}, newAlbum{title: "Still waiting", artist: "Someone"})
+	handled, waiting := added[0], added[1]
+	api.Change(func(ctx context.Context, q *db.Queries) error { return q.CoverHandled(ctx, uuid.MustParse(handled)) })
+	for range 2 {
+		remove(handled, add(handled))
+		equal(t, "never flagged before", statuses(handled), []string{"PENDING_STATUS_ESCALATED"})
+	}
+	remove(waiting, add(waiting))
+	equal(t, "cover still to be looked up", statuses(waiting), []string{})
+
+	item := api.Items("/v1/admin/pending?kinds=PENDING_KIND_MISSING_COVER&q=handled", "items", admin)[0].Text("id")
+	api.Expect(200, "POST", "/v1/admin/pending/"+item+"/dismiss", admin, object{})
+	remove(handled, add(handled))
+	equal(t, "dismissed", statuses(handled), []string{"PENDING_STATUS_DISMISSED"})
 }
 
 func TestRematchCleansUpAfterItself(t *testing.T) {

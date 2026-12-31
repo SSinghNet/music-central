@@ -6,11 +6,13 @@ import (
 	"testing"
 	"time"
 
+	metadatav1 "github.com/SSinghNet/music-contracts/gen/go/music/metadata/v1"
 	"github.com/google/uuid"
 
 	"github.com/SSinghNet/music-central/internal/database/databasetest"
 	"github.com/SSinghNet/music-central/internal/database/db"
 	"github.com/SSinghNet/music-central/internal/ingest"
+	"github.com/SSinghNet/music-central/internal/server"
 )
 
 func TestAdminDeleteReleaseSaysWhatHoldsIt(t *testing.T) {
@@ -88,6 +90,74 @@ func TestADeletedReleaseIsNotImportedAgain(t *testing.T) {
 	}
 	a.do(200, "POST", "pending/"+direct+"/restore", nil)
 	a.do(200, "POST", "pending/"+direct+"/resolve", adminGroup(adminNewGroup))
+}
+
+func TestADismissedOldReviewOutlivesItsRelease(t *testing.T) {
+	t.Parallel()
+	metadata := newAdminMetadata(t)
+	metadata.match = &metadatav1.ReleaseMatch{Release: &metadatav1.ReleaseSummary{Id: adminNewGroup}}
+	completer := ingest.Completer{LegacyReviewer: "avery"}
+	a := StartWith(t, server.Dependencies{Metadata: metadata, Completer: completer})
+	admin := a.Login("admin")
+	worker := ingest.NewWorker(a.Pool, metadata, completer, ingest.DefaultTiming)
+	releases, items := databasetest.Count(t, a.Pool, "releases"), databasetest.Count(t, a.Pool, "pending_items")
+	const review = "Loud, then quiet."
+	importAlbum := func() {
+		t.Helper()
+		message := `{"legacy_id": 900, "name": "New Album", "artists": ["New Artist"], "release_date": "2020-01-02", "score": null,
+			"review": "` + review + `", "tags": ["old tag"], "created_at": "2024-01-02T03:04:05Z", "updated_at": "2024-02-03T04:05:06Z"}`
+		if err := worker.Consume(t.Context(), ingest.TopicLegacyAlbums, []byte("900"), []byte(message)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	item := ""
+	check := func(when, kind, status string, addedReleases int) {
+		t.Helper()
+		equal(t, "pending items "+when, databasetest.Count(t, a.Pool, "pending_items"), items+1)
+		equal(t, "releases "+when, databasetest.Count(t, a.Pool, "releases"), releases+addedReleases)
+		got := a.Expect(200, "GET", "/v1/admin/pending/"+item+"?without_candidates=true", admin, nil)
+		equal(t, "kind "+when, got.Text("item.kind"), "PENDING_KIND_"+kind)
+		equal(t, "status "+when, got.Text("item.status"), "PENDING_STATUS_"+status)
+		equal(t, "old review "+when, got.Text("item.original.review_markdown"), review)
+		equal(t, "has a release "+when, got.Text("item.release_id") != "", addedReleases > 0)
+	}
+	change := func(action string, body object) Response {
+		t.Helper()
+		return a.Expect(200, "POST", "/v1/admin/pending/"+item+"/"+action, admin, body)
+	}
+
+	importAlbum()
+	for _, found := range databasetest.PendingItems(t, a.Pool) {
+		if found.MessageKey == "900" {
+			item = found.ID.String()
+		}
+	}
+	check("after the first import", "REVIEW_WITHOUT_SCORE", "ESCALATED", 1)
+	change("dismiss", object{})
+	importAlbum()
+	check("after importing a dismissed album", "REVIEW_WITHOUT_SCORE", "DISMISSED", 1)
+
+	release := a.Expect(200, "GET", "/v1/admin/pending/"+item, admin, nil).Text("item.release_id")
+	a.Expect(200, "DELETE", "/v1/admin/releases/"+release, admin, nil)
+	check("after deleting the release", "UNMATCHED_RELEASE", "DISMISSED", 0)
+	importAlbum()
+	check("after importing a deleted release", "UNMATCHED_RELEASE", "DISMISSED", 0)
+
+	change("restore", object{})
+	check("after restoring", "UNMATCHED_RELEASE", "ESCALATED", 0)
+	change("retry", object{})
+	if worked, err := worker.RetryOne(t.Context()); !worked || err != nil {
+		t.Fatalf("retry = %v, %v", worked, err)
+	}
+	check("after the retry", "REVIEW_WITHOUT_SCORE", "ESCALATED", 1)
+	again := change("resolve", object{"score": 71}).Text("release.id")
+	check("after resolving", "REVIEW_WITHOUT_SCORE", "RESOLVED", 1)
+	saved := a.Items("/v1/releases/"+again+"/reviews", "reviews", "")
+	equal(t, "reviews", len(saved), 1)
+	equal(t, "review", saved[0].Text("text_markdown"), review)
+	equal(t, "score", saved[0].Get("score"), 71)
+	importAlbum()
+	check("after importing a resolved album", "REVIEW_WITHOUT_SCORE", "RESOLVED", 1)
 }
 
 func TestConcurrentReviewAndDeleteLoseNothing(t *testing.T) {

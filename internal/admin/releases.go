@@ -270,7 +270,7 @@ func (s *Service) DeleteRelease(ctx context.Context, req *pb.DeleteReleaseReques
 		if err := checkUnused(ctx, q, id); err != nil {
 			return err
 		}
-		if err := q.DismissResolvedMentions(ctx, &id); err != nil {
+		if err := q.KeepItemsAsDismissed(ctx, &id); err != nil {
 			return err
 		}
 		if err := q.DismissMentions(ctx, id); err != nil {

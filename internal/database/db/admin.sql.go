@@ -214,14 +214,15 @@ func (q *Queries) DismissMentions(ctx context.Context, releaseID uuid.UUID) erro
 	return err
 }
 
-const dismissResolvedMentions = `-- name: DismissResolvedMentions :exec
+const keepItemsAsDismissed = `-- name: KeepItemsAsDismissed :exec
 UPDATE pending_items
-SET status = 'dismissed', release_id = NULL
-WHERE release_id = $1 AND topic = 'releases' AND kind = 'unmatched_release'
+SET kind = 'unmatched_release', status = 'dismissed', release_id = NULL
+WHERE release_id = $1
+  AND ((topic = 'releases' AND kind = 'unmatched_release') OR (topic = 'legacy-albums' AND status = 'dismissed'))
 `
 
-func (q *Queries) DismissResolvedMentions(ctx context.Context, releaseID *uuid.UUID) error {
-	_, err := q.db.Exec(ctx, dismissResolvedMentions, releaseID)
+func (q *Queries) KeepItemsAsDismissed(ctx context.Context, releaseID *uuid.UUID) error {
+	_, err := q.db.Exec(ctx, keepItemsAsDismissed, releaseID)
 	return err
 }
 
