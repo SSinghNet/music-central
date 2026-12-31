@@ -9,7 +9,6 @@ var lookups = map[string]bool{
 	"ArtistsByID":         true,
 	"CountListItems":      true,
 	"CountListened":       true,
-	"FollowState":         true,
 	"GetArtist":           true,
 	"GetRelease":          true,
 	"GetUser":             true,

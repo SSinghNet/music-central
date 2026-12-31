@@ -209,8 +209,6 @@ func TestUnknownIDsAreNotFound(t *testing.T) {
 		{"DELETE", "/v1/admin/releases/" + absentID, nil},
 		{"POST", "/v1/admin/pending/" + absentID + "/restore", object{}},
 		{"DELETE", "/v1/me/sessions/" + absentID, nil},
-		{"GET", "/v1/users/" + absentID + "/following", nil},
-		{"GET", "/v1/users/" + absentID + "/followers", nil},
 		{"GET", "/v1/users/" + absentID + "/statistics", nil},
 		{"DELETE", "/v1/admin/reviews/" + absentID, nil},
 		{"GET", "/v1/nothing-here", nil},
