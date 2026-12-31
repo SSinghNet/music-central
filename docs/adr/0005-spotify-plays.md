@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, 2026-12-27.
+Accepted, 2026-12-27. Changed 2026-12-31: refreshes of access tokens are limited.
 
 ## Context
 
@@ -13,6 +13,7 @@ The owner wants to see recent and current Spotify plays on the site, to make it 
 - Plays are fetched when the user looks, and kept in memory for at most 30 seconds. They are never written to the database or logged.
 - Only the link is stored. Its tokens are encrypted with a key derived from `JWT_SECRET`, and deleted when the user unlinks or Spotify rejects the refresh token.
 - The server holds the client secret and uses the authorization code flow. The `state` value is signed for the signed-in user and lasts 10 minutes, so a link cannot be completed by another user.
+- At most 4 access tokens are looked up or refreshed at once. A refresh keeps the link locked and a database connection in use while Spotify answers, so a slow Spotify would otherwise take every connection.
 - After a 429, no more calls are made to that endpoint until the time Spotify gives has passed.
 - A release is added to the catalog only when the user picks it, and its data comes from MusicBrainz. Listened marks are set by hand.
 
