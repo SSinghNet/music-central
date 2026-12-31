@@ -193,10 +193,7 @@ func (s *Service) ListUserReviews(ctx context.Context, req *pb.ListUserReviewsRe
 }
 
 func (s *Service) ListUserCharts(ctx context.Context, req *pb.ListUserChartsRequest) (*pb.ListUserChartsResponse, error) {
-	if req.GetYear() < 1 || req.GetYear() > 9999 {
-		return nil, api.Invalid("year", "is required and must be from 1 to 9999")
-	}
-	tracks, err := chartsTracks(req.GetKind())
+	year, tracks, err := chartChoices(req)
 	if err != nil {
 		return nil, err
 	}
@@ -206,7 +203,7 @@ func (s *Service) ListUserCharts(ctx context.Context, req *pb.ListUserChartsRequ
 	}
 	found, err := api.List(page, func(limit, offset int32) ([]db.UserChartRow, error) {
 		return s.queries.UserChart(ctx, db.UserChartParams{
-			UserID: id, Year: fmt.Sprintf("%04d", req.GetYear()), Tracks: tracks,
+			UserID: id, Year: year, Tracks: tracks,
 			RowLimit: limit, RowOffset: offset,
 		})
 	}, func(row db.UserChartRow) int32 { return row.Total })
@@ -246,6 +243,17 @@ func (s *Service) ListUserChartYears(ctx context.Context, req *pb.ListUserChartY
 		return nil, err
 	}
 	return &pb.ListUserChartYearsResponse{Years: years}, nil
+}
+
+func chartChoices(req interface {
+	GetYear() int32
+	GetKind() pb.ChartKind
+}) (year string, tracks bool, err error) {
+	if req.GetYear() < 1 || req.GetYear() > 9999 {
+		return "", false, api.Invalid("year", "is required and must be from 1 to 9999")
+	}
+	tracks, err = chartsTracks(req.GetKind())
+	return fmt.Sprintf("%04d", req.GetYear()), tracks, err
 }
 
 func chartsTracks(kind pb.ChartKind) (bool, error) {

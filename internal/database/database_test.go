@@ -608,6 +608,10 @@ func TestCommonQueriesUseIndexes(t *testing.T) {
 			_, err := queries.SearchArtistIDs(t.Context(), db.SearchArtistIDsParams{Patterns: []string{"%love%"}, Query: "love", RowLimit: 26})
 			return err
 		}},
+		"chart": {"releases_release_date_idx", func() error {
+			_, err := queries.Chart(t.Context(), db.ChartParams{Year: "1997", RowLimit: 26})
+			return err
+		}},
 		"new music": {"new_music_publish_date_idx", func() error {
 			_, err := queries.ListNewMusic(t.Context(), db.ListNewMusicParams{Sources: []string{}, SpecialLabels: []string{}, Types: []string{}, RowLimit: 26})
 			return err
