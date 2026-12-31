@@ -7,7 +7,6 @@ package db
 
 import (
 	"context"
-	"time"
 
 	"github.com/google/uuid"
 )
@@ -46,74 +45,6 @@ type FollowUserParams struct {
 func (q *Queries) FollowUser(ctx context.Context, arg FollowUserParams) error {
 	_, err := q.db.Exec(ctx, followUser, arg.FollowerID, arg.FollowedID)
 	return err
-}
-
-const listFeed = `-- name: ListFeed :many
-SELECT activity.id, activity.created_at, activity.is_review
-FROM (
-    SELECT newest_reviews.id, newest_reviews.created_at, true AS is_review
-    FROM follows
-    CROSS JOIN LATERAL (
-        SELECT reviews.id, reviews.created_at
-        FROM reviews
-        WHERE reviews.user_id = follows.followed_id AND (reviews.created_at, reviews.id) < ($1::timestamptz, $2::uuid)
-        ORDER BY reviews.created_at DESC, reviews.id DESC
-        LIMIT $3
-    ) AS newest_reviews
-    WHERE follows.follower_id = $4
-    UNION ALL
-    SELECT newest_lists.id, newest_lists.created_at, false AS is_review
-    FROM follows
-    CROSS JOIN LATERAL (
-        SELECT lists.id, lists.created_at
-        FROM lists
-        WHERE lists.user_id = follows.followed_id AND (lists.created_at, lists.id) < ($1::timestamptz, $2::uuid)
-          AND EXISTS (SELECT 1 FROM list_items WHERE list_items.list_id = lists.id)
-        ORDER BY lists.created_at DESC, lists.id DESC
-        LIMIT $3
-    ) AS newest_lists
-    WHERE follows.follower_id = $4
-) AS activity
-ORDER BY activity.created_at DESC, activity.id DESC
-LIMIT $3
-`
-
-type ListFeedParams struct {
-	BeforeTime time.Time
-	BeforeID   uuid.UUID
-	RowLimit   int32
-	UserID     uuid.UUID
-}
-
-type ListFeedRow struct {
-	ID        uuid.UUID
-	CreatedAt time.Time
-	IsReview  bool
-}
-
-func (q *Queries) ListFeed(ctx context.Context, arg ListFeedParams) ([]ListFeedRow, error) {
-	rows, err := q.db.Query(ctx, listFeed,
-		arg.BeforeTime,
-		arg.BeforeID,
-		arg.RowLimit,
-		arg.UserID,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListFeedRow
-	for rows.Next() {
-		var i ListFeedRow
-		if err := rows.Scan(&i.ID, &i.CreatedAt, &i.IsReview); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const listFollowerIDs = `-- name: ListFollowerIDs :many
