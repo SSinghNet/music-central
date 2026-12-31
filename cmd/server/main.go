@@ -28,8 +28,13 @@ import (
 
 func main() {
 	work := run
-	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
-		work = func() error { return checkHealth(context.Background()) }
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "healthcheck":
+			work = func() error { return checkHealth(context.Background()) }
+		case "reset-password":
+			work = func() error { return resetPassword(context.Background(), os.Args[2:], os.Stdin) }
+		}
 	}
 	if err := work(); err != nil {
 		log.Fatal(err)
@@ -70,6 +75,8 @@ func run() error {
 		}
 		if created {
 			log.Printf("created admin account %s", username)
+		} else {
+			log.Print("ADMIN_USERNAME and ADMIN_PASSWORD are ignored, because there is an admin account already")
 		}
 	}
 

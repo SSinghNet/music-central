@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/SSinghNet/music-central/internal/account"
 	"github.com/SSinghNet/music-central/internal/database/databasetest"
 	"github.com/SSinghNet/music-central/internal/server"
 )
@@ -147,6 +148,26 @@ func TestAdminLiftsTheBlock(t *testing.T) {
 	equal(t, "login after lifting", api.tryLogin("avery", Password).Status, 200)
 	api.Expect(200, "GET", "/v1/me", session, nil)
 	equal(t, "older session", api.Refresh(refresh).Status, 200)
+}
+
+func TestResettingAPasswordOnTheServer(t *testing.T) {
+	t.Parallel()
+	api := startBehindProxy(t)
+	_, refresh := api.Session("admin")
+	api.failLogins("admin", allowedAttempts)
+	const next = "a password from the server"
+	for username, password := range map[string]string{"admin": "too short", "nobody": next} {
+		if err := account.ResetPassword(t.Context(), api.Pool, username, password); err == nil {
+			t.Errorf("%s got the password %q", username, password)
+		}
+	}
+	equal(t, "login while blocked", api.tryLogin("admin", Password).Status, 429)
+	if err := account.ResetPassword(t.Context(), api.Pool, " Admin ", next); err != nil {
+		t.Fatal(err)
+	}
+	equal(t, "old password", api.tryLogin("admin", Password).Status, 401)
+	equal(t, "new password", api.tryLogin("admin", next).Status, 200)
+	equal(t, "older session", api.Refresh(refresh).Status, 401)
 }
 
 func TestOneAddressCannotBlockAUsername(t *testing.T) {

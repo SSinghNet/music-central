@@ -8,9 +8,13 @@ import (
 
 	centralv1 "github.com/SSinghNet/music-contracts/gen/go/music/central/v1"
 	"github.com/google/uuid"
+	"github.com/grpc-ecosystem/grpc-gateway/v2/runtime"
 	"google.golang.org/genproto/googleapis/api/annotations"
+	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/types/dynamicpb"
 
 	"github.com/SSinghNet/music-central/internal/auth"
 )
@@ -18,6 +22,7 @@ import (
 type operation struct {
 	name, method, path string
 	hasBody            bool
+	input, output      protoreflect.MessageDescriptor
 }
 
 var pathParameter = regexp.MustCompile(`\{[^}]+\}`)
@@ -42,6 +47,15 @@ func (o operation) body() any {
 	return nil
 }
 
+func (a *API) invoke(op operation, token string) *status.Status {
+	a.t.Helper()
+	ctx := a.t.Context()
+	if token != "" {
+		ctx = metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+token)
+	}
+	return status.Convert(a.Conn.Invoke(ctx, op.name, dynamicpb.NewMessage(op.input), dynamicpb.NewMessage(op.output)))
+}
+
 func operations(t testing.TB) []operation {
 	t.Helper()
 	var all []operation
@@ -55,7 +69,7 @@ func operations(t testing.TB) []operation {
 			for j := range service.Methods().Len() {
 				method := service.Methods().Get(j)
 				rule := proto.GetExtension(method.Options(), annotations.E_Http).(*annotations.HttpRule)
-				op := operation{name: "/" + string(service.FullName()) + "/" + string(method.Name()), hasBody: rule.GetBody() != ""}
+				op := operation{name: "/" + string(service.FullName()) + "/" + string(method.Name()), hasBody: rule.GetBody() != "", input: method.Input(), output: method.Output()}
 				switch pattern := rule.GetPattern().(type) {
 				case *annotations.HttpRule_Get:
 					op.method, op.path = "GET", pattern.Get
@@ -119,6 +133,14 @@ func TestEveryOperationChecksAccess(t *testing.T) {
 				case want == 0 && (resp.Status == 401 || resp.Status == 403 || resp.Status == 500):
 					t.Errorf("%s got %d: %s", who, resp.Status, resp.Raw)
 				}
+				answer := api.invoke(op, token)
+				switch code := runtime.HTTPStatusFromCode(answer.Code()); {
+				case want != 0 && code != want:
+					t.Errorf("%s got %v over gRPC, want %d", who, answer, want)
+				case want == 0 && answer.Message() == "refresh token is not valid":
+				case want == 0 && (code == 401 || code == 403 || code == 500):
+					t.Errorf("%s got %v over gRPC", who, answer)
+				}
 			}
 			for who, token := range rejected {
 				if level == auth.Public {
@@ -167,6 +189,45 @@ func TestEveryOperationRejectsMalformedInput(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestFormsWithInvalidUTF8AreTheClientsFault(t *testing.T) {
+	t.Parallel()
+	api := Start(t, unreachableMetadata(t))
+	admin, form := api.Login("admin"), api.sending("application/x-www-form-urlencoded")
+	for _, op := range operations(t) {
+		for _, text := range []string{"%ff", "\xff"} {
+			var fields []string
+			for i := range op.input.Fields().Len() {
+				fields = append(fields, string(op.input.Fields().Get(i).Name())+"="+text)
+			}
+			for _, method := range []string{op.method, "POST"} {
+				if resp := form.Call(method, op.at(absentID), admin, strings.Join(fields, "&")); resp.Status == 500 {
+					t.Errorf("%s %s with a form got %d: %s", method, op.path, resp.Status, resp.Raw)
+				}
+			}
+		}
+	}
+	for _, query := range []string{"q=blue", "q=%ff"} {
+		form.Expect(405, "POST", "/v1/search", "", query)
+	}
+}
+
+func TestWrongMethodsAreNotAllowed(t *testing.T) {
+	t.Parallel()
+	api := Start(t, nil)
+	for _, test := range []struct{ method, path, allowed string }{
+		{"POST", "/v1/tags", "GET"},
+		{"DELETE", "/v1/releases", "GET"},
+		{"GET", "/v1/auth/login", "POST"},
+		{"POST", "/v1/lists/" + absentID, "GET, PATCH, DELETE"},
+		{"POST", "/healthz", "GET"},
+	} {
+		resp := api.Expect(405, test.method, test.path, "", nil)
+		equal(t, "methods for "+test.path, resp.Header.Get("Allow"), test.allowed)
+		equal(t, "message for "+test.path, resp.Text("message"), "Method Not Allowed")
+	}
+	equal(t, "methods for an unknown path", api.Expect(404, "GET", "/v1/nothing-here", "", nil).Header.Get("Allow"), "")
 }
 
 func TestUnknownIDsAreNotFound(t *testing.T) {
