@@ -5,14 +5,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SSinghNet/music-central/internal/database/databasetest"
 	"github.com/SSinghNet/music-central/internal/database/db"
 )
 
 func TestAScrapeJobThatNeverReportedItsEndIsShownAsFailed(t *testing.T) {
 	t.Parallel()
 	api := Start(t, nil)
-	databasetest.DeleteScrapeJobs(t, api.Pool)
 	now := time.Now()
 	begin := func(id string, at time.Time) {
 		api.Change(func(ctx context.Context, q *db.Queries) error {

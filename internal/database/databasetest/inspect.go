@@ -157,13 +157,6 @@ func DeleteReleases(t testing.TB, pool *database.Pool) {
 	}
 }
 
-func DeleteScrapeJobs(t testing.TB, pool *database.Pool) {
-	t.Helper()
-	if _, err := pool.Exec(t.Context(), "DELETE FROM scrape_jobs"); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func FinishQueues(t testing.TB, pool *database.Pool, releaseID uuid.UUID) {
 	t.Helper()
 	for _, statement := range []string{
