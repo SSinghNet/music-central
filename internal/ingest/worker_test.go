@@ -161,6 +161,30 @@ func TestCrashBetweenDatabaseCommitAndOffsetCommit(t *testing.T) {
 	}
 }
 
+func TestAFailedOffsetCommitIsTriedAgain(t *testing.T) {
+	h, k := start(t), startKafka(t)
+	var refused atomic.Int32
+	var refuse atomic.Bool
+	refuse.Store(true)
+	k.ControlKey(int16(kmsg.OffsetCommit), func(req kmsg.Request) (kmsg.Response, error, bool) {
+		k.KeepControl()
+		if !refuse.Load() {
+			return nil, nil, false
+		}
+		refused.Add(1)
+		return nil, errors.New("connection lost"), true
+	})
+	k.publish(TopicReleases, "event-1", scraped(nil))
+	k.publish(TopicLegacyAlbums, "412", legacy(nil))
+	k.run(h.Worker)
+	eventually(t, "both transactions", func() bool {
+		return refused.Load() > 1 && databasetest.Count(t, h.pool, "new_music") == 1 && databasetest.Count(t, h.pool, "legacy_albums") == 1
+	})
+	refuse.Store(false)
+	eventually(t, "the offsets", func() bool { return k.committed() == 2 })
+	h.counts(map[string]int{"new_music": 1, "legacy_albums": 1, "pending_items": 0})
+}
+
 func TestShutdownAbandonsTheCurrentMessage(t *testing.T) {
 	h, k := start(t), startKafka(t)
 	started := make(chan struct{})

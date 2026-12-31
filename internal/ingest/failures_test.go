@@ -3,6 +3,7 @@ package ingest
 import (
 	"context"
 	"testing"
+	"time"
 
 	metadatav1 "github.com/SSinghNet/music-contracts/gen/go/music/metadata/v1"
 	"github.com/google/uuid"
@@ -57,6 +58,7 @@ func (l lookup) start(t *testing.T) *harness {
 		message = scraped(map[string]any{"release_type": "track"})
 	}
 	h.consume(TopicReleases, "event-1", message)
+	databasetest.MakeReleaseDetailsDue(h.t, h.pool)
 	return h
 }
 
@@ -171,6 +173,7 @@ func startIncomplete(t *testing.T) *harness {
 	h.timing.ArtistRetry = 0
 	h.metadata.gaps = []metadatav1.Source{metadatav1.Source_SOURCE_WIKIPEDIA, metadatav1.Source_SOURCE_LISTENBRAINZ}
 	h.consume(TopicReleases, "event-1", scraped(nil))
+	databasetest.MakeReleaseDetailsDue(h.t, h.pool)
 	return h
 }
 
@@ -194,6 +197,33 @@ func TestAnIncompleteAlbumIsFilledInWhenItsSourcesAreBack(t *testing.T) {
 	if got := h.metadata.priorities["release"]; len(got) != 1 || got[0] != "background" {
 		t.Errorf("priority = %v", got)
 	}
+}
+
+func TestAnIncompleteAlbumWaitsAnHourForItsFirstTry(t *testing.T) {
+	h := start(t)
+	h.metadata.gaps = []metadatav1.Source{metadatav1.Source_SOURCE_WIKIPEDIA}
+	before := time.Now()
+	h.consume(TopicReleases, "event-1", scraped(nil))
+	h.expectWork(h.CompleteOneRelease, false, false)
+	for _, row := range h.queues() {
+		if row.Queue != string(queue.ReleaseDetails) {
+			continue
+		}
+		if wait := row.NextRetryAt.Sub(before); row.Retrying != 1 || wait < 59*time.Minute || wait > 61*time.Minute {
+			t.Errorf("%d albums wait, the first for %s", row.Retrying, wait)
+		}
+		return
+	}
+	t.Error("no queue of release details")
+}
+
+func (h *harness) queues() []db.BackgroundQueuesRow {
+	h.t.Helper()
+	rows, err := h.queries.BackgroundQueues(h.t.Context())
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	return rows
 }
 
 func TestCompletingAnAlbumLeavesEverythingElseAlone(t *testing.T) {
@@ -285,6 +315,7 @@ func TestAnAnswerWithAnotherEditionIsPermanent(t *testing.T) {
 	h.metadata.gaps = []metadatav1.Source{metadatav1.Source_SOURCE_WIKIPEDIA}
 	h.metadata.answer(&metadatav1.ReleaseMatch{Release: albumMatch.Release, EditionId: editionID, EditionNote: "Deluxe Edition"}, nil)
 	h.consume(TopicReleases, "event-1", scraped(nil))
+	databasetest.MakeReleaseDetailsDue(h.t, h.pool)
 	h.metadata.edition = labelID
 	h.expectWork(h.CompleteOneRelease, true, true)
 	if got := databasetest.QueueFailures(t, h.pool)[string(queue.ReleaseDetails)]; got == "" {

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	metadatav1 "github.com/SSinghNet/music-contracts/gen/go/music/metadata/v1"
+	"github.com/jackc/pgx/v5/pgconn"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -65,6 +66,44 @@ func TestOutageAfterTheMatchDoesNotUseUpRetries(t *testing.T) {
 	h.metadata.fetchErr = nil
 	h.retry()
 	h.expectPending("resolved", 0, 1)
+}
+
+func TestDatabaseOutageDoesNotUseUpRetries(t *testing.T) {
+	for _, code := range []string{"08006", "57P01", "57P02", "57P03", "53300", "40001", "40P01"} {
+		t.Run(code, func(t *testing.T) {
+			h := start(t)
+			repair := databasetest.FailReleases(t, h.pool, code)
+			h.consume(TopicReleases, "event-1", scraped(nil))
+			for range 5 {
+				h.retry()
+			}
+			h.expectPending("retrying", 0, 1)
+			repair()
+			h.retry()
+			h.expectPending("resolved", 0, 1)
+		})
+	}
+}
+
+func TestOtherDatabaseErrorsUseUpRetries(t *testing.T) {
+	for _, code := range []string{"57014", "23514", "42P01"} {
+		t.Run(code, func(t *testing.T) {
+			h := start(t)
+			databasetest.FailReleases(t, h.pool, code)
+			h.consume(TopicReleases, "event-1", scraped(nil))
+			for range 3 {
+				h.retry()
+			}
+			h.expectPending("escalated", 3, 4)
+		})
+	}
+}
+
+func TestAnUnreachableDatabaseIsAnOutage(t *testing.T) {
+	_, err := pgconn.Connect(t.Context(), "postgres://127.0.0.1:1/music?sslmode=disable&connect_timeout=1")
+	if err == nil || !isDatabaseOutage(fmt.Errorf("save: %w", err)) {
+		t.Errorf("not an outage: %v", err)
+	}
 }
 
 func TestItemIsDueAgainAfterTheNormalDelayInAnOutage(t *testing.T) {

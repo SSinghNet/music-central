@@ -22,6 +22,13 @@ const (
 	maxRetries         = 3
 	keptAttempts       = 100
 	pgDataException    = "22"
+	pgConnectionError  = "08"
+	pgAdminShutdown    = "57P01"
+	pgCrashShutdown    = "57P02"
+	pgCannotConnectNow = "57P03"
+	pgTooManyClients   = "53300"
+	pgSerialization    = "40001"
+	pgDeadlock         = "40P01"
 	awaitingScoreError = "the old review has no score"
 )
 
@@ -108,7 +115,7 @@ func (w *Worker) RetryOne(ctx context.Context) (bool, error) {
 	if ctx.Err() != nil {
 		return true, ctx.Err()
 	}
-	if resolve.IsOutage(err) {
+	if resolve.IsOutage(err) || isDatabaseOutage(err) {
 		return true, w.postpone(ctx, item, err)
 	}
 	return true, w.failRetry(ctx, item, err, false)
@@ -237,4 +244,21 @@ func recordAttempt(ctx context.Context, q *db.Queries, itemID uuid.UUID, cause e
 func isDataException(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && strings.HasPrefix(pgErr.Code, pgDataException)
+}
+
+func isDatabaseOutage(err error) bool {
+	var connectErr *pgconn.ConnectError
+	if errors.As(err, &connectErr) {
+		return true
+	}
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) {
+		return false
+	}
+	switch pgErr.Code {
+	case pgAdminShutdown, pgCrashShutdown, pgCannotConnectNow, pgTooManyClients, pgSerialization, pgDeadlock:
+		return true
+	default:
+		return strings.HasPrefix(pgErr.Code, pgConnectionError)
+	}
 }

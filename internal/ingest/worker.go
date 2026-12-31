@@ -113,6 +113,7 @@ func (w *Worker) consumeOne(ctx context.Context, client *kgo.Client, wait time.D
 	})
 	records := fetches.Records()
 	if len(records) == 0 {
+		commit(ctx, client)
 		pause(ctx, wait-time.Since(started))
 		return false
 	}
@@ -128,12 +129,16 @@ func (w *Worker) consumeOne(ctx context.Context, client *kgo.Client, wait time.D
 		log.Printf("ingest: %s/%d at %d, trying again: %v", record.Topic, record.Partition, record.Offset, err)
 		pause(ctx, w.timing.Idle)
 	}
-	commitCtx, cancelCommit := context.WithTimeout(context.WithoutCancel(ctx), commitTimeout)
-	defer cancelCommit()
-	if err := client.CommitRecords(commitCtx, record); err != nil {
-		log.Printf("ingest: commit %s/%d at %d: %v", record.Topic, record.Partition, record.Offset, err)
-	}
+	commit(ctx, client)
 	return true
+}
+
+func commit(ctx context.Context, client *kgo.Client) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), commitTimeout)
+	defer cancel()
+	if err := client.CommitUncommittedOffsets(ctx); err != nil {
+		log.Printf("ingest: commit %v: %v", client.GetConsumeTopics(), err)
+	}
 }
 
 func (w *Worker) step(ctx context.Context, name string, work func(context.Context) (bool, error)) bool {
