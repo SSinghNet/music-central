@@ -46,6 +46,7 @@ func TestReleaseSummariesHaveTheTagsOfTheRelease(t *testing.T) {
 		{"/v1/reviews/" + review, ""},
 		{"/v1/users/" + api.User("avery") + "/reviews", ""},
 		{"/v1/users/" + api.User("avery") + "/charts?year=1997", ""},
+		{"/v1/charts?year=1997", ""},
 		{"/v1/users/" + api.User("avery") + "/statistics", ""},
 		{"/v1/lists/" + api.List("radiohead") + "/items", ""},
 		{"/v1/lists/" + api.List("night") + "/items", ""},
