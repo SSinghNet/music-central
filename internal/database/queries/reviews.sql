@@ -82,3 +82,6 @@ SELECT sqlc.embed(reviews), page.total
 FROM page
 JOIN reviews ON reviews.id = page.id
 ORDER BY page.created_at DESC, page.id DESC;
+
+-- name: ReviewsByID :many
+SELECT id, user_id, release_id, score, text_markdown, created_at, updated_at FROM reviews WHERE id = ANY(@ids::uuid[]);

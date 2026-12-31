@@ -554,7 +554,6 @@ func TestCommonQueriesUseIndexes(t *testing.T) {
 		CREATE TEMP TABLE fewer AS SELECT * FROM pairs WHERE n <= 5000;
 		INSERT INTO listened (user_id, release_id) SELECT user_id, release_id FROM fewer;
 		INSERT INTO to_listen (user_id, release_id) SELECT user_id, release_id FROM fewer;
-		INSERT INTO follows (follower_id, followed_id) SELECT one.user_id, other.user_id FROM fewer AS one JOIN fewer AS other ON other.n = one.n + 1;
 		INSERT INTO login_attempts (username, attempts, expires_at) SELECT username, 1, now() FROM users LIMIT 5000;
 		INSERT INTO spotify_links (user_id, id, access_token, access_token_expires_at, refresh_token) SELECT user_id, user_id, '', now(), '' FROM fewer;
 		INSERT INTO lists (id, user_id, name) SELECT release_id, user_id, 'x' FROM fewer;

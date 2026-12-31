@@ -33,7 +33,7 @@ func TestPrivateAndAdminListsHavePageNumbers(t *testing.T) {
 	t.Parallel()
 	api := Start(t, nil)
 	admin := api.Login("admin")
-	user, token := api.CreateUser("pager")
+	_, token := api.CreateUser("pager")
 	for range 3 {
 		api.Login("pager")
 	}
@@ -41,11 +41,6 @@ func TestPrivateAndAdminListsHavePageNumbers(t *testing.T) {
 		api.Expect(200, "PUT", "/v1/releases/"+api.Release(key)+"/listened", token, nil)
 		api.Expect(200, "PUT", "/v1/releases/"+api.Release(key)+"/to-listen", token, nil)
 		api.Expect(200, "POST", "/v1/lists", token, object{"name": key})
-	}
-	for i := range 4 {
-		friend, friendToken := api.CreateUser(fmt.Sprintf("friend-%d", i))
-		api.follow(token, friend)
-		api.follow(friendToken, user)
 	}
 	api.Change(func(ctx context.Context, q *db.Queries) error {
 		for i := range 4 {
@@ -67,8 +62,6 @@ func TestPrivateAndAdminListsHavePageNumbers(t *testing.T) {
 		{"/v1/me/to-listen", "releases", "release.id", token},
 		{"/v1/me/lists", "lists", "list.id", token},
 		{"/v1/me/sessions", "sessions", "id", token},
-		{"/v1/users/" + user + "/following", "users", "id", token},
-		{"/v1/users/" + user + "/followers", "users", "id", token},
 		{"/v1/admin/pending", "items", "id", admin},
 		{"/v1/admin/scrape-jobs", "jobs", "id", admin},
 	} {

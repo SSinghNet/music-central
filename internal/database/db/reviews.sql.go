@@ -290,6 +290,38 @@ func (q *Queries) PutReview(ctx context.Context, arg PutReviewParams) (Review, e
 	return i, err
 }
 
+const reviewsByID = `-- name: ReviewsByID :many
+SELECT id, user_id, release_id, score, text_markdown, created_at, updated_at FROM reviews WHERE id = ANY($1::uuid[])
+`
+
+func (q *Queries) ReviewsByID(ctx context.Context, ids []uuid.UUID) ([]Review, error) {
+	rows, err := q.db.Query(ctx, reviewsByID, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Review
+	for rows.Next() {
+		var i Review
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.ReleaseID,
+			&i.Score,
+			&i.TextMarkdown,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const userChart = `-- name: UserChart :many
 SELECT releases.id, reviews.score, (rank() OVER (ORDER BY reviews.score DESC))::integer AS rank, (count(*) OVER ())::integer AS total
 FROM reviews
