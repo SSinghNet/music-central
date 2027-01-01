@@ -138,7 +138,10 @@ func (c *client) get(ctx context.Context, accessToken, path string, query url.Va
 	}
 	switch status {
 	case http.StatusOK:
-		return true, json.Unmarshal(body, into)
+		if json.Unmarshal(body, into) != nil {
+			return false, fmt.Errorf("the answer of %s is not usable", path)
+		}
+		return true, nil
 	case http.StatusNoContent:
 		return false, nil
 	case http.StatusUnauthorized:

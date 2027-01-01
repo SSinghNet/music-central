@@ -12,6 +12,24 @@ import (
 	"github.com/google/uuid"
 )
 
+const addMissingCover = `-- name: AddMissingCover :exec
+INSERT INTO pending_items (id, kind, status, release_id)
+SELECT $1, 'missing_cover', 'escalated', releases.id
+FROM releases
+WHERE releases.id = $2 AND releases.cover_due_at IS NULL
+  AND NOT EXISTS (SELECT 1 FROM pending_items WHERE pending_items.release_id = releases.id AND pending_items.kind = 'missing_cover')
+`
+
+type AddMissingCoverParams struct {
+	ID        uuid.UUID
+	ReleaseID uuid.UUID
+}
+
+func (q *Queries) AddMissingCover(ctx context.Context, arg AddMissingCoverParams) error {
+	_, err := q.db.Exec(ctx, addMissingCover, arg.ID, arg.ReleaseID)
+	return err
+}
+
 const claimArtistWithoutImage = `-- name: ClaimArtistWithoutImage :one
 UPDATE artists
 SET image_due_at = now() + make_interval(secs => $1)
@@ -465,6 +483,17 @@ func (q *Queries) RefreshArtistImageSource(ctx context.Context, arg RefreshArtis
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const reopenMissingCover = `-- name: ReopenMissingCover :exec
+UPDATE pending_items
+SET status = 'escalated', retry_count = 0
+WHERE release_id = $1 AND kind = 'missing_cover' AND status = 'resolved'
+`
+
+func (q *Queries) ReopenMissingCover(ctx context.Context, releaseID *uuid.UUID) error {
+	_, err := q.db.Exec(ctx, reopenMissingCover, releaseID)
+	return err
 }
 
 const replaceArtistImageSource = `-- name: ReplaceArtistImageSource :exec

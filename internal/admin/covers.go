@@ -94,7 +94,7 @@ func (s *Service) saveImage(ctx context.Context, kind images.Kind, userID uuid.U
 		if err := images.CheckURL(address); err != nil {
 			return images.Stored{}, api.Invalid("url", "%v", err)
 		}
-		saved, err := s.images.SaveURL(ctx, kind, address)
+		saved, err := s.images.SaveURLFor(ctx, kind, userID, address)
 		return saved, images.Explain("url", err)
 	default:
 		return images.Stored{}, api.Invalid("image", "is required: give an upload_id or a url")
@@ -139,7 +139,16 @@ func (s *Service) DeleteCover(ctx context.Context, req *pb.DeleteCoverRequest) (
 				return err
 			}
 		}
-		return q.ShowNewestCoverIfNone(ctx, releaseID)
+		if err := q.ShowNewestCoverIfNone(ctx, releaseID); err != nil {
+			return err
+		}
+		if covered, err := q.HasCover(ctx, releaseID); err != nil || covered {
+			return err
+		}
+		if err := q.ReopenMissingCover(ctx, &releaseID); err != nil {
+			return err
+		}
+		return q.AddMissingCover(ctx, db.AddMissingCoverParams{ID: uuid.Must(uuid.NewV7()), ReleaseID: releaseID})
 	})
 }
 

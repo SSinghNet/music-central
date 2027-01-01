@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/SSinghNet/music-central/internal/api"
 	"github.com/SSinghNet/music-central/internal/database"
 	"github.com/SSinghNet/music-central/internal/database/db"
 )
@@ -35,6 +36,7 @@ type Library struct {
 	queries *db.Queries
 	storage *Storage
 	fetcher *Fetcher
+	turns   api.Turns[uuid.UUID]
 }
 
 func NewLibrary(pool *database.Pool, storage *Storage, fetcher *Fetcher) *Library {
@@ -44,6 +46,7 @@ func NewLibrary(pool *database.Pool, storage *Storage, fetcher *Fetcher) *Librar
 type Upload struct {
 	ID        uuid.UUID
 	URL       string
+	Headers   map[string]string
 	ExpiresAt time.Time
 }
 
@@ -54,24 +57,40 @@ func (l *Library) CreateUpload(ctx context.Context, userID uuid.UUID, contentTyp
 	if err := l.queries.PutUnusedImage(ctx, db.PutUnusedImageParams{ObjectKey: key, DelaySeconds: (uploadLifetime + unusedLifetime).Seconds()}); err != nil {
 		return Upload{}, err
 	}
-	address, err := l.storage.uploadURL(ctx, key, contentType, size, uploadLifetime)
-	return Upload{ID: id, URL: address, ExpiresAt: expires}, err
+	address, headers, err := l.storage.uploadURL(ctx, key, contentType, size, uploadLifetime)
+	return Upload{ID: id, URL: address, Headers: headers, ExpiresAt: expires}, err
 }
 
 type Stored struct{ Key, SmallKey string }
 
 func (l *Library) SaveUpload(ctx context.Context, kind Kind, userID, uploadID uuid.UUID) (Stored, error) {
-	key := uploadKey(userID, uploadID)
+	return l.inTurn(ctx, userID, func() (Stored, error) {
+		return l.save(ctx, kind, func() ([]byte, error) { return l.readUpload(ctx, uploadKey(userID, uploadID)) })
+	})
+}
+
+func (l *Library) SaveURLFor(ctx context.Context, kind Kind, userID uuid.UUID, address string) (Stored, error) {
+	return l.inTurn(ctx, userID, func() (Stored, error) { return l.SaveURL(ctx, kind, address) })
+}
+
+func (l *Library) inTurn(ctx context.Context, userID uuid.UUID, save func() (Stored, error)) (Stored, error) {
+	release, err := l.turns.Take(ctx, userID)
+	if err != nil {
+		return Stored{}, &TemporaryError{Cause: err}
+	}
+	defer release()
+	return save()
+}
+
+func (l *Library) readUpload(ctx context.Context, key string) ([]byte, error) {
 	data, err := l.storage.get(ctx, key)
 	switch {
 	case errors.Is(err, ErrNoObject):
-		return Stored{}, &RejectedError{errNoUpload}
+		return nil, &RejectedError{errNoUpload}
 	case errors.Is(err, ErrTooLarge):
-		return Stored{}, &RejectedError{err}
-	case err != nil:
-		return Stored{}, &TemporaryError{Cause: err}
+		return nil, &RejectedError{err}
 	}
-	return l.save(ctx, kind, data)
+	return data, err
 }
 
 func (l *Library) saveSmall(ctx context.Context, fullKey string) (string, error) {
@@ -82,7 +101,7 @@ func (l *Library) saveSmall(ctx context.Context, fullKey string) (string, error)
 	if err != nil {
 		return "", &TemporaryError{Cause: err, Pause: smallCoverPause}
 	}
-	small, err := convertToSmall(ctx, data)
+	small, err := whenFree(ctx, func() ([]byte, error) { return convertToSmall(ctx, data) })
 	if err != nil {
 		return "", err
 	}
@@ -102,7 +121,7 @@ func (l *Library) SaveURL(ctx context.Context, kind Kind, address string) (Store
 	if err != nil {
 		return Stored{}, &RejectedError{err}
 	}
-	return l.save(ctx, kind, data)
+	return l.save(ctx, kind, func() ([]byte, error) { return data, nil })
 }
 
 type RejectedError struct{ Cause error }
@@ -110,8 +129,14 @@ type RejectedError struct{ Cause error }
 func (e *RejectedError) Error() string { return e.Cause.Error() }
 func (e *RejectedError) Unwrap() error { return e.Cause }
 
-func (l *Library) save(ctx context.Context, kind Kind, data []byte) (Stored, error) {
-	converted, err := convert(ctx, data, kind == Cover)
+func (l *Library) save(ctx context.Context, kind Kind, read func() ([]byte, error)) (Stored, error) {
+	converted, err := whenFree(ctx, func() (pictures, error) {
+		data, err := read()
+		if err != nil {
+			return pictures{}, err
+		}
+		return convert(ctx, data, kind == Cover)
+	})
 	var rejected *RejectedError
 	if errors.As(err, &rejected) {
 		return Stored{}, err

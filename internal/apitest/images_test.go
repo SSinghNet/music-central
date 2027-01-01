@@ -2,6 +2,7 @@ package apitest
 
 import (
 	"bytes"
+	"context"
 	"image"
 	"image/color"
 	_ "image/jpeg"
@@ -10,7 +11,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"github.com/SSinghNet/music-central/internal/database/databasetest"
+	"github.com/SSinghNet/music-central/internal/database/db"
 	"github.com/SSinghNet/music-central/internal/images/imagestest"
 	"github.com/SSinghNet/music-central/internal/queue"
 	"github.com/SSinghNet/music-central/internal/server"
@@ -28,17 +32,25 @@ func startWithImages(t *testing.T) *API {
 func (a *API) sendUpload(token string, declared int, body []byte) (id string, code int) {
 	a.t.Helper()
 	upload := a.Expect(200, "POST", "/v1/uploads", token, object{"content_type": "image/png", "size_bytes": declared})
+	return upload.Text("upload_id"), a.sendFile(upload, body)
+}
+
+func (a *API) sendFile(upload Response, body []byte) int {
+	a.t.Helper()
 	req, err := http.NewRequestWithContext(a.t.Context(), "PUT", upload.Text("upload_url"), bytes.NewReader(body))
 	if err != nil {
 		a.t.Fatal(err)
 	}
-	req.Header.Set("Content-Type", upload.Text("headers.Content-Type"))
+	headers, _ := upload.Get("headers").(map[string]any)
+	for name := range headers {
+		req.Header.Set(name, upload.Text("headers."+name))
+	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		a.t.Fatal(err)
 	}
 	resp.Body.Close()
-	return upload.Text("upload_id"), resp.StatusCode
+	return resp.StatusCode
 }
 
 func (a *API) upload(token string, body []byte) string {
@@ -93,6 +105,20 @@ func TestUploadRefusals(t *testing.T) {
 	}
 }
 
+func TestAnUploadAddressWorksOnce(t *testing.T) {
+	api := startWithImages(t)
+	token, picture := api.Login("avery"), imagestest.PNG(t, 20, 10, color.Black)
+	upload := api.Expect(200, "POST", "/v1/uploads", token, object{"content_type": "image/png", "size_bytes": len(picture)})
+	equal(t, "first file", api.sendFile(upload, picture), 200)
+	equal(t, "second file", api.sendFile(upload, picture), 412)
+	use := object{"upload_id": upload.Text("upload_id")}
+	api.Expect(200, "PUT", "/v1/me/picture", token, use)
+	equal(t, "file after use", api.sendFile(upload, picture), 412)
+	headers, _ := upload.Get("headers").(map[string]any)
+	delete(headers, "If-None-Match")
+	equal(t, "file without the condition", api.sendFile(upload, picture), 403)
+}
+
 func TestAdminCovers(t *testing.T) {
 	api := startWithImages(t)
 	source := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -143,6 +169,64 @@ func TestAdminCovers(t *testing.T) {
 	}
 	api.ExpectError(invalidArgument, "image", "POST", covers, admin, object{})
 	equal(t, "busy source", api.Call("POST", covers, admin, object{"url": source.URL + "/busy"}).Status, 503)
+}
+
+func TestDeletingTheOnlyCoverListsItAsMissing(t *testing.T) {
+	api := startWithImages(t)
+	admin := api.Login("admin")
+	statuses := func(release string) []string {
+		t.Helper()
+		found := []string{}
+		for _, item := range api.Items("/v1/admin/pending?kinds=PENDING_KIND_MISSING_COVER", "items", admin) {
+			if item.Text("release_id") == release {
+				found = append(found, item.Text("status"))
+			}
+		}
+		return found
+	}
+	add := func(release string) string {
+		t.Helper()
+		body := object{"upload_id": api.upload(admin, imagestest.PNG(t, 9, 9, color.White))}
+		return api.Expect(200, "POST", "/v1/admin/releases/"+release+"/covers", admin, body).Text("cover.id")
+	}
+	remove := func(release, cover string) {
+		t.Helper()
+		api.Expect(200, "DELETE", "/v1/admin/releases/"+release+"/covers/"+cover, admin, nil)
+	}
+
+	flagged := api.Release("rival-dealer")
+	first, second := add(flagged), add(flagged)
+	remove(flagged, first)
+	equal(t, "with a cover left", statuses(flagged), []string{"PENDING_STATUS_RESOLVED"})
+	remove(flagged, second)
+	equal(t, "without a cover", statuses(flagged), []string{"PENDING_STATUS_ESCALATED"})
+	add(flagged)
+	equal(t, "with a new cover", statuses(flagged), []string{"PENDING_STATUS_RESOLVED"})
+
+	added := api.AddAlbums(newAlbum{title: "Handled", artist: "Someone"}, newAlbum{title: "Still waiting", artist: "Someone"})
+	handled, waiting := added[0], added[1]
+	api.Change(func(ctx context.Context, q *db.Queries) error { return q.CoverHandled(ctx, uuid.MustParse(handled)) })
+	for range 2 {
+		remove(handled, add(handled))
+		equal(t, "never flagged before", statuses(handled), []string{"PENDING_STATUS_ESCALATED"})
+	}
+	kind := queuePrefix + "COVERS"
+	api.Expect(200, "POST", retryPath, admin, object{"kind": kind, "all": true})
+	equal(t, "after retrying every cover", statuses(handled), []string{"PENDING_STATUS_ESCALATED"})
+	for _, failure := range api.Items(failuresPath+"?kind="+kind, "failures", admin) {
+		if failure.Text("release_id") == handled {
+			api.Expect(200, "POST", retryPath, admin, object{"kind": kind, "ids": []string{failure.Text("id")}})
+		}
+	}
+	equal(t, "after retrying this cover", statuses(handled), []string{"PENDING_STATUS_RETRYING"})
+	remove(handled, add(handled))
+	remove(waiting, add(waiting))
+	equal(t, "cover still to be looked up", statuses(waiting), []string{})
+
+	item := api.Items("/v1/admin/pending?kinds=PENDING_KIND_MISSING_COVER&q=handled", "items", admin)[0].Text("id")
+	api.Expect(200, "POST", "/v1/admin/pending/"+item+"/dismiss", admin, object{})
+	remove(handled, add(handled))
+	equal(t, "dismissed", statuses(handled), []string{"PENDING_STATUS_DISMISSED"})
 }
 
 func TestRematchCleansUpAfterItself(t *testing.T) {

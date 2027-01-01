@@ -27,11 +27,12 @@ import (
 )
 
 const (
-	playsLifetime = 30 * time.Second
-	expiryMargin  = time.Minute
-	longestCode   = 4000
-	longestName   = 500
-	mostArtists   = 50
+	playsLifetime       = 30 * time.Second
+	expiryMargin        = time.Minute
+	longestCode         = 4000
+	longestName         = 500
+	mostArtists         = 50
+	concurrentRefreshes = 4
 )
 
 var (
@@ -41,19 +42,23 @@ var (
 
 type Service struct {
 	pb.UnimplementedSpotifyServiceServer
-	pool     *database.Pool
-	queries  *db.Queries
-	resolver *resolve.Resolver
-	sealer   *sealer
-	client   *client
-	view     store.View
+	pool       *database.Pool
+	queries    *db.Queries
+	resolver   *resolve.Resolver
+	sealer     *sealer
+	client     *client
+	view       store.View
+	refreshing api.Slots
 
 	mu    sync.Mutex
 	plays map[uuid.UUID]*pb.ListSpotifyPlaysResponse
 }
 
 func NewService(pool *database.Pool, signer *auth.Signer, resolver *resolve.Resolver, app *App, view store.View) (*Service, error) {
-	s := &Service{pool: pool, queries: db.New(pool), resolver: resolver, view: view, plays: map[uuid.UUID]*pb.ListSpotifyPlaysResponse{}}
+	s := &Service{
+		pool: pool, queries: db.New(pool), resolver: resolver, view: view, refreshing: api.NewSlots(concurrentRefreshes),
+		plays: map[uuid.UUID]*pb.ListSpotifyPlaysResponse{},
+	}
 	if app == nil {
 		return s, nil
 	}
@@ -202,9 +207,24 @@ func (s *Service) link(ctx context.Context, user uuid.UUID) (uuid.UUID, error) {
 }
 
 func (s *Service) accessToken(ctx context.Context, user uuid.UUID, rejected string) (string, error) {
+	stored, err := s.queries.SpotifyAccessToken(ctx, user)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", errNotLinked
+	}
+	if err != nil {
+		return "", err
+	}
+	if valid := s.validToken(user, stored.AccessToken, stored.AccessTokenExpiresAt, rejected); valid != "" {
+		return valid, nil
+	}
+	release, err := s.refreshing.Take(ctx)
+	if err != nil {
+		return "", err
+	}
+	defer release()
 	var token string
 	ended := false
-	err := database.InTransaction(ctx, s.pool, func(q *db.Queries) error {
+	err = database.InTransaction(ctx, s.pool, func(q *db.Queries) error {
 		row, err := q.LockSpotifyLink(ctx, user)
 		if errors.Is(err, pgx.ErrNoRows) {
 			ended = true
@@ -213,9 +233,7 @@ func (s *Service) accessToken(ctx context.Context, user uuid.UUID, rejected stri
 		if err != nil {
 			return err
 		}
-		access, accessErr := s.sealer.open(user, row.AccessToken)
-		if accessErr == nil && access != rejected && time.Now().Add(expiryMargin).Before(row.AccessTokenExpiresAt) {
-			token = access
+		if token = s.validToken(user, row.AccessToken, row.AccessTokenExpiresAt, rejected); token != "" {
 			return nil
 		}
 		refresh, err := s.sealer.open(user, row.RefreshToken)
@@ -241,6 +259,14 @@ func (s *Service) accessToken(ctx context.Context, user uuid.UUID, rejected stri
 		err = errNotLinked
 	}
 	return token, err
+}
+
+func (s *Service) validToken(user uuid.UUID, sealed []byte, expires time.Time, rejected string) string {
+	token, err := s.sealer.open(user, sealed)
+	if err != nil || token == rejected || !time.Now().Add(expiryMargin).Before(expires) {
+		return ""
+	}
+	return token
 }
 
 func (s *Service) AddSpotifyRelease(ctx context.Context, req *pb.AddSpotifyReleaseRequest) (*pb.AddSpotifyReleaseResponse, error) {

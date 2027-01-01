@@ -270,7 +270,7 @@ func (s *Service) DeleteRelease(ctx context.Context, req *pb.DeleteReleaseReques
 		if err := checkUnused(ctx, q, id); err != nil {
 			return err
 		}
-		if err := q.DismissResolvedMentions(ctx, &id); err != nil {
+		if err := q.KeepItemsAsDismissed(ctx, &id); err != nil {
 			return err
 		}
 		if err := q.DismissMentions(ctx, id); err != nil {
@@ -384,6 +384,7 @@ func moveRelease(ctx context.Context, q *db.Queries, from, to uuid.UUID) error {
 		func() error { return q.DeleteReleaseListened(ctx, from) },
 		func() error { return q.CopyToListen(ctx, db.CopyToListenParams{FromReleaseID: from, ToReleaseID: to}) },
 		func() error { return q.DeleteReleaseToListen(ctx, from) },
+		func() error { return q.DeleteHeardToListen(ctx, to) },
 		func() error { return q.PutReleaseCoversUnused(ctx, from) },
 		func() error { return q.DeleteReleaseWithoutAdminCovers(ctx, from) },
 	} {

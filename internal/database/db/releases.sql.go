@@ -116,7 +116,7 @@ VALUES ($1, $2, $3, $4, $5, $6::text[],
         $7::text, $8::text,
         $9, $10, $11, $12, $13,
         $14, $15, $16, $17, $18,
-        $19::text[], CASE WHEN cardinality($19::text[]) > 0 THEN now() END)
+        $19::text[], CASE WHEN cardinality($19::text[]) > 0 THEN now() + interval '1 hour' END)
 ON CONFLICT DO NOTHING
 `
 

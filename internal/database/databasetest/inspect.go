@@ -137,7 +137,7 @@ func SetCoverLookup(t testing.TB, pool *database.Pool, releaseID uuid.UUID, due 
 func ParkCover(t testing.TB, pool *database.Pool, releaseID uuid.UUID, status, due string) {
 	t.Helper()
 	SetCoverLookup(t, pool, releaseID, due)
-	if _, err := pool.Exec(t.Context(), "INSERT INTO pending_items (id, kind, status, release_id) VALUES ($1, 'missing_cover', $2, $3)", uuid.New(), status, releaseID); err != nil {
+	if _, err := pool.Exec(t.Context(), "INSERT INTO pending_items (id, kind, status, release_id, retry_count) VALUES ($1, 'missing_cover', $2, $3, 3)", uuid.New(), status, releaseID); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -185,6 +185,26 @@ func LoseDescription(t testing.TB, pool *database.Pool, releaseID uuid.UUID) {
 	if _, err := pool.Exec(t.Context(), "UPDATE releases SET missing_fields = '{description}', description_text = '' WHERE id = $1", releaseID); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func MakeReleaseDetailsDue(t testing.TB, pool *database.Pool) {
+	t.Helper()
+	if _, err := pool.Exec(t.Context(), "UPDATE releases SET details_due_at = now() WHERE details_due_at IS NOT NULL"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func FailReleases(t testing.TB, pool *database.Pool, code string) (repair func()) {
+	t.Helper()
+	execute := func(statement string) {
+		t.Helper()
+		if _, err := pool.Exec(t.Context(), statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	execute("CREATE FUNCTION fail_release() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'broken' USING ERRCODE = '" + code + "'; END $$")
+	execute("CREATE TRIGGER fail_release BEFORE INSERT ON releases FOR EACH ROW EXECUTE FUNCTION fail_release()")
+	return func() { execute("DROP FUNCTION fail_release CASCADE") }
 }
 
 func ForgetCreditsAndLabels(t testing.TB, pool *database.Pool) {

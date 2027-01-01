@@ -74,6 +74,18 @@ UPDATE pending_items
 SET status = 'resolved', next_retry_at = NULL
 WHERE release_id = @release_id AND kind = 'missing_cover' AND status IN ('retrying', 'escalated');
 
+-- name: ReopenMissingCover :exec
+UPDATE pending_items
+SET status = 'escalated', retry_count = 0
+WHERE release_id = @release_id AND kind = 'missing_cover' AND status = 'resolved';
+
+-- name: AddMissingCover :exec
+INSERT INTO pending_items (id, kind, status, release_id)
+SELECT @id, 'missing_cover', 'escalated', releases.id
+FROM releases
+WHERE releases.id = @release_id AND releases.cover_due_at IS NULL
+  AND NOT EXISTS (SELECT 1 FROM pending_items WHERE pending_items.release_id = releases.id AND pending_items.kind = 'missing_cover');
+
 -- name: HasCover :one
 SELECT EXISTS (SELECT 1 FROM covers WHERE release_id = @release_id);
 

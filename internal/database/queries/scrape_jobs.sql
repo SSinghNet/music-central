@@ -20,7 +20,10 @@ WHERE id IN (
 );
 
 -- name: ListScrapeJobs :many
-SELECT sqlc.embed(scrape_jobs), (count(*) OVER ())::integer AS total
+SELECT sqlc.embed(scrape_jobs),
+       (status = 'started' AND (coalesce(started_at, finished_at) < max(coalesce(started_at, finished_at)) OVER ()
+           OR started_at < now() - make_interval(secs => @longest_job_seconds::float8)))::boolean AS abandoned,
+       (count(*) OVER ())::integer AS total
 FROM scrape_jobs
 ORDER BY coalesce(started_at, finished_at) DESC, id DESC
 LIMIT @row_limit OFFSET @row_offset;

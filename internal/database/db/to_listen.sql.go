@@ -17,7 +17,7 @@ INSERT INTO to_listen (user_id, release_id, saved_at)
 SELECT to_listen.user_id, $1, to_listen.saved_at
 FROM to_listen
 WHERE to_listen.release_id = $2
-ON CONFLICT DO NOTHING
+ON CONFLICT (user_id, release_id) DO UPDATE SET saved_at = greatest(to_listen.saved_at, excluded.saved_at)
 `
 
 type CopyToListenParams struct {
@@ -27,6 +27,20 @@ type CopyToListenParams struct {
 
 func (q *Queries) CopyToListen(ctx context.Context, arg CopyToListenParams) error {
 	_, err := q.db.Exec(ctx, copyToListen, arg.ToReleaseID, arg.FromReleaseID)
+	return err
+}
+
+const deleteHeardToListen = `-- name: DeleteHeardToListen :exec
+DELETE FROM to_listen
+WHERE to_listen.release_id = $1
+  AND (EXISTS (SELECT 1 FROM reviews
+               WHERE reviews.user_id = to_listen.user_id AND reviews.release_id = to_listen.release_id AND reviews.updated_at >= to_listen.saved_at)
+       OR EXISTS (SELECT 1 FROM listened
+                  WHERE listened.user_id = to_listen.user_id AND listened.release_id = to_listen.release_id AND listened.marked_at >= to_listen.saved_at))
+`
+
+func (q *Queries) DeleteHeardToListen(ctx context.Context, releaseID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteHeardToListen, releaseID)
 	return err
 }
 

@@ -8,6 +8,7 @@ import (
 	centralv1 "github.com/SSinghNet/music-contracts/gen/go/music/central/v1"
 	metadatav1 "github.com/SSinghNet/music-contracts/gen/go/music/metadata/v1"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/types/known/durationpb"
 
 	"github.com/SSinghNet/music-central/internal/api"
@@ -139,11 +140,40 @@ func SaveTrack(ctx context.Context, q *db.Queries, recording *metadatav1.Recordi
 }
 
 func AddTag(ctx context.Context, q *db.Queries, releaseID uuid.UUID, name, source string) error {
-	tagID, err := q.UpsertTag(ctx, db.UpsertTagParams{ID: uuid.Must(uuid.NewV7()), Name: name})
-	if err != nil {
+	tagID, err := ImportedTag(ctx, q, name)
+	if err != nil || tagID == nil {
 		return err
 	}
-	return q.InsertReleaseTag(ctx, db.InsertReleaseTagParams{ReleaseID: releaseID, TagID: tagID, Source: source})
+	return q.InsertReleaseTag(ctx, db.InsertReleaseTagParams{ReleaseID: releaseID, TagID: *tagID, Source: source})
+}
+
+func ImportedTag(ctx context.Context, q *db.Queries, name string) (*uuid.UUID, error) {
+	if err := q.KeepOldTagNames(ctx); err != nil {
+		return nil, err
+	}
+	known, err := q.TagOfOldName(ctx, name)
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return known, err
+	}
+	id, err := q.UpsertTag(ctx, db.UpsertTagParams{ID: uuid.Must(uuid.NewV7()), Name: name})
+	return &id, err
+}
+
+func TagByHand(ctx context.Context, q *db.Queries, name string) (uuid.UUID, error) {
+	if err := q.LockOldTagNames(ctx); err != nil {
+		return uuid.Nil, err
+	}
+	known, err := q.TagOfOldName(ctx, name)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return uuid.Nil, err
+	}
+	if known != nil {
+		return *known, nil
+	}
+	if err := q.DeleteOldTagName(ctx, name); err != nil {
+		return uuid.Nil, err
+	}
+	return q.UpsertTag(ctx, db.UpsertTagParams{ID: uuid.Must(uuid.NewV7()), Name: name})
 }
 
 type link interface {
