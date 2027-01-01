@@ -384,6 +384,7 @@ func moveRelease(ctx context.Context, q *db.Queries, from, to uuid.UUID) error {
 		func() error { return q.DeleteReleaseListened(ctx, from) },
 		func() error { return q.CopyToListen(ctx, db.CopyToListenParams{FromReleaseID: from, ToReleaseID: to}) },
 		func() error { return q.DeleteReleaseToListen(ctx, from) },
+		func() error { return q.DeleteHeardToListen(ctx, to) },
 		func() error { return q.PutReleaseCoversUnused(ctx, from) },
 		func() error { return q.DeleteReleaseWithoutAdminCovers(ctx, from) },
 	} {
