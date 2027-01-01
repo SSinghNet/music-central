@@ -207,6 +207,16 @@ func (s *Service) link(ctx context.Context, user uuid.UUID) (uuid.UUID, error) {
 }
 
 func (s *Service) accessToken(ctx context.Context, user uuid.UUID, rejected string) (string, error) {
+	stored, err := s.queries.SpotifyAccessToken(ctx, user)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", errNotLinked
+	}
+	if err != nil {
+		return "", err
+	}
+	if valid := s.validToken(user, stored.AccessToken, stored.AccessTokenExpiresAt, rejected); valid != "" {
+		return valid, nil
+	}
 	release, err := s.refreshing.Take(ctx)
 	if err != nil {
 		return "", err
@@ -223,9 +233,7 @@ func (s *Service) accessToken(ctx context.Context, user uuid.UUID, rejected stri
 		if err != nil {
 			return err
 		}
-		access, accessErr := s.sealer.open(user, row.AccessToken)
-		if accessErr == nil && access != rejected && time.Now().Add(expiryMargin).Before(row.AccessTokenExpiresAt) {
-			token = access
+		if token = s.validToken(user, row.AccessToken, row.AccessTokenExpiresAt, rejected); token != "" {
 			return nil
 		}
 		refresh, err := s.sealer.open(user, row.RefreshToken)
@@ -251,6 +259,14 @@ func (s *Service) accessToken(ctx context.Context, user uuid.UUID, rejected stri
 		err = errNotLinked
 	}
 	return token, err
+}
+
+func (s *Service) validToken(user uuid.UUID, sealed []byte, expires time.Time, rejected string) string {
+	token, err := s.sealer.open(user, sealed)
+	if err != nil || token == rejected || !time.Now().Add(expiryMargin).Before(expires) {
+		return ""
+	}
+	return token
 }
 
 func (s *Service) AddSpotifyRelease(ctx context.Context, req *pb.AddSpotifyReleaseRequest) (*pb.AddSpotifyReleaseResponse, error) {

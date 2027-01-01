@@ -17,7 +17,7 @@ INSERT INTO listened (user_id, release_id, marked_at)
 SELECT listened.user_id, $1, listened.marked_at
 FROM listened
 WHERE listened.release_id = $2
-ON CONFLICT DO NOTHING
+ON CONFLICT (user_id, release_id) DO UPDATE SET marked_at = greatest(listened.marked_at, excluded.marked_at)
 `
 
 type CopyListenedParams struct {
