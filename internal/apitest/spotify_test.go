@@ -220,7 +220,7 @@ func TestSpotifyLinkBelongsToWhoStartedIt(t *testing.T) {
 
 func TestDisablingAUserDeletesTheirSpotifyLink(t *testing.T) {
 	t.Parallel()
-	api, _ := startSpotify(t, nil)
+	api, fake := startSpotify(t, nil)
 	admin := api.Login("admin")
 	other := api.Login("casey")
 	api.linkSpotify(other)
@@ -233,6 +233,13 @@ func TestDisablingAUserDeletesTheirSpotifyLink(t *testing.T) {
 		equal(t, "links after disabling "+user, databasetest.Count(t, api.Pool, "spotify_links"), 1)
 	}
 	equal(t, "link of someone else", api.Expect(200, "GET", "/v1/me/spotify", other, nil).Get("linked"), true)
+
+	old := api.Login("casey")
+	api.Expect(200, "PATCH", "/v1/admin/users/"+api.User("casey"), admin, object{"disabled": true})
+	api.ExpectError(unauthenticated, "", "GET", "/v1/me/spotify/plays", old, nil)
+	api.Expect(200, "PATCH", "/v1/admin/users/"+api.User("casey"), admin, object{"disabled": false})
+	api.expectSpotifyNotLinked("GET", "/v1/me/spotify/plays", api.Login("casey"), nil)
+	equal(t, "calls with the deleted token", fake.calls, 0)
 
 	api.Expect(200, "PATCH", "/v1/admin/users/"+api.User("avery"), admin, object{"disabled": false})
 	token := api.Login("avery")
