@@ -72,6 +72,77 @@ func TestSearchFindsDecomposedText(t *testing.T) {
 	}
 }
 
+func TestSearchIgnoresPunctuationAroundWords(t *testing.T) {
+	t.Parallel()
+	api := Start(t, nil)
+	albums := []newAlbum{
+		{title: "Back in Black", artist: "AC/DC"}, {title: "Louden Up Now", artist: "!!!"}, {title: "÷", artist: "Ed Sheeran"}, {title: "?", artist: "XXXTENTACION"},
+		{title: "Coder", artist: "C++"}, {title: "Mezzanine", artist: "森田童子"}, {title: "雨", artist: "森田童子"}, {title: "One Two", artist: "M.I.A."},
+	}
+	names := map[string]string{}
+	for i, id := range api.AddAlbums(albums...) {
+		names[id] = albums[i].title
+	}
+	for query, want := range map[string][]string{
+		"Radiohead - OK Computer": {"ok-computer", "ok-computer-collectors-edition"},
+		"Radiohead: Kid A":        {"kid-a", "kid-a-mnesia"},
+		"Radiohead, “Kid A”":      {"kid-a", "kid-a-mnesia"},
+		`"kid a"`:                 {"kid-a", "kid-a-mnesia"},
+		"(Kid A) | Radiohead…":    {"kid-a", "kid-a-mnesia"},
+		"AC/DC – Back in Black":   {"Back in Black"},
+		"ac/dc":                   {"Back in Black"},
+		"!!! - Louden Up Now":     {"Louden Up Now"},
+		"!!!":                     {"Louden Up Now"},
+		"Ed Sheeran - ÷":          {"÷"},
+		"÷":                       {"Back in Black", "÷"},
+		"XXXTENTACION - ?":        {"?"},
+		"?":                       {"?"},
+		"C++":                     {"Coder"},
+		"森田童子 - 雨":                {"雨"},
+		"雨":                       {"雨"},
+		"「雨」":                     {},
+		"M.I.A. & One":            {"One Two"},
+		"M.I.A":                   {"One Two"},
+		"Radiohead - Vespertine":  {},
+		"radiohead \u0301 kid a":  {"kid-a", "kid-a-mnesia"},
+	} {
+		got := api.Keys(texts(api.Items("/v1/search?types=SEARCH_TYPE_RELEASE&q="+url.QueryEscape(query), "releases", ""), "id"))
+		for i, key := range got {
+			if names[key] != "" {
+				got[i] = names[key]
+			}
+		}
+		equal(t, "releases for "+query, sorted(got), want)
+	}
+}
+
+func TestSearchForOnlyAccentsFindsNothing(t *testing.T) {
+	t.Parallel()
+	api := Start(t, nil)
+	admin := api.Login("admin")
+	query := url.QueryEscape("\u0301")
+	found := api.Expect(200, "GET", "/v1/search?q="+query, "", nil)
+	for _, key := range []string{"releases", "artists", "tags", "lists"} {
+		equal(t, key, found.Len(key), 0)
+	}
+	for _, path := range []string{"users", "reviews", "pending"} {
+		equal(t, path, api.Expect(200, "GET", "/v1/admin/"+path+"?q="+query, admin, nil).Get("total_size"), 0)
+	}
+}
+
+func TestSearchLeavesOutArtistsWithoutAnyCredit(t *testing.T) {
+	t.Parallel()
+	a := startAdmin(t, nil)
+	artists := func(query string) []string {
+		return texts(a.Items("/v1/search?types=SEARCH_TYPE_ARTIST&q="+query, "artists", ""), "name")
+	}
+	ids := a.AddAlbums(newAlbum{title: "First", artist: "Uncredited"}, newAlbum{title: "Second", artist: "Uncredited"})
+	a.do(200, "DELETE", "releases/"+ids[0], nil)
+	equal(t, "with a release left", artists("uncredited"), []string{"Uncredited"})
+	a.do(200, "DELETE", "releases/"+ids[1], nil)
+	equal(t, "without a release", artists("uncredited"), []string{})
+}
+
 func TestSearchTypes(t *testing.T) {
 	t.Parallel()
 	api := Start(t, nil)
