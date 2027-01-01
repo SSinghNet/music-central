@@ -110,6 +110,11 @@ func UpdateUser(ctx context.Context, pool *database.Pool, id uuid.UUID, change U
 		if updated == 0 {
 			return api.NotFound("user")
 		}
+		if change.Disabled != nil && *change.Disabled {
+			if err := q.DeleteSpotifyLink(ctx, id); err != nil {
+				return err
+			}
+		}
 		if change.Password != nil {
 			return setPasswordHash(ctx, q, id, hash)
 		}

@@ -40,27 +40,27 @@ func (q *Queries) LockSpotifyLink(ctx context.Context, userID uuid.UUID) (LockSp
 
 const putSpotifyLink = `-- name: PutSpotifyLink :exec
 INSERT INTO spotify_links (user_id, id, access_token, access_token_expires_at, refresh_token)
-VALUES ($1, $2, $3, $4, $5)
+SELECT users.id, $1, $2, $3, $4 FROM users WHERE users.id = $5 AND NOT users.disabled FOR SHARE
 ON CONFLICT (user_id) DO UPDATE
 SET id = excluded.id, access_token = excluded.access_token, access_token_expires_at = excluded.access_token_expires_at,
     refresh_token = excluded.refresh_token, linked_at = now()
 `
 
 type PutSpotifyLinkParams struct {
-	UserID               uuid.UUID
 	ID                   uuid.UUID
 	AccessToken          []byte
 	AccessTokenExpiresAt time.Time
 	RefreshToken         []byte
+	UserID               uuid.UUID
 }
 
 func (q *Queries) PutSpotifyLink(ctx context.Context, arg PutSpotifyLinkParams) error {
 	_, err := q.db.Exec(ctx, putSpotifyLink,
-		arg.UserID,
 		arg.ID,
 		arg.AccessToken,
 		arg.AccessTokenExpiresAt,
 		arg.RefreshToken,
+		arg.UserID,
 	)
 	return err
 }

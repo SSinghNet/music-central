@@ -1,6 +1,7 @@
 package apitest
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -10,8 +11,10 @@ import (
 	"testing"
 
 	metadatav1 "github.com/SSinghNet/music-contracts/gen/go/music/metadata/v1"
+	"github.com/google/uuid"
 
 	"github.com/SSinghNet/music-central/internal/database/databasetest"
+	"github.com/SSinghNet/music-central/internal/database/db"
 	"github.com/SSinghNet/music-central/internal/ingest"
 	"github.com/SSinghNet/music-central/internal/server"
 	"github.com/SSinghNet/music-central/internal/spotify"
@@ -204,6 +207,38 @@ func TestSpotifyLinkBelongsToWhoStartedIt(t *testing.T) {
 	api.ExpectError(invalidArgument, "state", "POST", "/v1/me/spotify/link/complete", blake, object{"code": "good", "state": state})
 	api.ExpectError(invalidArgument, "code", "POST", "/v1/me/spotify/link/complete", avery, object{"code": "bad", "state": state})
 	api.ExpectError(invalidArgument, "code", "POST", "/v1/me/spotify/link/complete", avery, object{"state": state})
+	equal(t, "links", databasetest.Count(t, api.Pool, "spotify_links"), 0)
+}
+
+func TestDisablingAUserDeletesTheirSpotifyLink(t *testing.T) {
+	t.Parallel()
+	api, _ := startSpotify(t, nil)
+	admin := api.Login("admin")
+	other := api.Login("casey")
+	api.linkSpotify(other)
+	for user, change := range map[string]object{"avery": {"disabled": true}, "blake": {"disabled": true, "password": "another " + Password}} {
+		api.linkSpotify(api.Login(user))
+		path := "/v1/admin/users/" + api.User(user)
+		api.Expect(200, "PATCH", path, admin, object{"disabled": false, "bio": "x"})
+		equal(t, "links while "+user+" is enabled", databasetest.Count(t, api.Pool, "spotify_links"), 2)
+		api.Expect(200, "PATCH", path, admin, change)
+		equal(t, "links after disabling "+user, databasetest.Count(t, api.Pool, "spotify_links"), 1)
+	}
+	equal(t, "link of someone else", api.Expect(200, "GET", "/v1/me/spotify", other, nil).Get("linked"), true)
+
+	api.Expect(200, "PATCH", "/v1/admin/users/"+api.User("avery"), admin, object{"disabled": false})
+	token := api.Login("avery")
+	equal(t, "linked after enabling", api.Expect(200, "GET", "/v1/me/spotify", token, nil).Get("linked"), false)
+	api.linkSpotify(token)
+	equal(t, "linked again", api.Expect(200, "GET", "/v1/me/spotify", token, nil).Get("linked"), true)
+}
+
+func TestALinkFinishedWhileTheUserIsDisabledIsNotSaved(t *testing.T) {
+	t.Parallel()
+	api, _ := startSpotify(t, nil)
+	api.Change(func(ctx context.Context, q *db.Queries) error {
+		return q.PutSpotifyLink(ctx, db.PutSpotifyLinkParams{UserID: api.Data.Users["robin"], ID: uuid.New(), AccessToken: []byte("x"), RefreshToken: []byte("x")})
+	})
 	equal(t, "links", databasetest.Count(t, api.Pool, "spotify_links"), 0)
 }
 

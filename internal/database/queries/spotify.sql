@@ -6,7 +6,7 @@ SELECT access_token, access_token_expires_at, refresh_token FROM spotify_links W
 
 -- name: PutSpotifyLink :exec
 INSERT INTO spotify_links (user_id, id, access_token, access_token_expires_at, refresh_token)
-VALUES (@user_id, @id, @access_token, @access_token_expires_at, @refresh_token)
+SELECT users.id, @id, @access_token, @access_token_expires_at, @refresh_token FROM users WHERE users.id = @user_id AND NOT users.disabled FOR SHARE
 ON CONFLICT (user_id) DO UPDATE
 SET id = excluded.id, access_token = excluded.access_token, access_token_expires_at = excluded.access_token_expires_at,
     refresh_token = excluded.refresh_token, linked_at = now();
