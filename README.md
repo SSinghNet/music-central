@@ -51,7 +51,7 @@ The web app sends `refresh_token_in_cookie: true` when it logs in. The refresh t
 ## Upload an image
 
 1. `POST /v1/uploads` with the `content_type` (JPEG, PNG, WebP or GIF) and `size_bytes`, up to 20 MB.
-2. `PUT` the file to `upload_url` within 15 minutes, with the returned `headers`.
+2. `PUT` the file to `upload_url` within 15 minutes, with the returned `headers`. The address takes one file, and a second one gets 412.
 3. Send the `upload_id` to `PUT /v1/me/picture`, `POST /v1/admin/releases/{id}/covers` or `PUT /v1/admin/artists/{id}/image`.
 
 ## Edit tracks

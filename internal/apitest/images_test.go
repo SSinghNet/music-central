@@ -28,17 +28,25 @@ func startWithImages(t *testing.T) *API {
 func (a *API) sendUpload(token string, declared int, body []byte) (id string, code int) {
 	a.t.Helper()
 	upload := a.Expect(200, "POST", "/v1/uploads", token, object{"content_type": "image/png", "size_bytes": declared})
+	return upload.Text("upload_id"), a.sendFile(upload, body)
+}
+
+func (a *API) sendFile(upload Response, body []byte) int {
+	a.t.Helper()
 	req, err := http.NewRequestWithContext(a.t.Context(), "PUT", upload.Text("upload_url"), bytes.NewReader(body))
 	if err != nil {
 		a.t.Fatal(err)
 	}
-	req.Header.Set("Content-Type", upload.Text("headers.Content-Type"))
+	headers, _ := upload.Get("headers").(map[string]any)
+	for name := range headers {
+		req.Header.Set(name, upload.Text("headers."+name))
+	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		a.t.Fatal(err)
 	}
 	resp.Body.Close()
-	return upload.Text("upload_id"), resp.StatusCode
+	return resp.StatusCode
 }
 
 func (a *API) upload(token string, body []byte) string {
@@ -91,6 +99,20 @@ func TestUploadRefusals(t *testing.T) {
 			api.in(t).ExpectError(invalidArgument, "upload_id", "PUT", "/v1/me/picture", other, object{"upload_id": id})
 		})
 	}
+}
+
+func TestAnUploadAddressWorksOnce(t *testing.T) {
+	api := startWithImages(t)
+	token, picture := api.Login("avery"), imagestest.PNG(t, 20, 10, color.Black)
+	upload := api.Expect(200, "POST", "/v1/uploads", token, object{"content_type": "image/png", "size_bytes": len(picture)})
+	equal(t, "first file", api.sendFile(upload, picture), 200)
+	equal(t, "second file", api.sendFile(upload, picture), 412)
+	use := object{"upload_id": upload.Text("upload_id")}
+	api.Expect(200, "PUT", "/v1/me/picture", token, use)
+	equal(t, "file after use", api.sendFile(upload, picture), 412)
+	headers, _ := upload.Get("headers").(map[string]any)
+	delete(headers, "If-None-Match")
+	equal(t, "file without the condition", api.sendFile(upload, picture), 403)
 }
 
 func TestAdminCovers(t *testing.T) {
