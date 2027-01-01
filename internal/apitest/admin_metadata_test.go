@@ -57,7 +57,7 @@ func TestAdminSearchesMetadata(t *testing.T) {
 	}
 	a.do(400, "GET", "metadata/search", nil)
 	a.do(400, "GET", "metadata/search?q=x&page_size=-1", nil)
-	for code, want := range map[codes.Code]int{codes.InvalidArgument: 400, codes.NotFound: 404, codes.Unavailable: 503, codes.DeadlineExceeded: 503, codes.Internal: 500} {
+	for code, want := range map[codes.Code]int{codes.InvalidArgument: 400, codes.NotFound: 404, codes.Unavailable: 503, codes.ResourceExhausted: 503, codes.DeadlineExceeded: 503, codes.Internal: 500} {
 		a.metadata.fail(code, "the upstream message")
 		got := a.do(want, "GET", "metadata/search?q=x", nil)
 		if (code == codes.InvalidArgument) != strings.Contains(got.Raw, "the upstream message") {

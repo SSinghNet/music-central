@@ -107,6 +107,9 @@ func (s *Service) Login(ctx context.Context, req *pb.LoginRequest) (*pb.LoginRes
 		if err := q.DeleteExpiredRefreshTokens(ctx, user.ID); err != nil {
 			return err
 		}
+		if err := q.DeleteExpiredRefreshTokensOfAnyUser(ctx); err != nil {
+			return err
+		}
 		tokens, err = s.issue(ctx, q, user.ID, uuid.Must(uuid.NewV7()))
 		return err
 	})

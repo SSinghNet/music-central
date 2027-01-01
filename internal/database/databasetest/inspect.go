@@ -111,6 +111,15 @@ func AddExpiredRefreshToken(t testing.TB, pool *database.Pool) {
 	}
 }
 
+func AddExpiredRefreshTokens(t testing.TB, pool *database.Pool, count int) {
+	t.Helper()
+	if _, err := pool.Exec(t.Context(), `
+		INSERT INTO refresh_tokens (token_hash, user_id, session_id, expires_at)
+		SELECT convert_to('expired-' || number, 'UTF8'), user_id, session_id, now() - interval '1 day' FROM (SELECT * FROM refresh_tokens LIMIT 1), generate_series(1, $1) AS number`, count); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func SetLabelLookups(t testing.TB, pool *database.Pool, due string) {
 	t.Helper()
 	if _, err := pool.Exec(t.Context(), "UPDATE releases SET record_labels_due_at = "+due); err != nil {

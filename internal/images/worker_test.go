@@ -50,6 +50,9 @@ func (f *fakeMetadata) GetRelease(ctx context.Context, req *metadatav1.GetReleas
 	f.requests = append(f.requests, req)
 	sent, _ := grpcmetadata.FromOutgoingContext(ctx)
 	f.priority = sent.Get("music-priority")
+	if f.asking != nil {
+		f.asking()
+	}
 	return &metadatav1.GetReleaseResponse{Release: &metadatav1.Release{CoverArtUrl: f.coverURL}}, f.err
 }
 

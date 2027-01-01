@@ -33,6 +33,10 @@ DELETE FROM refresh_tokens WHERE user_id = @user_id;
 -- name: DeleteExpiredRefreshTokens :exec
 DELETE FROM refresh_tokens WHERE user_id = @user_id AND expires_at < now();
 
+-- name: DeleteExpiredRefreshTokensOfAnyUser :exec
+DELETE FROM refresh_tokens
+WHERE token_hash IN (SELECT expired.token_hash FROM refresh_tokens AS expired WHERE expired.expires_at < now() LIMIT 100 FOR UPDATE SKIP LOCKED);
+
 -- name: ListSessions :many
 SELECT session_id, max(created_at)::timestamptz AS last_used_at, (count(*) OVER ())::integer AS total
 FROM refresh_tokens

@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, 2026-12-27. Changed the same day, with the owner's approval: an outage no longer uses up retries. Changed 2026-12-30: a lookup of details that gets a permanent answer stops, see ADR 18, and a matched release that is already saved is not fetched again. Changed 2026-12-31: a retry that fails because the database is not available no longer uses up a retry, and a scrape job whose end was never reported is shown as failed. Changed 2027-01-01, with the owner's approval: a message that is too large uses up retries.
+Accepted, 2026-12-27. Changed the same day, with the owner's approval: an outage no longer uses up retries. Changed 2026-12-30: a lookup of details that gets a permanent answer stops, see ADR 18, and a matched release that is already saved is not fetched again. Changed 2026-12-31: a retry that fails because the database is not available no longer uses up a retry, and a scrape job whose end was never reported is shown as failed. Changed 2027-01-01, with the owner's approval: a message that is too large uses up retries. Changed the same day: a panic no longer stops the service.
 
 ## Context
 
@@ -21,6 +21,7 @@ The consumer first read all its topics through one Kafka client. A client fetche
 - `RESOURCE_EXHAUSTED` counts as a retry. Here it means that a message is over the gRPC size limit, which does not get better by waiting.
 - After an outage, the connection to `music-metadata` is tried again at most about 6 seconds apart. The gRPC default of up to 2 minutes would fail calls long after it is back.
 - After the match, a release that is already in the catalog is not fetched from `music-metadata`, because saving it again would change nothing. If it is deleted before the message is saved, the message becomes a pending item and its retry fetches the release.
+- A panic while a message is looked up or saved is an error like any other, so the message becomes a pending item and its retries count. A panic while a message is decoded makes it malformed, and a scrape job that panics is skipped. A panic in a retry or a background lookup is logged, and the worker goes on. A panic while the worker looks for an earlier copy of a message or stores a pending item is tried again every 5 seconds and holds up everything else the worker does, as a failure to store does.
 - Lookups happen outside transactions. A retry claims its item by moving `next_retry_at` 3 minutes ahead, and saves only if that claim still stands. A crashed instance's item becomes due again, and an item resolved by hand meanwhile is left alone.
 - A malformed message is kept as an escalated item marked `malformed`. Its key is not used to skip later messages. A key that Postgres cannot store as text makes a message malformed. If Postgres cannot store the payload as JSON, it is kept in `raw_base64`.
 - Each topic has its own Kafka client, all in one consumer group. Each instance does one thing at a time: one message from each topic, then one due retry, then one item from each queue of background lookups.

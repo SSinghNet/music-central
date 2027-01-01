@@ -73,6 +73,16 @@ func decodeScrapeJob(key string, payload []byte) (*scrapeJob, error) {
 }
 
 func (w *Worker) recordScrapeJob(ctx context.Context, key string, value []byte) error {
+	err := w.tryScrapeJob(ctx, key, value)
+	if errors.Is(err, api.ErrPanic) {
+		log.Printf("ingest: skipped a %s message with key %q: %v%s", TopicScrapeJobs, key, err, api.Stack(err))
+		return nil
+	}
+	return err
+}
+
+func (w *Worker) tryScrapeJob(ctx context.Context, key string, value []byte) (err error) {
+	defer api.RecoverTo(&err)
 	job, err := decodeScrapeJob(key, value)
 	if err != nil {
 		log.Printf("ingest: skipped a malformed %s message with key %q: %v", TopicScrapeJobs, key, err)

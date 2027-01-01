@@ -21,6 +21,16 @@ func (q *Queries) DeleteExpiredRefreshTokens(ctx context.Context, userID uuid.UU
 	return err
 }
 
+const deleteExpiredRefreshTokensOfAnyUser = `-- name: DeleteExpiredRefreshTokensOfAnyUser :exec
+DELETE FROM refresh_tokens
+WHERE token_hash IN (SELECT expired.token_hash FROM refresh_tokens AS expired WHERE expired.expires_at < now() LIMIT 100 FOR UPDATE SKIP LOCKED)
+`
+
+func (q *Queries) DeleteExpiredRefreshTokensOfAnyUser(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deleteExpiredRefreshTokensOfAnyUser)
+	return err
+}
+
 const deleteOtherSessions = `-- name: DeleteOtherSessions :one
 WITH ended AS (
     DELETE FROM refresh_tokens WHERE user_id = $1 AND session_id <> $2 RETURNING session_id, used_at, expires_at
