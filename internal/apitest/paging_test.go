@@ -183,5 +183,6 @@ func TestTheLargestPageOfReviewsIsServed(t *testing.T) {
 	if resp.Status != 200 || resp.Len("reviews") != len(api.Data.Releases) {
 		t.Fatalf("status = %d with %d reviews: %.200s", resp.Status, resp.Len("reviews"), resp.Raw)
 	}
-	equal(t, "text is unchanged", resp.Text("reviews.0.text_markdown") == text, true)
+	equal(t, "start of the text", resp.Text("reviews.0.text_markdown"), strings.Repeat("🎧", 1000))
+	equal(t, "cut", resp.Get("reviews.0.text_cut"), true)
 }

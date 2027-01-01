@@ -42,13 +42,21 @@ func (s *Service) ListMyReleaseStates(ctx context.Context, req *pb.ListMyRelease
 	if err != nil {
 		return nil, err
 	}
-	reviews, err := s.reviews(ctx, rows)
+	var reviewIDs []uuid.UUID
+	for _, row := range rows {
+		reviewIDs = append(reviewIDs, row.ID)
+	}
+	reviewsByID := s.view.ReviewExcerptsByID
+	if len(ids) == 1 {
+		reviewsByID = s.view.ReviewsByID
+	}
+	reviews, err := reviewsByID(ctx, s.queries, reviewIDs)
 	if err != nil {
 		return nil, err
 	}
-	for i, row := range rows {
+	for _, row := range rows {
 		if state, exists := states[row.ReleaseID]; exists {
-			state.Review = reviews[i]
+			state.Review = reviews[row.ID]
 		}
 	}
 	resp := &pb.ListMyReleaseStatesResponse{}

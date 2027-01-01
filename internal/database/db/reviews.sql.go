@@ -7,6 +7,7 @@ package db
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -41,7 +42,7 @@ func (q *Queries) DeleteUserReleaseReview(ctx context.Context, arg DeleteUserRel
 }
 
 const listRecentReviews = `-- name: ListRecentReviews :many
-SELECT reviews.id, reviews.user_id, reviews.release_id, reviews.score, reviews.text_markdown, reviews.created_at, reviews.updated_at, (SELECT count(*) FROM reviews AS counted)::integer AS total
+SELECT reviews.id, (SELECT count(*) FROM reviews AS counted)::integer AS total
 FROM reviews
 ORDER BY created_at DESC, id DESC
 LIMIT $1 OFFSET $2
@@ -53,8 +54,8 @@ type ListRecentReviewsParams struct {
 }
 
 type ListRecentReviewsRow struct {
-	Review Review
-	Total  int32
+	ID    uuid.UUID
+	Total int32
 }
 
 func (q *Queries) ListRecentReviews(ctx context.Context, arg ListRecentReviewsParams) ([]ListRecentReviewsRow, error) {
@@ -66,16 +67,7 @@ func (q *Queries) ListRecentReviews(ctx context.Context, arg ListRecentReviewsPa
 	var items []ListRecentReviewsRow
 	for rows.Next() {
 		var i ListRecentReviewsRow
-		if err := rows.Scan(
-			&i.Review.ID,
-			&i.Review.UserID,
-			&i.Review.ReleaseID,
-			&i.Review.Score,
-			&i.Review.TextMarkdown,
-			&i.Review.CreatedAt,
-			&i.Review.UpdatedAt,
-			&i.Total,
-		); err != nil {
+		if err := rows.Scan(&i.ID, &i.Total); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -87,7 +79,7 @@ func (q *Queries) ListRecentReviews(ctx context.Context, arg ListRecentReviewsPa
 }
 
 const listReleaseReviews = `-- name: ListReleaseReviews :many
-SELECT reviews.id, reviews.user_id, reviews.release_id, reviews.score, reviews.text_markdown, reviews.created_at, reviews.updated_at, (count(*) OVER ())::integer AS total
+SELECT reviews.id, (count(*) OVER ())::integer AS total
 FROM reviews
 WHERE release_id = $1
 ORDER BY created_at DESC, id DESC
@@ -101,8 +93,8 @@ type ListReleaseReviewsParams struct {
 }
 
 type ListReleaseReviewsRow struct {
-	Review Review
-	Total  int32
+	ID    uuid.UUID
+	Total int32
 }
 
 func (q *Queries) ListReleaseReviews(ctx context.Context, arg ListReleaseReviewsParams) ([]ListReleaseReviewsRow, error) {
@@ -114,16 +106,7 @@ func (q *Queries) ListReleaseReviews(ctx context.Context, arg ListReleaseReviews
 	var items []ListReleaseReviewsRow
 	for rows.Next() {
 		var i ListReleaseReviewsRow
-		if err := rows.Scan(
-			&i.Review.ID,
-			&i.Review.UserID,
-			&i.Review.ReleaseID,
-			&i.Review.Score,
-			&i.Review.TextMarkdown,
-			&i.Review.CreatedAt,
-			&i.Review.UpdatedAt,
-			&i.Total,
-		); err != nil {
+		if err := rows.Scan(&i.ID, &i.Total); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -158,9 +141,8 @@ WITH people AS MATERIALIZED (
     ORDER BY matching.created_at DESC, matching.id DESC
     LIMIT $2 OFFSET $3
 )
-SELECT reviews.id, reviews.user_id, reviews.release_id, reviews.score, reviews.text_markdown, reviews.created_at, reviews.updated_at, page.total
+SELECT page.id, page.total
 FROM page
-JOIN reviews ON reviews.id = page.id
 ORDER BY page.created_at DESC, page.id DESC
 `
 
@@ -171,8 +153,8 @@ type ListReviewsParams struct {
 }
 
 type ListReviewsRow struct {
-	Review Review
-	Total  int32
+	ID    uuid.UUID
+	Total int32
 }
 
 func (q *Queries) ListReviews(ctx context.Context, arg ListReviewsParams) ([]ListReviewsRow, error) {
@@ -184,16 +166,7 @@ func (q *Queries) ListReviews(ctx context.Context, arg ListReviewsParams) ([]Lis
 	var items []ListReviewsRow
 	for rows.Next() {
 		var i ListReviewsRow
-		if err := rows.Scan(
-			&i.Review.ID,
-			&i.Review.UserID,
-			&i.Review.ReleaseID,
-			&i.Review.Score,
-			&i.Review.TextMarkdown,
-			&i.Review.CreatedAt,
-			&i.Review.UpdatedAt,
-			&i.Total,
-		); err != nil {
+		if err := rows.Scan(&i.ID, &i.Total); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -205,7 +178,7 @@ func (q *Queries) ListReviews(ctx context.Context, arg ListReviewsParams) ([]Lis
 }
 
 const listUserReviews = `-- name: ListUserReviews :many
-SELECT reviews.id, reviews.user_id, reviews.release_id, reviews.score, reviews.text_markdown, reviews.created_at, reviews.updated_at, (count(*) OVER ())::integer AS total
+SELECT reviews.id, (count(*) OVER ())::integer AS total
 FROM reviews
 WHERE user_id = $1
 ORDER BY created_at DESC, id DESC
@@ -219,8 +192,8 @@ type ListUserReviewsParams struct {
 }
 
 type ListUserReviewsRow struct {
-	Review Review
-	Total  int32
+	ID    uuid.UUID
+	Total int32
 }
 
 func (q *Queries) ListUserReviews(ctx context.Context, arg ListUserReviewsParams) ([]ListUserReviewsRow, error) {
@@ -232,16 +205,7 @@ func (q *Queries) ListUserReviews(ctx context.Context, arg ListUserReviewsParams
 	var items []ListUserReviewsRow
 	for rows.Next() {
 		var i ListUserReviewsRow
-		if err := rows.Scan(
-			&i.Review.ID,
-			&i.Review.UserID,
-			&i.Review.ReleaseID,
-			&i.Review.Score,
-			&i.Review.TextMarkdown,
-			&i.Review.CreatedAt,
-			&i.Review.UpdatedAt,
-			&i.Total,
-		); err != nil {
+		if err := rows.Scan(&i.ID, &i.Total); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -288,6 +252,58 @@ func (q *Queries) PutReview(ctx context.Context, arg PutReviewParams) (Review, e
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const reviewExcerpts = `-- name: ReviewExcerpts :many
+SELECT id, user_id, release_id, score, left(text_markdown, $1::integer)::text AS text_markdown, created_at, updated_at,
+       (length(text_markdown) > $1::integer)::boolean AS text_cut
+FROM reviews
+WHERE id = ANY($2::uuid[])
+`
+
+type ReviewExcerptsParams struct {
+	Longest int32
+	Ids     []uuid.UUID
+}
+
+type ReviewExcerptsRow struct {
+	ID           uuid.UUID
+	UserID       uuid.UUID
+	ReleaseID    uuid.UUID
+	Score        int32
+	TextMarkdown string
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	TextCut      bool
+}
+
+func (q *Queries) ReviewExcerpts(ctx context.Context, arg ReviewExcerptsParams) ([]ReviewExcerptsRow, error) {
+	rows, err := q.db.Query(ctx, reviewExcerpts, arg.Longest, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ReviewExcerptsRow
+	for rows.Next() {
+		var i ReviewExcerptsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.ReleaseID,
+			&i.Score,
+			&i.TextMarkdown,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.TextCut,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const reviewsByID = `-- name: ReviewsByID :many
@@ -413,7 +429,7 @@ func (q *Queries) UserChartYears(ctx context.Context, arg UserChartYearsParams) 
 }
 
 const userReleaseReviews = `-- name: UserReleaseReviews :many
-SELECT id, user_id, release_id, score, text_markdown, created_at, updated_at
+SELECT id, release_id
 FROM reviews
 WHERE user_id = $1 AND release_id = ANY($2::uuid[])
 `
@@ -423,24 +439,21 @@ type UserReleaseReviewsParams struct {
 	ReleaseIds []uuid.UUID
 }
 
-func (q *Queries) UserReleaseReviews(ctx context.Context, arg UserReleaseReviewsParams) ([]Review, error) {
+type UserReleaseReviewsRow struct {
+	ID        uuid.UUID
+	ReleaseID uuid.UUID
+}
+
+func (q *Queries) UserReleaseReviews(ctx context.Context, arg UserReleaseReviewsParams) ([]UserReleaseReviewsRow, error) {
 	rows, err := q.db.Query(ctx, userReleaseReviews, arg.UserID, arg.ReleaseIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []Review
+	var items []UserReleaseReviewsRow
 	for rows.Next() {
-		var i Review
-		if err := rows.Scan(
-			&i.ID,
-			&i.UserID,
-			&i.ReleaseID,
-			&i.Score,
-			&i.TextMarkdown,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-		); err != nil {
+		var i UserReleaseReviewsRow
+		if err := rows.Scan(&i.ID, &i.ReleaseID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
