@@ -487,8 +487,8 @@ func (q *Queries) RefreshArtistImageSource(ctx context.Context, arg RefreshArtis
 
 const reopenMissingCover = `-- name: ReopenMissingCover :exec
 UPDATE pending_items
-SET status = 'escalated', retry_count = 0
-WHERE release_id = $1 AND kind = 'missing_cover' AND status = 'resolved'
+SET status = CASE status WHEN 'resolved' THEN 'escalated' ELSE status END, retry_count = 0
+WHERE release_id = $1 AND kind = 'missing_cover' AND status IN ('resolved', 'dismissed')
 `
 
 func (q *Queries) ReopenMissingCover(ctx context.Context, releaseID *uuid.UUID) error {

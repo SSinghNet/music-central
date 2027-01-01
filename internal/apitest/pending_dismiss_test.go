@@ -78,6 +78,26 @@ func TestRestoringAMissingCoverWaitsForACoverBeingAdded(t *testing.T) {
 	equal(t, "missing cover", a.pendingStatus(id), "PENDING_STATUS_DISMISSED")
 }
 
+func TestRestoringAnOpenItemDoesNotWaitForItsRelease(t *testing.T) {
+	a := startAdmin(t, nil)
+	release := uuid.MustParse(a.AddAlbums(newAlbum{title: "Busy", artist: "Someone"})[0])
+	item := a.addPending(db.InsertPendingItemParams{Kind: "review_without_score", Status: "escalated", ReleaseID: &release, Payload: []byte(`{"name": "Busy"}`)})
+	a.Change(func(ctx context.Context, q *db.Queries) error {
+		if _, err := q.LockRelease(ctx, release); err != nil {
+			return err
+		}
+		restored := make(chan int, 1)
+		go func() { restored <- a.Call("POST", "/v1/admin/pending/"+item+"/restore", a.token, object{}).Status }()
+		select {
+		case status := <-restored:
+			equal(t, "restore status", status, 400)
+		case <-time.After(5 * time.Second):
+			t.Error("restoring an open item waited for its release")
+		}
+		return nil
+	})
+}
+
 func TestAdminSearchesPendingItems(t *testing.T) {
 	a := startAdmin(t, nil)
 	release := a.AddAlbums(newAlbum{title: "Homogenic", artist: "Björk"})[0]
