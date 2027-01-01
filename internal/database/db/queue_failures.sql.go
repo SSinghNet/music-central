@@ -478,7 +478,7 @@ func (q *Queries) RequeueSmallCovers(ctx context.Context, ids []uuid.UUID) error
 const retryMissingCovers = `-- name: RetryMissingCovers :execrows
 UPDATE pending_items
 SET status = 'retrying', retry_count = 0, next_retry_at = now()
-WHERE kind = 'missing_cover' AND status = 'escalated' AND ($1::boolean OR id = ANY($2::uuid[]))
+WHERE kind = 'missing_cover' AND status = 'escalated' AND (($1::boolean AND retry_count > 0) OR id = ANY($2::uuid[]))
 `
 
 type RetryMissingCoversParams struct {

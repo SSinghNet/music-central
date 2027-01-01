@@ -188,6 +188,16 @@ func TestDeletingTheOnlyCoverListsItAsMissing(t *testing.T) {
 		remove(handled, add(handled))
 		equal(t, "never flagged before", statuses(handled), []string{"PENDING_STATUS_ESCALATED"})
 	}
+	kind := queuePrefix + "COVERS"
+	api.Expect(200, "POST", retryPath, admin, object{"kind": kind, "all": true})
+	equal(t, "after retrying every cover", statuses(handled), []string{"PENDING_STATUS_ESCALATED"})
+	for _, failure := range api.Items(failuresPath+"?kind="+kind, "failures", admin) {
+		if failure.Text("release_id") == handled {
+			api.Expect(200, "POST", retryPath, admin, object{"kind": kind, "ids": []string{failure.Text("id")}})
+		}
+	}
+	equal(t, "after retrying this cover", statuses(handled), []string{"PENDING_STATUS_RETRYING"})
+	remove(handled, add(handled))
 	remove(waiting, add(waiting))
 	equal(t, "cover still to be looked up", statuses(waiting), []string{})
 

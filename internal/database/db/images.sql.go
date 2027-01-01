@@ -487,7 +487,7 @@ func (q *Queries) RefreshArtistImageSource(ctx context.Context, arg RefreshArtis
 
 const reopenMissingCover = `-- name: ReopenMissingCover :exec
 UPDATE pending_items
-SET status = 'escalated'
+SET status = 'escalated', retry_count = 0
 WHERE release_id = $1 AND kind = 'missing_cover' AND status = 'resolved'
 `
 

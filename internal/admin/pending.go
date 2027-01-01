@@ -343,7 +343,7 @@ func (s *Service) RestorePendingItem(ctx context.Context, req *pb.RestorePending
 		if err != nil {
 			return api.OrNotFound(err, "pending item")
 		}
-		if found.Kind == kindMissingCover {
+		if found.ReleaseID != nil {
 			if _, err := q.LockRelease(ctx, *found.ReleaseID); err != nil {
 				return api.OrNotFound(err, "pending item")
 			}

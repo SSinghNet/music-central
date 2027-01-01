@@ -146,8 +146,10 @@ func TestADismissedOldReviewOutlivesItsRelease(t *testing.T) {
 	change("restore", object{})
 	check("after restoring", "UNMATCHED_RELEASE", "ESCALATED", 0)
 	change("retry", object{})
-	if worked, err := worker.RetryOne(t.Context()); !worked || err != nil {
-		t.Fatalf("retry = %v, %v", worked, err)
+	for a.Expect(200, "GET", "/v1/admin/pending/"+item+"?without_candidates=true", admin, nil).Text("item.status") == "PENDING_STATUS_RETRYING" {
+		if worked, err := worker.RetryOne(t.Context()); !worked || err != nil {
+			t.Fatalf("retry = %v, %v", worked, err)
+		}
 	}
 	check("after the retry", "REVIEW_WITHOUT_SCORE", "ESCALATED", 1)
 	again := change("resolve", object{"score": 71}).Text("release.id")
@@ -158,6 +160,25 @@ func TestADismissedOldReviewOutlivesItsRelease(t *testing.T) {
 	equal(t, "score", saved[0].Get("score"), 71)
 	importAlbum()
 	check("after importing a resolved album", "REVIEW_WITHOUT_SCORE", "RESOLVED", 1)
+}
+
+func TestRestoringAnOldReviewWhileItsReleaseIsDeletedKeepsIt(t *testing.T) {
+	a := startAdmin(t, nil)
+	for range 20 {
+		release := uuid.MustParse(a.AddAlbums(newAlbum{title: "Contested", artist: "Someone"})[0])
+		item := a.addPending(db.InsertPendingItemParams{
+			Kind: "review_without_score", Status: "dismissed", Topic: ingest.TopicLegacyAlbums, MessageKey: uuid.NewString(), ReleaseID: &release,
+			Payload: []byte(`{"name": "Contested", "artists": ["Someone"], "review": "Keep me."}`),
+		})
+		restored := make(chan int)
+		go func() { restored <- a.Call("POST", "/v1/admin/pending/"+item+"/restore", a.token, object{}).Status }()
+		deleted, answer := a.Call("DELETE", "/v1/admin/releases/"+release.String(), a.token, nil).Status, <-restored
+		if !(deleted == 200 && (answer == 200 || answer == 404)) && !(deleted == 400 && answer == 200) {
+			t.Errorf("delete = %d, restore = %d", deleted, answer)
+		}
+		kept := a.do(200, "GET", "pending/"+item+"?without_candidates=true", nil)
+		equal(t, "old review", kept.Text("item.original.review_markdown"), "Keep me.")
+	}
 }
 
 func TestConcurrentReviewAndDeleteLoseNothing(t *testing.T) {

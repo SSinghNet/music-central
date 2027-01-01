@@ -76,7 +76,7 @@ WHERE release_id = @release_id AND kind = 'missing_cover' AND status IN ('retryi
 
 -- name: ReopenMissingCover :exec
 UPDATE pending_items
-SET status = 'escalated'
+SET status = 'escalated', retry_count = 0
 WHERE release_id = @release_id AND kind = 'missing_cover' AND status = 'resolved';
 
 -- name: AddMissingCover :exec
