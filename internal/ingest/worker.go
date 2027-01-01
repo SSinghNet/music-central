@@ -49,10 +49,11 @@ type Worker struct {
 	resolver  *resolve.Resolver
 	completer Completer
 	timing    Timing
+	decode    func(topic, key string, payload []byte) (*message, error)
 }
 
 func NewWorker(pool *database.Pool, metadata metadatav1.MetadataServiceClient, completer Completer, timing Timing) *Worker {
-	return &Worker{pool: pool, queries: db.New(pool), metadata: metadata, resolver: resolve.New(metadata), completer: completer, timing: timing}
+	return &Worker{pool: pool, queries: db.New(pool), metadata: metadata, resolver: resolve.New(metadata), completer: completer, timing: timing, decode: decode}
 }
 
 func (w *Worker) Run(ctx context.Context, brokers []string) error {

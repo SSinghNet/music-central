@@ -45,6 +45,32 @@ func TestAMessageThatPanicsDoesNotStopTheWorker(t *testing.T) {
 	h.counts(map[string]int{"new_music": 1, "pending_items": 1})
 }
 
+func TestAMessageThatPanicsWhileItIsDecodedIsMalformed(t *testing.T) {
+	h := start(t)
+	h.Worker.decode = func(string, string, []byte) (*message, error) { panic("broken") }
+	h.consume(TopicReleases, "event-1", scraped(nil))
+	if item := h.expectPending("escalated", 0, 1); !item.Malformed || item.Attempts[0] != "panic: a value of type string" {
+		t.Errorf("pending item = %+v", item)
+	}
+}
+
+func TestARetryThatPanicsWhileItIsDecodedIsEscalated(t *testing.T) {
+	h := start(t)
+	h.metadata.answer(nil, unavailable)
+	h.consume(TopicReleases, "event-1", scraped(nil))
+	h.Worker.decode = func(string, string, []byte) (*message, error) { panic("broken") }
+	h.retry()
+	if item := h.pendingItem(); item.Status != "escalated" {
+		t.Errorf("pending item = %+v", item)
+	}
+}
+
+func TestAScrapeJobThatPanicsIsSkipped(t *testing.T) {
+	if err := new(Worker).Consume(t.Context(), TopicScrapeJobs, []byte("job-1"), scrapeJobMessage(nil)); err != nil {
+		t.Error(err)
+	}
+}
+
 func TestAPanicWhileSavingRollsBack(t *testing.T) {
 	h := start(t)
 	err := h.inOwnTransaction(t.Context(), func(q *db.Queries) error {
@@ -59,7 +85,7 @@ func TestAPanicWhileSavingRollsBack(t *testing.T) {
 }
 
 func TestPanicsOutsideOfLookupsAreErrors(t *testing.T) {
-	broken := &Worker{}
+	broken := &Worker{decode: decode}
 	if err := broken.Consume(t.Context(), TopicReleases, []byte("event-1"), scraped(nil)); !errors.Is(err, api.ErrPanic) {
 		t.Errorf("consume: %v", err)
 	}

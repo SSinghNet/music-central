@@ -34,7 +34,7 @@ func (w *Worker) Consume(ctx context.Context, topic string, key, value []byte) (
 	if topic == TopicScrapeJobs {
 		return w.recordScrapeJob(ctx, string(key), value)
 	}
-	m, err := decode(topic, string(key), value)
+	m, err := w.decodeSafely(topic, string(key), value)
 	if err != nil {
 		return w.parkMalformed(ctx, topic, string(key), value, err)
 	}
@@ -72,7 +72,7 @@ func (w *Worker) RetryOne(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	m, err := decode(item.Topic, item.MessageKey, item.Payload)
+	m, err := w.decodeSafely(item.Topic, item.MessageKey, item.Payload)
 	if err != nil {
 		return true, w.failRetry(ctx, item, err, true)
 	}
@@ -113,6 +113,11 @@ func (w *Worker) RetryOne(ctx context.Context) (bool, error) {
 		return true, w.postpone(ctx, item, err)
 	}
 	return true, w.failRetry(ctx, item, err, false)
+}
+
+func (w *Worker) decodeSafely(topic, key string, payload []byte) (m *message, err error) {
+	defer api.RecoverTo(&err)
+	return w.decode(topic, key, payload)
 }
 
 func (w *Worker) inOwnTransaction(ctx context.Context, work func(*db.Queries) error) (err error) {
