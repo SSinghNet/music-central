@@ -94,7 +94,7 @@ func (s *Service) saveImage(ctx context.Context, kind images.Kind, userID uuid.U
 		if err := images.CheckURL(address); err != nil {
 			return images.Stored{}, api.Invalid("url", "%v", err)
 		}
-		saved, err := s.images.SaveURL(ctx, kind, address)
+		saved, err := s.images.SaveURLFor(ctx, kind, userID, address)
 		return saved, images.Explain("url", err)
 	default:
 		return images.Stored{}, api.Invalid("image", "is required: give an upload_id or a url")

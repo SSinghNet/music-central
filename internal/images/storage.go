@@ -24,6 +24,7 @@ const (
 	publicPrefix = "images/"
 	uploadPrefix = "uploads/"
 	immutable    = "public, max-age=31536000, immutable"
+	anyObject    = "*"
 	callTimeout  = 20 * time.Second
 )
 
@@ -100,7 +101,7 @@ func (s *Storage) get(ctx context.Context, key string) ([]byte, error) {
 		return nil, err
 	}
 	defer object.Body.Close()
-	return readLimited(object.Body)
+	return readLimited(object.Body, aws.ToInt64(object.ContentLength))
 }
 
 func (s *Storage) delete(ctx context.Context, key string) error {
@@ -111,14 +112,14 @@ func (s *Storage) delete(ctx context.Context, key string) error {
 	return err
 }
 
-func (s *Storage) uploadURL(ctx context.Context, key, contentType string, size int64, lifetime time.Duration) (string, error) {
+func (s *Storage) uploadURL(ctx context.Context, key, contentType string, size int64, lifetime time.Duration) (address string, headers map[string]string, err error) {
 	request, err := s.uploads.PresignPutObject(ctx, &s3.PutObjectInput{
-		Bucket: &s.bucket, Key: &key, ContentType: &contentType, ContentLength: &size,
+		Bucket: &s.bucket, Key: &key, ContentType: &contentType, ContentLength: &size, IfNoneMatch: aws.String(anyObject),
 	}, s3.WithPresignExpires(lifetime))
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
-	return request.URL, nil
+	return request.URL, map[string]string{"Content-Type": contentType, "If-None-Match": anyObject}, nil
 }
 
 func (s *Storage) SetUpBucket(ctx context.Context) error {
@@ -155,10 +156,12 @@ func hasCode(err error, codes ...string) bool {
 	return false
 }
 
-func readLimited(body io.Reader) ([]byte, error) {
-	data, err := io.ReadAll(io.LimitReader(body, MaxBytes+1))
-	if err == nil && len(data) > MaxBytes {
+func readLimited(body io.Reader, expected int64) ([]byte, error) {
+	var data bytes.Buffer
+	data.Grow(int(min(max(expected, 0), MaxBytes)) + bytes.MinRead)
+	_, err := data.ReadFrom(io.LimitReader(body, MaxBytes+1))
+	if err == nil && data.Len() > MaxBytes {
 		return nil, ErrTooLarge
 	}
-	return data, err
+	return data.Bytes(), err
 }

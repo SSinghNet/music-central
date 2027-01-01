@@ -17,6 +17,8 @@ import (
 
 	"golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
+
+	"github.com/SSinghNet/music-central/internal/api"
 )
 
 const (
@@ -34,7 +36,7 @@ const (
 var (
 	ErrNotAnImage = errors.New("the file is not a JPEG, PNG, WebP or GIF image")
 	errTooSlow    = errors.New("the image takes too long to read")
-	converting    = make(chan struct{}, 1)
+	converting    = api.NewSlots(1)
 )
 
 type cancellableReader struct {
@@ -52,7 +54,7 @@ func (r cancellableReader) Read(into []byte) (int, error) {
 type pictures struct{ full, small []byte }
 
 func convert(ctx context.Context, data []byte, withSmall bool) (pictures, error) {
-	return whenFree(ctx, func(ctx context.Context) (converted pictures, err error) {
+	return inTime(ctx, func(ctx context.Context) (converted pictures, err error) {
 		scaled, err := decodeScaled(ctx, data)
 		if err != nil {
 			return pictures{}, err
@@ -66,7 +68,7 @@ func convert(ctx context.Context, data []byte, withSmall bool) (pictures, error)
 }
 
 func convertToSmall(ctx context.Context, data []byte) ([]byte, error) {
-	converted, err := whenFree(ctx, func(ctx context.Context) (pictures, error) {
+	converted, err := inTime(ctx, func(ctx context.Context) (pictures, error) {
 		stored, err := decodeScaled(ctx, data)
 		if err != nil {
 			return pictures{}, err
@@ -77,13 +79,17 @@ func convertToSmall(ctx context.Context, data []byte) ([]byte, error) {
 	return converted.small, err
 }
 
-func whenFree(ctx context.Context, work func(context.Context) (pictures, error)) (pictures, error) {
-	select {
-	case converting <- struct{}{}:
-	case <-ctx.Done():
-		return pictures{}, ctx.Err()
+func whenFree[T any](ctx context.Context, work func() (T, error)) (T, error) {
+	release, err := converting.Take(ctx)
+	if err != nil {
+		var nothing T
+		return nothing, err
 	}
-	defer func() { <-converting }()
+	defer release()
+	return work()
+}
+
+func inTime(ctx context.Context, work func(context.Context) (pictures, error)) (pictures, error) {
 	limited, cancel := context.WithTimeout(ctx, convertTime)
 	defer cancel()
 	converted, err := work(limited)

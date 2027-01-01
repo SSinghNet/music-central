@@ -94,7 +94,7 @@ func (f *Fetcher) fetch(ctx context.Context, address string) ([]byte, error) {
 	if resp.StatusCode != http.StatusOK {
 		return nil, statusError(resp)
 	}
-	data, err := readLimited(resp.Body)
+	data, err := readLimited(resp.Body, resp.ContentLength)
 	if err != nil && !errors.Is(err, ErrTooLarge) {
 		return nil, &TemporaryError{Cause: err}
 	}

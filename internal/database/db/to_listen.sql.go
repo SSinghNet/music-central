@@ -30,6 +30,20 @@ func (q *Queries) CopyToListen(ctx context.Context, arg CopyToListenParams) erro
 	return err
 }
 
+const deleteHeardToListen = `-- name: DeleteHeardToListen :exec
+DELETE FROM to_listen
+WHERE to_listen.release_id = $1
+  AND (EXISTS (SELECT 1 FROM reviews
+               WHERE reviews.user_id = to_listen.user_id AND reviews.release_id = to_listen.release_id AND reviews.updated_at >= to_listen.saved_at)
+       OR EXISTS (SELECT 1 FROM listened
+                  WHERE listened.user_id = to_listen.user_id AND listened.release_id = to_listen.release_id AND listened.marked_at >= to_listen.saved_at))
+`
+
+func (q *Queries) DeleteHeardToListen(ctx context.Context, releaseID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteHeardToListen, releaseID)
+	return err
+}
+
 const deleteReleaseToListen = `-- name: DeleteReleaseToListen :exec
 DELETE FROM to_listen WHERE release_id = $1
 `

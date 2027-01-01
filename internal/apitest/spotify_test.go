@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	metadatav1 "github.com/SSinghNet/music-contracts/gen/go/music/metadata/v1"
 	"github.com/google/uuid"
@@ -38,9 +39,16 @@ type fakeSpotify struct {
 	current    string
 	recent     string
 	forms      []url.Values
+	hang       chan struct{}
 }
 
 func (f *fakeSpotify) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	hang := f.hang
+	f.mu.Unlock()
+	if hang != nil && r.URL.Path == "/api/token" {
+		<-hang
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
@@ -257,6 +265,38 @@ func TestSpotifyTokenIsRefreshed(t *testing.T) {
 	fake.change(func() { fake.valid = "something else" })
 	api.Expect(200, "GET", "/v1/me/spotify/plays", revoked, nil)
 	equal(t, "refreshes after a rejected token", fake.refreshes, 2)
+}
+
+func TestASlowSpotifyLeavesConnectionsForOthers(t *testing.T) {
+	t.Parallel()
+	api, fake := startSpotify(t, nil)
+	token := api.Login("avery")
+	fake.change(func() { fake.expiresIn = 30 })
+	api.linkSpotify(token)
+	hang := make(chan struct{})
+	fake.change(func() { fake.expiresIn, fake.hang = 3600, hang })
+
+	const looks = 20
+	statuses := make(chan int, looks)
+	for range looks {
+		go func() { statuses <- api.Call("GET", "/v1/me/spotify/plays", token, nil).Status }()
+	}
+	for deadline := time.Now().Add(2 * time.Second); time.Now().Before(deadline) && api.Pool.Stat().AcquiredConns() < api.Pool.Stat().MaxConns(); {
+		time.Sleep(10 * time.Millisecond)
+	}
+	other := make(chan int, 1)
+	go func() { other <- api.Call("GET", "/v1/releases", "", nil).Status }()
+	select {
+	case status := <-other:
+		equal(t, "status for someone else", status, 200)
+	case <-time.After(5 * time.Second):
+		t.Error("a slow Spotify held up the list of releases")
+	}
+	close(hang)
+	for range looks {
+		equal(t, "status after recovery", <-statuses, 200)
+	}
+	equal(t, "refreshes", fake.refreshes, 1)
 }
 
 func TestSpotifyFailures(t *testing.T) {

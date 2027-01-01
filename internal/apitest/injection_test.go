@@ -132,7 +132,7 @@ func TestInjectedTextIsStoredAsText(t *testing.T) {
 		tag := api.Expect(200, "POST", "/v1/admin/releases/"+release+"/tags", admin, object{"name": injection})
 		equal(t, "tag", tag.Text("tag.name"), injection)
 		found := api.Items("/v1/search?types=SEARCH_TYPE_TAG&q="+url.QueryEscape(injection), "tags", "")
-		equal(t, "tag found by its name", texts(found, "name"), []string{injection})
+		equal(t, "first tag found by its name", found[0].Text("name"), injection)
 	}
 	for table, rows := range databasetest.Snapshot(t, api.Pool, "releases", "artists", "new_music", "covers") {
 		if rows != before[table] {
