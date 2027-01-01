@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -49,6 +50,32 @@ func TestAMissingCoverIsRestoredOnlyWhileMissing(t *testing.T) {
 		return q.InsertCover(ctx, db.InsertCoverParams{ID: uuid.New(), ReleaseID: release, Source: "admin", ObjectKey: "x"})
 	})
 	a.ExpectError(failedCondition, "", "POST", "/v1/admin/pending/"+id+"/restore", a.token, object{})
+}
+
+func TestRestoringAMissingCoverWaitsForACoverBeingAdded(t *testing.T) {
+	a := startAdmin(t, nil)
+	item := items(a.do(200, "GET", "pending?kinds=PENDING_KIND_MISSING_COVER", nil), "items")[0]
+	id, release := item.Text("id"), uuid.MustParse(item.Text("release_id"))
+	a.do(200, "POST", "pending/"+id+"/dismiss", nil)
+	restored := make(chan int, 1)
+	a.Change(func(ctx context.Context, q *db.Queries) error {
+		if _, err := q.LockRelease(ctx, release); err != nil {
+			return err
+		}
+		if err := q.InsertCover(ctx, db.InsertCoverParams{ID: uuid.New(), ReleaseID: release, Source: "admin", ObjectKey: "x"}); err != nil {
+			return err
+		}
+		go func() { restored <- a.Call("POST", "/v1/admin/pending/"+id+"/restore", a.token, object{}).Status }()
+		select {
+		case status := <-restored:
+			t.Errorf("restoring answered %d before the cover was saved", status)
+			restored <- status
+		case <-time.After(300 * time.Millisecond):
+		}
+		return q.ResolveMissingCover(ctx, &release)
+	})
+	equal(t, "restore status", <-restored, 400)
+	equal(t, "missing cover", a.pendingStatus(id), "PENDING_STATUS_DISMISSED")
 }
 
 func TestAdminSearchesPendingItems(t *testing.T) {

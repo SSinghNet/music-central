@@ -116,10 +116,11 @@ SELECT (SELECT count(*) FROM reviews WHERE reviews.release_id = @release_id::uui
         WHERE pending_items.release_id = @release_id::uuid AND pending_items.kind <> 'missing_cover'
           AND pending_items.status IN ('retrying', 'escalated'))::integer AS pending_items;
 
--- name: DismissResolvedMentions :exec
+-- name: KeepItemsAsDismissed :exec
 UPDATE pending_items
-SET status = 'dismissed', release_id = NULL
-WHERE release_id = @release_id AND topic = 'releases' AND kind = 'unmatched_release';
+SET kind = 'unmatched_release', status = 'dismissed', release_id = NULL
+WHERE release_id = @release_id
+  AND ((topic = 'releases' AND kind = 'unmatched_release') OR (topic = 'legacy-albums' AND status = 'dismissed'));
 
 -- name: DismissMentions :exec
 INSERT INTO pending_items (id, kind, status, topic, message_key, payload)

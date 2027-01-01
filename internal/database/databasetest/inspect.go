@@ -128,7 +128,7 @@ func SetCoverLookup(t testing.TB, pool *database.Pool, releaseID uuid.UUID, due 
 func ParkCover(t testing.TB, pool *database.Pool, releaseID uuid.UUID, status, due string) {
 	t.Helper()
 	SetCoverLookup(t, pool, releaseID, due)
-	if _, err := pool.Exec(t.Context(), "INSERT INTO pending_items (id, kind, status, release_id) VALUES ($1, 'missing_cover', $2, $3)", uuid.New(), status, releaseID); err != nil {
+	if _, err := pool.Exec(t.Context(), "INSERT INTO pending_items (id, kind, status, release_id, retry_count) VALUES ($1, 'missing_cover', $2, $3, 3)", uuid.New(), status, releaseID); err != nil {
 		t.Fatal(err)
 	}
 }
