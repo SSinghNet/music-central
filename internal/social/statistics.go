@@ -174,7 +174,7 @@ func (s *Service) fillExtremes(ctx context.Context, q *db.Queries, period db.Rev
 	for _, row := range rows {
 		ids = append(ids, row.ID)
 	}
-	reviews, err := s.view.ReviewsByID(ctx, q, ids)
+	reviews, err := s.view.ReviewExcerptsByID(ctx, q, ids)
 	if err != nil {
 		return err
 	}

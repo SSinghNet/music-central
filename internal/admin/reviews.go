@@ -4,6 +4,7 @@ import (
 	"context"
 
 	pb "github.com/SSinghNet/music-contracts/gen/go/music/central/v1"
+	"github.com/google/uuid"
 
 	"github.com/SSinghNet/music-central/internal/api"
 	"github.com/SSinghNet/music-central/internal/database/db"
@@ -29,11 +30,11 @@ func (s *Service) ListReviews(ctx context.Context, req *pb.ListReviewsRequest) (
 	if err != nil {
 		return nil, err
 	}
-	var rows []db.Review
+	var ids []uuid.UUID
 	for _, row := range found.Rows {
-		rows = append(rows, row.Review)
+		ids = append(ids, row.ID)
 	}
-	reviews, err := s.view.Reviews(ctx, s.queries, rows)
+	reviews, err := s.view.ReviewExcerpts(ctx, s.queries, ids)
 	if err != nil {
 		return nil, err
 	}

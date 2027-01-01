@@ -34,6 +34,7 @@ var lookups = map[string]bool{
 	"ReleaseTrackCredits": true,
 	"ReleaseTracks":       true,
 	"ResolveRecordLabel":  true,
+	"ReviewExcerpts":      true,
 	"ReviewsByID":         true,
 	"SpotifyLink":         true,
 	"TagExists":           true,

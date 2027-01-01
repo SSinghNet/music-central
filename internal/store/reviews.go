@@ -10,6 +10,8 @@ import (
 	"github.com/SSinghNet/music-central/internal/database/db"
 )
 
+const longestExcerpt = 1000
+
 func (v View) Reviews(ctx context.Context, q *db.Queries, rows []db.Review) ([]*centralv1.Review, error) {
 	var userIDs, releaseIDs []uuid.UUID
 	for _, row := range rows {
@@ -50,4 +52,45 @@ func (v View) ReviewsByID(ctx context.Context, q *db.Queries, ids []uuid.UUID) (
 		byID[row.ID] = reviews[i]
 	}
 	return byID, nil
+}
+
+func (v View) ReviewExcerptsByID(ctx context.Context, q *db.Queries, ids []uuid.UUID) (map[uuid.UUID]*centralv1.Review, error) {
+	byID := map[uuid.UUID]*centralv1.Review{}
+	if len(ids) == 0 {
+		return byID, nil
+	}
+	rows, err := q.ReviewExcerpts(ctx, db.ReviewExcerptsParams{Ids: ids, Longest: longestExcerpt})
+	if err != nil {
+		return nil, err
+	}
+	var cut []db.Review
+	for _, row := range rows {
+		cut = append(cut, db.Review{
+			ID: row.ID, UserID: row.UserID, ReleaseID: row.ReleaseID, Score: row.Score, TextMarkdown: row.TextMarkdown,
+			CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
+		})
+	}
+	reviews, err := v.Reviews(ctx, q, cut)
+	if err != nil {
+		return nil, err
+	}
+	for i, row := range rows {
+		reviews[i].TextCut = row.TextCut
+		byID[row.ID] = reviews[i]
+	}
+	return byID, nil
+}
+
+func (v View) ReviewExcerpts(ctx context.Context, q *db.Queries, ids []uuid.UUID) ([]*centralv1.Review, error) {
+	byID, err := v.ReviewExcerptsByID(ctx, q, ids)
+	if err != nil {
+		return nil, err
+	}
+	var reviews []*centralv1.Review
+	for _, id := range ids {
+		if review, exists := byID[id]; exists {
+			reviews = append(reviews, review)
+		}
+	}
+	return reviews, nil
 }

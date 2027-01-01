@@ -265,7 +265,11 @@ func (h *harness) reviews() []db.Review {
 	}
 	var reviews []db.Review
 	for _, row := range rows {
-		reviews = append(reviews, row.Review)
+		found, err := h.queries.ReviewsByID(h.t.Context(), []uuid.UUID{row.ID})
+		if err != nil {
+			h.t.Fatal(err)
+		}
+		reviews = append(reviews, found...)
 	}
 	return reviews
 }

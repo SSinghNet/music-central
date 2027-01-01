@@ -46,7 +46,7 @@ func TestRecentReviewsHoldOnlyPublicFields(t *testing.T) {
 	t.Parallel()
 	api := Start(t, nil)
 	review := api.Items("/v1/reviews?page_size=1", "reviews", "")[0].Body
-	equal(t, "fields of a review", slices.Sorted(maps.Keys(review)), []string{"created_at", "id", "release", "score", "text_markdown", "updated_at", "user"})
+	equal(t, "fields of a review", slices.Sorted(maps.Keys(review)), []string{"created_at", "id", "release", "score", "text_cut", "text_markdown", "updated_at", "user"})
 	equal(t, "fields of its user", slices.Sorted(maps.Keys(review["user"].(object))), []string{"display_name", "id", "picture_url", "username"})
 }
 

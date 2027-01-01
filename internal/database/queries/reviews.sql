@@ -13,27 +13,27 @@ DELETE FROM reviews WHERE user_id = @user_id AND release_id = @release_id;
 DELETE FROM reviews WHERE id = @id;
 
 -- name: ListReleaseReviews :many
-SELECT sqlc.embed(reviews), (count(*) OVER ())::integer AS total
+SELECT reviews.id, (count(*) OVER ())::integer AS total
 FROM reviews
 WHERE release_id = @release_id
 ORDER BY created_at DESC, id DESC
 LIMIT @row_limit OFFSET @row_offset;
 
 -- name: ListRecentReviews :many
-SELECT sqlc.embed(reviews), (SELECT count(*) FROM reviews AS counted)::integer AS total
+SELECT reviews.id, (SELECT count(*) FROM reviews AS counted)::integer AS total
 FROM reviews
 ORDER BY created_at DESC, id DESC
 LIMIT @row_limit OFFSET @row_offset;
 
 -- name: ListUserReviews :many
-SELECT sqlc.embed(reviews), (count(*) OVER ())::integer AS total
+SELECT reviews.id, (count(*) OVER ())::integer AS total
 FROM reviews
 WHERE user_id = @user_id
 ORDER BY created_at DESC, id DESC
 LIMIT @row_limit OFFSET @row_offset;
 
 -- name: UserReleaseReviews :many
-SELECT id, user_id, release_id, score, text_markdown, created_at, updated_at
+SELECT id, release_id
 FROM reviews
 WHERE user_id = @user_id AND release_id = ANY(@release_ids::uuid[]);
 
@@ -78,10 +78,15 @@ WITH people AS MATERIALIZED (
     ORDER BY matching.created_at DESC, matching.id DESC
     LIMIT @row_limit OFFSET @row_offset
 )
-SELECT sqlc.embed(reviews), page.total
+SELECT page.id, page.total
 FROM page
-JOIN reviews ON reviews.id = page.id
 ORDER BY page.created_at DESC, page.id DESC;
 
 -- name: ReviewsByID :many
 SELECT id, user_id, release_id, score, text_markdown, created_at, updated_at FROM reviews WHERE id = ANY(@ids::uuid[]);
+
+-- name: ReviewExcerpts :many
+SELECT id, user_id, release_id, score, left(text_markdown, @longest::integer)::text AS text_markdown, created_at, updated_at,
+       (length(text_markdown) > @longest::integer)::boolean AS text_cut
+FROM reviews
+WHERE id = ANY(@ids::uuid[]);

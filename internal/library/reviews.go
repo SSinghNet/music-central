@@ -56,7 +56,7 @@ func (s *Service) PutReview(ctx context.Context, req *pb.PutReviewRequest) (*pb.
 	if err != nil {
 		return nil, err
 	}
-	reviews, err := s.reviews(ctx, []db.Review{row})
+	reviews, err := s.view.Reviews(ctx, s.queries, []db.Review{row})
 	if err != nil {
 		return nil, err
 	}
@@ -117,11 +117,11 @@ func (s *Service) ListReleaseReviews(ctx context.Context, req *pb.ListReleaseRev
 	if err != nil {
 		return nil, err
 	}
-	var rows []db.Review
+	var ids []uuid.UUID
 	for _, row := range found.Rows {
-		rows = append(rows, row.Review)
+		ids = append(ids, row.ID)
 	}
-	reviews, err := s.reviews(ctx, rows)
+	reviews, err := s.view.ReviewExcerpts(ctx, s.queries, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -139,11 +139,11 @@ func (s *Service) ListRecentReviews(ctx context.Context, req *pb.ListRecentRevie
 	if err != nil {
 		return nil, err
 	}
-	var rows []db.Review
+	var ids []uuid.UUID
 	for _, row := range found.Rows {
-		rows = append(rows, row.Review)
+		ids = append(ids, row.ID)
 	}
-	reviews, err := s.reviews(ctx, rows)
+	reviews, err := s.view.ReviewExcerpts(ctx, s.queries, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -181,11 +181,11 @@ func (s *Service) ListUserReviews(ctx context.Context, req *pb.ListUserReviewsRe
 	if err != nil {
 		return nil, err
 	}
-	var rows []db.Review
+	var ids []uuid.UUID
 	for _, row := range found.Rows {
-		rows = append(rows, row.Review)
+		ids = append(ids, row.ID)
 	}
-	reviews, err := s.reviews(ctx, rows)
+	reviews, err := s.view.ReviewExcerpts(ctx, s.queries, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -261,10 +261,6 @@ func chartsTracks(kind pb.ChartKind) (bool, error) {
 		return false, api.Invalid("kind", "must be album or track")
 	}
 	return kind == pb.ChartKind_CHART_KIND_TRACK, nil
-}
-
-func (s *Service) reviews(ctx context.Context, rows []db.Review) ([]*pb.Review, error) {
-	return s.view.Reviews(ctx, s.queries, rows)
 }
 
 func (s *Service) userPage(ctx context.Context, req interface {
