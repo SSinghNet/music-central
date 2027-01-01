@@ -26,4 +26,6 @@ The web app starts up to 7 reads when it opens a page, and 2 more for each relea
 - If `TRUSTED_PROXIES` is too low, all visitors share them.
 - A search with more than 10 different words can find more than before.
 - Many addresses together can still make reads slow, because each can run 2.
+- While many addresses fill the searches or the 1,000 waiting places, other visitors get 503 for some searches, and for reads beyond the 2 their own address can run. Their first 2 reads are still answered.
+- In a test with all 1,000 places taken by searches, `music-central` used about 150 MB of its 768 MB.
 - The limits count for each running server.
