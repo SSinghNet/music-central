@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, 2026-12-30. Changes the number of attempts in ADR 4.
+Accepted, 2026-12-30. Changes the number of attempts in ADR 4. Changed 2026-12-31: the block of a username can also be lifted on the server.
 
 ## Context
 
@@ -19,7 +19,7 @@ ADR 4 limits logins by username only. Anyone could block a username with 10 wron
 
 ## Consequences
 
-- Blocking a username now takes at least 5 addresses. An admin can still lift that block.
+- Blocking a username now takes at least 5 addresses. An admin can still lift that block, and so can the `reset-password` command on the server, which works without a session.
 - People behind one shared address share its 20 failures. An admin cannot lift the block of an address, which ends by itself after at most 15 minutes.
 - If `TRUSTED_PROXIES` is too low, all clients share the address of a proxy, and 20 failures stop everyone from logging in. If it is too high, a client can choose its own address.
 - Calls made directly over gRPC have no address and are limited only by username. That port must stay private.
