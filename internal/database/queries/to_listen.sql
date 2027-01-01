@@ -16,7 +16,7 @@ INSERT INTO to_listen (user_id, release_id, saved_at)
 SELECT to_listen.user_id, @to_release_id, to_listen.saved_at
 FROM to_listen
 WHERE to_listen.release_id = @from_release_id
-ON CONFLICT DO NOTHING;
+ON CONFLICT (user_id, release_id) DO UPDATE SET saved_at = greatest(to_listen.saved_at, excluded.saved_at);
 
 -- name: DeleteHeardToListen :exec
 DELETE FROM to_listen

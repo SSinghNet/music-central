@@ -4,6 +4,33 @@ VALUES (@id, @name)
 ON CONFLICT (lower(name)) DO UPDATE SET name = tags.name
 RETURNING id;
 
+-- name: KeepOldTagNames :exec
+LOCK TABLE old_tag_names IN ROW SHARE MODE;
+
+-- name: LockOldTagNames :exec
+LOCK TABLE old_tag_names IN EXCLUSIVE MODE;
+
+-- name: TagOfOldName :one
+SELECT tag_id FROM old_tag_names WHERE name = lower(@name);
+
+-- name: NamesAfterTagChanges :many
+SELECT coalesce(tags.name, wanted.name)::text AS name
+FROM unnest(@names::text[]) AS wanted (name)
+LEFT JOIN old_tag_names ON old_tag_names.name = lower(wanted.name)
+LEFT JOIN tags ON tags.id = old_tag_names.tag_id
+WHERE old_tag_names.name IS NULL OR old_tag_names.tag_id IS NOT NULL;
+
+-- name: PutOldTagName :exec
+INSERT INTO old_tag_names (name, tag_id)
+SELECT lower(tags.name), sqlc.narg(leads_to)::uuid FROM tags WHERE tags.id = @id
+ON CONFLICT (name) DO UPDATE SET tag_id = excluded.tag_id;
+
+-- name: MoveOldTagNames :exec
+UPDATE old_tag_names SET tag_id = @to_tag_id::uuid WHERE tag_id = @from_tag_id::uuid;
+
+-- name: DeleteOldTagName :exec
+DELETE FROM old_tag_names WHERE name = lower(@name);
+
 -- name: InsertReleaseTag :exec
 INSERT INTO release_tags (release_id, tag_id, source)
 VALUES (@release_id, @tag_id, @source)

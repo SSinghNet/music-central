@@ -1,4 +1,4 @@
-# 21. Limits for public reads
+# 22. Limits for public reads
 
 ## Status
 
