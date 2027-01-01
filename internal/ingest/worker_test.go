@@ -92,7 +92,12 @@ func (k *kafka) run(worker *Worker) (stop func()) {
 
 func eventually(t *testing.T, what string, done func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(20 * time.Second)
+	eventuallyWithin(t, 20*time.Second, what, done)
+}
+
+func eventuallyWithin(t *testing.T, limit time.Duration, what string, done func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(limit)
 	for !done() {
 		if time.Now().After(deadline) {
 			t.Fatalf("timed out waiting for %s", what)
@@ -183,6 +188,25 @@ func TestAFailedOffsetCommitIsTriedAgain(t *testing.T) {
 	refuse.Store(false)
 	eventually(t, "the offsets", func() bool { return k.committed() == 2 })
 	h.counts(map[string]int{"new_music": 1, "legacy_albums": 1, "pending_items": 0})
+}
+
+func TestRefusedOffsetCommitsDoNotHoldUpOtherWork(t *testing.T) {
+	h, k := start(t), startKafka(t)
+	h.timing.Idle = 2 * time.Second
+	h.parkDuringOutage(1)
+	k.ControlKey(int16(kmsg.OffsetCommit), func(kmsg.Request) (kmsg.Response, error, bool) {
+		k.KeepControl()
+		return nil, errors.New("connection lost"), true
+	})
+	k.publish(TopicReleases, "event-1", scraped(nil))
+	k.publish(TopicLegacyAlbums, "412", legacy(nil))
+	k.publish(TopicScrapeJobs, "job-1", scrapeJobMessage(nil))
+	k.run(h.Worker)
+	eventuallyWithin(t, time.Minute, "every message", func() bool {
+		return databasetest.Count(t, h.pool, "pending_items") == 3 && databasetest.Count(t, h.pool, "scrape_jobs") == 1
+	})
+	lookups := h.metadata.matchCount()
+	eventually(t, "other work", func() bool { return h.metadata.matchCount() > lookups+40 })
 }
 
 func TestShutdownAbandonsTheCurrentMessage(t *testing.T) {

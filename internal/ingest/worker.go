@@ -66,14 +66,19 @@ func (w *Worker) Run(ctx context.Context, brokers []string) error {
 	}
 
 	busy := false
+	turn, lastTurn := 0, time.Now()
 	for ctx.Err() == nil {
 		wait := w.timing.Idle / time.Duration(len(clients))
 		if busy {
 			wait = time.Millisecond
 		}
 		busy = false
-		for _, client := range clients {
-			busy = w.consumeOne(ctx, client, wait) || busy
+		for i, client := range clients {
+			commitAgain := i == turn && time.Since(lastTurn) >= w.timing.Idle
+			busy = w.consumeOne(ctx, client, wait, commitAgain) || busy
+			if commitAgain {
+				turn, lastTurn = (turn+1)%len(clients), time.Now()
+			}
 		}
 		busy = w.step(ctx, "retry", w.RetryOne) || busy
 		busy = w.step(ctx, "artist details", w.DescribeOneArtist) || busy
@@ -97,7 +102,7 @@ func newConsumer(brokers []string, topic string) (*kgo.Client, error) {
 	)
 }
 
-func (w *Worker) consumeOne(ctx context.Context, client *kgo.Client, wait time.Duration) bool {
+func (w *Worker) consumeOne(ctx context.Context, client *kgo.Client, wait time.Duration, commitAgain bool) bool {
 	if ctx.Err() != nil {
 		return false
 	}
@@ -113,7 +118,9 @@ func (w *Worker) consumeOne(ctx context.Context, client *kgo.Client, wait time.D
 	})
 	records := fetches.Records()
 	if len(records) == 0 {
-		commit(ctx, client)
+		if commitAgain {
+			commit(ctx, client)
+		}
 		pause(ctx, wait-time.Since(started))
 		return false
 	}

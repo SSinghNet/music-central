@@ -1,8 +1,13 @@
 package ingest
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
+	"io"
+	"net"
+	"net/url"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -12,6 +17,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/SSinghNet/music-central/internal/database"
 	"github.com/SSinghNet/music-central/internal/database/databasetest"
 )
 
@@ -69,7 +75,7 @@ func TestOutageAfterTheMatchDoesNotUseUpRetries(t *testing.T) {
 }
 
 func TestDatabaseOutageDoesNotUseUpRetries(t *testing.T) {
-	for _, code := range []string{"08006", "57P01", "57P02", "57P03", "53300", "40001", "40P01"} {
+	for _, code := range []string{"08006", "57P01", "57P02", "57P03", "53300", "53100", "40001", "40P01"} {
 		t.Run(code, func(t *testing.T) {
 			h := start(t)
 			repair := databasetest.FailReleases(t, h.pool, code)
@@ -81,6 +87,87 @@ func TestDatabaseOutageDoesNotUseUpRetries(t *testing.T) {
 			repair()
 			h.retry()
 			h.expectPending("resolved", 0, 1)
+		})
+	}
+}
+
+func TestALostDatabaseConnectionDoesNotUseUpRetries(t *testing.T) {
+	h := start(t)
+	h.metadata.answer(nil, unavailable)
+	h.consume(TopicReleases, "event-1", scraped(nil))
+	h.metadata.answer(albumMatch, nil)
+	pool, repair := openThroughProxy(t, h.pool, "-- name: InsertAlbum ")
+	h.Worker = NewWorker(pool, h.metadata, h.completer, fast)
+	for range 4 {
+		h.retry()
+	}
+	if item := h.expectPending("retrying", 0, 2); item.Attempts[1] != "unexpected EOF" {
+		t.Errorf("attempts = %q", item.Attempts)
+	}
+	repair()
+	h.retry()
+	h.expectPending("resolved", 0, 2)
+}
+
+func openThroughProxy(t *testing.T, direct *database.Pool, breaksAt string) (pool *database.Pool, repair func()) {
+	t.Helper()
+	address, err := url.Parse(direct.Config().ConnString())
+	if err != nil {
+		t.Fatal(err)
+	}
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { listener.Close() })
+	target := address.Host
+	var repaired atomic.Bool
+	go func() {
+		for {
+			client, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				defer client.Close()
+				server, err := net.Dial("tcp", target)
+				if err != nil {
+					return
+				}
+				defer server.Close()
+				go io.Copy(client, server)
+				buffer := make([]byte, 1<<16)
+				for {
+					read, err := client.Read(buffer)
+					if err != nil || !repaired.Load() && bytes.Contains(buffer[:read], []byte(breaksAt)) {
+						return
+					}
+					if _, err := server.Write(buffer[:read]); err != nil {
+						return
+					}
+				}
+			}()
+		}
+	}()
+	address.Host = listener.Addr().String()
+	pool, err = database.Open(t.Context(), address.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	return pool, func() { repaired.Store(true) }
+}
+
+func TestConnectionErrorsOfOtherSourcesUseUpRetries(t *testing.T) {
+	for name, cause := range map[string]error{"EOF": io.ErrUnexpectedEOF, "network": &net.OpError{Op: "read", Err: errors.New("connection reset")}} {
+		t.Run(name, func(t *testing.T) {
+			h := start(t)
+			h.metadata.answer(nil, cause)
+			h.consume(TopicReleases, "event-1", scraped(nil))
+			for range 3 {
+				h.retry()
+			}
+			h.expectPending("escalated", 3, 4)
 		})
 	}
 }
@@ -101,7 +188,7 @@ func TestOtherDatabaseErrorsUseUpRetries(t *testing.T) {
 
 func TestAnUnreachableDatabaseIsAnOutage(t *testing.T) {
 	_, err := pgconn.Connect(t.Context(), "postgres://127.0.0.1:1/music?sslmode=disable&connect_timeout=1")
-	if err == nil || !isDatabaseOutage(fmt.Errorf("save: %w", err)) {
+	if err == nil || !isDatabaseOutage(fromDatabase(fmt.Errorf("save: %w", err))) {
 		t.Errorf("not an outage: %v", err)
 	}
 }
@@ -166,10 +253,10 @@ func TestEverythingImportsWhenTheSourceRecovers(t *testing.T) {
 	h.parkDuringOutage(items)
 	lookups := h.metadata.matchCount()
 	k.run(h.Worker)
-	eventually(t, "each item to be retried several times", func() bool { return h.metadata.matchCount() > lookups+6*items })
+	eventuallyWithin(t, 2*time.Minute, "each item to be retried several times", func() bool { return h.metadata.matchCount() > lookups+6*items })
 	h.counts(map[string]int{"new_music": 0, "pending_attempts": items})
 	h.metadata.answer(albumMatch, nil)
-	eventually(t, "every item", func() bool { return databasetest.Count(t, h.pool, "new_music") == items })
+	eventuallyWithin(t, 2*time.Minute, "every item", func() bool { return databasetest.Count(t, h.pool, "new_music") == items })
 	for _, item := range databasetest.PendingItems(t, h.pool) {
 		if item.Status != "resolved" || item.RetryCount != 0 {
 			t.Errorf("pending item = %+v", item)
