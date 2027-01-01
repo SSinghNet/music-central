@@ -11,7 +11,10 @@ import (
 	"github.com/SSinghNet/music-central/internal/database/db"
 )
 
-const ignoredAroundWords = `"'.,:;!?/|…•·・、。&`
+const (
+	ignoredAroundWords = `"'.,:;!?/|…•·・、。&`
+	mostSearchWords    = 10
+)
 
 func SearchPatterns(ctx context.Context, q *db.Queries, query string) ([]string, error) {
 	typed := strings.Fields(query)
@@ -26,11 +29,22 @@ func SearchPatterns(ctx context.Context, q *db.Queries, query string) ([]string,
 	if len(patterns) == 0 {
 		patterns = typed
 	}
+	patterns = narrowing(patterns)
 	for i, word := range patterns {
 		patterns[i] = "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(word) + "%"
 	}
-	slices.SortStableFunc(patterns, func(a, b string) int { return cmp.Compare(len(b), len(a)) })
 	return patterns, nil
+}
+
+func narrowing(words []string) []string {
+	slices.SortStableFunc(words, func(a, b string) int { return cmp.Compare(len(b), len(a)) })
+	var kept []string
+	for _, word := range words {
+		if len(kept) < mostSearchWords && !slices.ContainsFunc(kept, func(longer string) bool { return strings.Contains(longer, word) }) {
+			kept = append(kept, word)
+		}
+	}
+	return kept
 }
 
 func withoutPunctuation(typed []string) []string {

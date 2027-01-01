@@ -1,4 +1,4 @@
-package account
+package api
 
 import (
 	"context"
@@ -10,7 +10,7 @@ import (
 
 const ipv6NetworkBits = 64
 
-func clientAddress(ctx context.Context, trustedProxies int) string {
+func ClientAddress(ctx context.Context, trustedProxies int) string {
 	forwarded := metadata.ValueFromIncomingContext(ctx, "x-forwarded-for")
 	if len(forwarded) == 0 {
 		return ""

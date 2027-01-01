@@ -1,4 +1,4 @@
-package account
+package api
 
 import (
 	"context"
@@ -26,11 +26,11 @@ func TestClientAddress(t *testing.T) {
 		"not an address in front of a proxy": {"unknown, 172.18.0.5", 1, ""},
 	} {
 		ctx := metadata.NewIncomingContext(t.Context(), metadata.Pairs("x-forwarded-for", test.forwarded))
-		if got := clientAddress(ctx, test.proxies); got != test.want {
+		if got := ClientAddress(ctx, test.proxies); got != test.want {
 			t.Errorf("%s: %q, want %q", name, got, test.want)
 		}
 	}
-	if got := clientAddress(context.Background(), 1); got != "" {
+	if got := ClientAddress(context.Background(), 1); got != "" {
 		t.Errorf("no header: %q", got)
 	}
 }

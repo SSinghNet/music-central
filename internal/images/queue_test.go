@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"path"
 	"strings"
 	"sync"
@@ -88,5 +89,32 @@ func TestAUserWithManyUploadsDoesNotHoldUpOthers(t *testing.T) {
 	uploads.Wait()
 	if read := objects.owners(); len(read) != 6 || (read[0] != other.String() && read[1] != other.String()) {
 		t.Errorf("order = %v, and the other user is %v", read, other)
+	}
+}
+
+func TestAnImageFromAnAddressWaitsForTheUsersTurn(t *testing.T) {
+	library, _ := libraryWithObjects(t)
+	source := &readObjects{}
+	server := httptest.NewServer(source)
+	t.Cleanup(server.Close)
+	library.fetcher = NewFetcher(func(netip.AddrPort) bool { return true })
+	user := uuid.New()
+	release, err := library.turns.Take(t.Context(), user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, stop := context.WithTimeout(t.Context(), settle)
+	defer stop()
+	var temporary *TemporaryError
+	if _, err := library.SaveURLFor(ctx, Cover, user, server.URL); !errors.As(err, &temporary) || !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("err = %v", err)
+	}
+	if read := source.owners(); len(read) != 0 {
+		t.Errorf("%d images were fetched while the user's turn was taken", len(read))
+	}
+	release()
+	var rejected *RejectedError
+	if _, err := library.SaveURLFor(t.Context(), Cover, user, server.URL); !errors.As(err, &rejected) || len(source.owners()) != 1 {
+		t.Errorf("after the turn: %v", err)
 	}
 }

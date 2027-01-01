@@ -18,6 +18,8 @@ After 20 failed logins, an address is blocked from logging in until 15 minutes a
 
 A signed-in user gets 10 tries at the current password in 15 minutes when changing it, and 20 uploads an hour. Admins have no upload limit. See ADR 14.
 
+An address runs 2 public reads at a time, and up to 120 more wait. Further ones get 429. Searches that wait too long get 503. See ADR 22.
+
 `server healthcheck` asks a running server for `/healthz` and fails if it is not healthy. The image has no shell, so Docker Compose uses this.
 
 `server reset-password <username>` sets a new password for an account, for example when the only admin lost theirs. It reads the password from standard input, needs only `DATABASE_URL`, signs the account out everywhere and lifts the block of its username. With Docker Compose, from the folder of `docker-compose.yml`:
@@ -34,7 +36,7 @@ unset PASSWORD
 | `JWT_SECRET` | Signs access tokens. Required, at least 32 characters. The default in `docker-compose.yml` is public, so it is refused unless `INSECURE_COOKIES` is `true` |
 | `INSECURE_COOKIES` | `true` leaves `Secure` out of the refresh token cookie. For local use over plain HTTP |
 | `WEB_ORIGIN` | The address of the web app, such as `https://music.example.com`, if it is not served from the same address as the API. Only this one may call the API from a browser. Both must share a parent domain, or the browser does not send the sign-in cookie |
-| `TRUSTED_PROXIES` | How many proxies are in front of the HTTP port, to find the client's address in `X-Forwarded-For`. Defaults to 0. If it is wrong, all clients can share one login limit, or a client can avoid it. See ADR 17 |
+| `TRUSTED_PROXIES` | How many proxies are in front of the HTTP port, to find the client's address in `X-Forwarded-For`. Defaults to 0. If it is wrong, all clients can share the limits for logins and public reads, or a client can avoid them. See ADRs 17 and 22 |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | Creates the admin account if there is none. Ignored after that, so a new `ADMIN_PASSWORD` changes nothing |
 | `METADATA_ADDRESS` | gRPC `host:port` of `music-metadata`. Defaults to `localhost:9090` |
 | `KAFKA_BROKERS` | Comma-separated brokers to consume `releases`, `legacy-albums` and `scrape-jobs` from. If unset, ingestion is off |

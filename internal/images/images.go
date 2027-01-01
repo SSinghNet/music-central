@@ -36,11 +36,11 @@ type Library struct {
 	queries *db.Queries
 	storage *Storage
 	fetcher *Fetcher
-	turns   api.Turns[uuid.UUID]
+	turns   *api.Turns[uuid.UUID]
 }
 
 func NewLibrary(pool *database.Pool, storage *Storage, fetcher *Fetcher) *Library {
-	return &Library{pool: pool, queries: db.New(pool), storage: storage, fetcher: fetcher}
+	return &Library{pool: pool, queries: db.New(pool), storage: storage, fetcher: fetcher, turns: api.NewTurns[uuid.UUID](1, api.Unlimited, api.Unlimited)}
 }
 
 type Upload struct {

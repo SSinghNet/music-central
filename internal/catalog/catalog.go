@@ -2,9 +2,12 @@ package catalog
 
 import (
 	"context"
+	"time"
 
 	pb "github.com/SSinghNet/music-contracts/gen/go/music/central/v1"
 	"github.com/google/uuid"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/SSinghNet/music-central/internal/api"
@@ -12,16 +15,21 @@ import (
 	"github.com/SSinghNet/music-central/internal/store"
 )
 
-const maxQueryLength = 200
+const (
+	maxQueryLength    = 200
+	searchesAtOnce    = 4
+	longestSearchWait = 5 * time.Second
+)
 
 type Service struct {
 	pb.UnimplementedCatalogServiceServer
-	queries *db.Queries
-	view    store.View
+	queries   *db.Queries
+	view      store.View
+	searching api.Slots
 }
 
 func NewService(queries *db.Queries, view store.View) *Service {
-	return &Service{queries: queries, view: view}
+	return &Service{queries: queries, view: view, searching: api.NewSlots(searchesAtOnce)}
 }
 
 var sorts = map[pb.ReleaseSort]string{
@@ -223,6 +231,11 @@ func (s *Service) Search(ctx context.Context, req *pb.SearchRequest) (*pb.Search
 		}
 		wanted[t] = true
 	}
+	release, err := s.startSearch(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 	patterns, err := store.SearchPatterns(ctx, s.queries, query)
 	if err != nil {
 		return nil, err
@@ -288,6 +301,16 @@ func (s *Service) Search(ctx context.Context, req *pb.SearchRequest) (*pb.Search
 		return nil, err
 	}
 	return resp, nil
+}
+
+func (s *Service) startSearch(ctx context.Context) (release func(), err error) {
+	waiting, cancel := context.WithTimeout(ctx, longestSearchWait)
+	defer cancel()
+	release, err = s.searching.Take(waiting)
+	if err != nil && ctx.Err() == nil {
+		return nil, status.Error(codes.Unavailable, "too many searches at once, try again in a moment")
+	}
+	return release, err
 }
 
 func (s *Service) ListNewMusic(ctx context.Context, req *pb.ListNewMusicRequest) (*pb.ListNewMusicResponse, error) {

@@ -66,7 +66,7 @@ func NewGRPC(deps Dependencies) (*grpc.Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	srv := grpc.NewServer(grpc.MaxRecvMsgSize(maxRequestBytes), grpc.ChainUnaryInterceptor(translateErrors, auth.Intercept(signer, db.New(pool))),
+	srv := grpc.NewServer(grpc.MaxRecvMsgSize(maxRequestBytes), grpc.ChainUnaryInterceptor(translateErrors, auth.Intercept(signer, db.New(pool)), limitPublicReads(deps.TrustedProxies)),
 		grpc.StreamInterceptor(auth.InterceptStream))
 	pb.RegisterAccountServiceServer(srv, account.NewService(pool, signer, view, deps.Images, deps.InsecureCookies, deps.TrustedProxies))
 	pb.RegisterCatalogServiceServer(srv, catalog.NewService(db.New(pool), view))

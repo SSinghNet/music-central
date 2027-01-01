@@ -186,3 +186,19 @@ func ForgetCreditsAndLabels(t testing.TB, pool *database.Pool) {
 		}
 	}
 }
+
+func LockReleases(t testing.TB, pool *database.Pool) (unlock func()) {
+	t.Helper()
+	tx, err := pool.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(t.Context(), "LOCK TABLE releases"); err != nil {
+		t.Fatal(err)
+	}
+	return func() {
+		if err := tx.Rollback(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
