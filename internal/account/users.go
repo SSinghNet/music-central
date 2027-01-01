@@ -124,6 +124,18 @@ func UpdateUser(ctx context.Context, pool *database.Pool, id uuid.UUID, change U
 	return err
 }
 
+func ResetPassword(ctx context.Context, pool *database.Pool, rawUsername, password string) error {
+	username, err := checkUsername(rawUsername)
+	if err != nil {
+		return err
+	}
+	id, err := db.New(pool).UserIDByUsername(ctx, username)
+	if err != nil {
+		return api.OrNotFound(err, "user")
+	}
+	return UpdateUser(ctx, pool, id, UserChange{Password: &password})
+}
+
 func Users(ctx context.Context, q *db.Queries, view store.View, search string, page api.Page) ([]*pb.User, api.Listing[db.ListUsersRow], error) {
 	patterns, err := store.SearchPatterns(ctx, q, search)
 	if err != nil {

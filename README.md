@@ -14,11 +14,19 @@ go run ./cmd/server
 
 HTTP listens on `PORT` (8082) and gRPC on `GRPC_PORT` (9091). Migrations run at startup. `GET /healthz` includes the database.
 
-After 20 failed logins, an address is blocked from logging in until 15 minutes after the first failure. This cannot be lifted by hand. After 100 failed logins from any addresses, a username is blocked in the same way. An admin can lift the block of a username with `DELETE /v1/admin/users/{id}/login-block`, and setting a new password lifts it too. See ADR 17.
+After 20 failed logins, an address is blocked from logging in until 15 minutes after the first failure. This cannot be lifted by hand. After 100 failed logins from any addresses, a username is blocked in the same way. An admin can lift the block of a username with `DELETE /v1/admin/users/{id}/login-block`, and setting a new password lifts it too. If the only admin is blocked, use `reset-password` below. See ADR 17.
 
 A signed-in user gets 10 tries at the current password in 15 minutes when changing it, and 20 uploads an hour. Admins have no upload limit. See ADR 14.
 
 `server healthcheck` asks a running server for `/healthz` and fails if it is not healthy. The image has no shell, so Docker Compose uses this.
+
+`server reset-password <username>` sets a new password for an account, for example when the only admin lost theirs. It reads the password from standard input, needs only `DATABASE_URL`, signs the account out everywhere and lifts the block of its username. With Docker Compose, from the folder of `docker-compose.yml`:
+
+```sh
+read -rs PASSWORD
+printf '%s' "$PASSWORD" | docker compose exec -T central /app reset-password admin
+unset PASSWORD
+```
 
 | Variable | Purpose |
 | --- | --- |
@@ -27,7 +35,7 @@ A signed-in user gets 10 tries at the current password in 15 minutes when changi
 | `INSECURE_COOKIES` | `true` leaves `Secure` out of the refresh token cookie. For local use over plain HTTP |
 | `WEB_ORIGIN` | The address of the web app, such as `https://music.example.com`, if it is not served from the same address as the API. Only this one may call the API from a browser. Both must share a parent domain, or the browser does not send the sign-in cookie |
 | `TRUSTED_PROXIES` | How many proxies are in front of the HTTP port, to find the client's address in `X-Forwarded-For`. Defaults to 0. If it is wrong, all clients can share one login limit, or a client can avoid it. See ADR 17 |
-| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | Creates the admin account if there is none |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | Creates the admin account if there is none. Ignored after that, so a new `ADMIN_PASSWORD` changes nothing |
 | `METADATA_ADDRESS` | gRPC `host:port` of `music-metadata`. Defaults to `localhost:9090` |
 | `KAFKA_BROKERS` | Comma-separated brokers to consume `releases`, `legacy-albums` and `scrape-jobs` from. If unset, ingestion is off |
 | `LEGACY_REVIEWER` | Username that owns the reviews in `legacy-albums`. Without it, albums with a score stay pending |

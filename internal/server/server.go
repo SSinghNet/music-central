@@ -66,7 +66,8 @@ func NewGRPC(deps Dependencies) (*grpc.Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	srv := grpc.NewServer(grpc.MaxRecvMsgSize(maxRequestBytes), grpc.ChainUnaryInterceptor(translateErrors, auth.Intercept(signer, db.New(pool))))
+	srv := grpc.NewServer(grpc.MaxRecvMsgSize(maxRequestBytes), grpc.ChainUnaryInterceptor(translateErrors, auth.Intercept(signer, db.New(pool))),
+		grpc.StreamInterceptor(auth.InterceptStream))
 	pb.RegisterAccountServiceServer(srv, account.NewService(pool, signer, view, deps.Images, deps.InsecureCookies, deps.TrustedProxies))
 	pb.RegisterCatalogServiceServer(srv, catalog.NewService(db.New(pool), view))
 	pb.RegisterLibraryServiceServer(srv, library.NewService(pool, view))
@@ -90,7 +91,9 @@ func NewGateway(ctx context.Context, conn *grpc.ClientConn) (http.Handler, error
 			UnmarshalOptions: protojson.UnmarshalOptions{DiscardUnknown: true},
 		}),
 		runtime.WithOutgoingHeaderMatcher(outgoingHeader),
-		runtime.WithMiddlewares(rejectInvalidUTF8),
+		runtime.WithMiddlewares(noteMethod, rejectInvalidUTF8),
+		runtime.WithDisablePathLengthFallback(),
+		runtime.WithRoutingErrorHandler(routingError),
 		runtime.WithHealthzEndpoint(grpc_health_v1.NewHealthClient(conn)),
 	)
 	for _, register := range []func(context.Context, *runtime.ServeMux, *grpc.ClientConn) error{
@@ -139,6 +142,38 @@ func rejectInvalidUTF8(next runtime.HandlerFunc) runtime.HandlerFunc {
 		mux := runtime.NewServeMux()
 		_, marshaler := runtime.MarshalerForRequest(mux, r)
 		runtime.HTTPError(r.Context(), mux, marshaler, w, r, status.Error(codes.InvalidArgument, "the URL must be valid UTF-8 with valid percent-encoding"))
+	}
+}
+
+type allowedMethodsKey struct{}
+
+func routingError(ctx context.Context, mux *runtime.ServeMux, marshaler runtime.Marshaler, w http.ResponseWriter, r *http.Request, httpStatus int) {
+	if ctx.Value(allowedMethodsKey{}) != nil {
+		return
+	}
+	if httpStatus != http.StatusMethodNotAllowed {
+		runtime.DefaultRoutingErrorHandler(ctx, mux, marshaler, w, r, httpStatus)
+		return
+	}
+	var allowed []string
+	for _, method := range []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete} {
+		probe := r.Clone(context.WithValue(ctx, allowedMethodsKey{}, &allowed))
+		probe.Method = method
+		mux.ServeHTTP(w, probe)
+	}
+	w.Header().Set("Allow", strings.Join(allowed, ", "))
+	runtime.HTTPError(ctx, mux, marshaler, w, r, &runtime.HTTPStatusError{
+		HTTPStatus: httpStatus, Err: status.Error(codes.Unimplemented, http.StatusText(httpStatus)),
+	})
+}
+
+func noteMethod(next runtime.HandlerFunc) runtime.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request, params map[string]string) {
+		if allowed, probing := r.Context().Value(allowedMethodsKey{}).(*[]string); probing {
+			*allowed = append(*allowed, r.Method)
+			return
+		}
+		next(w, r, params)
 	}
 }
 
