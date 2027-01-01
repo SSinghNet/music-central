@@ -329,6 +329,7 @@ func TestReleaseInTheCatalogIsNotFetchedAgain(t *testing.T) {
 				t.Errorf("release changed from %+v to %+v", before, after)
 			}
 			if c.kind == "album" {
+				databasetest.MakeReleaseDetailsDue(t, h.pool)
 				if worked, err := h.CompleteOneRelease(t.Context()); !worked || err != nil {
 					t.Errorf("the missing description is not looked up: %v, %v", worked, err)
 				}

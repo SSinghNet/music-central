@@ -94,12 +94,13 @@ func TestAdminListsScrapeJobs(t *testing.T) {
 	a.consumeScrapeJob(`{"job_id": "done", "status": "started", "pages": 3, "timestamp": "2026-12-26T08:00:00Z"}`)
 	a.consumeScrapeJob(`{"job_id": "done", "status": "completed", "pages": 3, "published": 41, "errors": 2, "timestamp": "2026-12-26T08:05:00Z",
 		"sources": [{"source": "Pitchfork", "published": 41, "failed_fetches": 0}, {"source": "NPR", "published": 0, "failed_fetches": 2, "error": "status 503"}]}`)
-	a.consumeScrapeJob(`{"job_id": "running", "status": "started", "pages": 3, "timestamp": "2026-12-27T08:00:00Z"}`)
+	runningSince := time.Now().UTC().Format(time.RFC3339)
+	a.consumeScrapeJob(`{"job_id": "running", "status": "started", "pages": 3, "timestamp": "` + runningSince + `"}`)
 
 	got := a.do(200, "GET", "scrape-jobs", nil)
 	equal(t, "jobs", texts(items(got, "jobs"), "id"), []string{"running", "done", "old"})
 	for path, want := range map[string]any{
-		"jobs.0.status": "SCRAPE_JOB_STATUS_STARTED", "jobs.0.started_at": "2026-12-27T08:00:00Z", "jobs.0.finished_at": nil,
+		"jobs.0.status": "SCRAPE_JOB_STATUS_STARTED", "jobs.0.started_at": runningSince, "jobs.0.finished_at": nil,
 		"jobs.1.status": "SCRAPE_JOB_STATUS_COMPLETED", "jobs.1.pages": 3, "jobs.1.published": "41", "jobs.1.errors": "2",
 		"jobs.1.started_at": "2026-12-26T08:00:00Z", "jobs.1.finished_at": "2026-12-26T08:05:00Z",
 		"jobs.1.sources.0.source": "Pitchfork", "jobs.1.sources.0.published": "41", "jobs.1.sources.1.failed_fetches": "2", "jobs.1.sources.1.error": "status 503",

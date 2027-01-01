@@ -23,24 +23,29 @@ func (q *Queries) DeleteOldScrapeJobs(ctx context.Context, kept int32) error {
 }
 
 const listScrapeJobs = `-- name: ListScrapeJobs :many
-SELECT scrape_jobs.id, scrape_jobs.status, scrape_jobs.pages, scrape_jobs.published, scrape_jobs.errors, scrape_jobs.error, scrape_jobs.sources, scrape_jobs.started_at, scrape_jobs.finished_at, (count(*) OVER ())::integer AS total
+SELECT scrape_jobs.id, scrape_jobs.status, scrape_jobs.pages, scrape_jobs.published, scrape_jobs.errors, scrape_jobs.error, scrape_jobs.sources, scrape_jobs.started_at, scrape_jobs.finished_at,
+       (status = 'started' AND (coalesce(started_at, finished_at) < max(coalesce(started_at, finished_at)) OVER ()
+           OR started_at < now() - make_interval(secs => $1::float8)))::boolean AS abandoned,
+       (count(*) OVER ())::integer AS total
 FROM scrape_jobs
 ORDER BY coalesce(started_at, finished_at) DESC, id DESC
-LIMIT $1 OFFSET $2
+LIMIT $2 OFFSET $3
 `
 
 type ListScrapeJobsParams struct {
-	RowLimit  int32
-	RowOffset int32
+	LongestJobSeconds float64
+	RowLimit          int32
+	RowOffset         int32
 }
 
 type ListScrapeJobsRow struct {
 	ScrapeJob ScrapeJob
+	Abandoned bool
 	Total     int32
 }
 
 func (q *Queries) ListScrapeJobs(ctx context.Context, arg ListScrapeJobsParams) ([]ListScrapeJobsRow, error) {
-	rows, err := q.db.Query(ctx, listScrapeJobs, arg.RowLimit, arg.RowOffset)
+	rows, err := q.db.Query(ctx, listScrapeJobs, arg.LongestJobSeconds, arg.RowLimit, arg.RowOffset)
 	if err != nil {
 		return nil, err
 	}
@@ -58,6 +63,7 @@ func (q *Queries) ListScrapeJobs(ctx context.Context, arg ListScrapeJobsParams) 
 			&i.ScrapeJob.Sources,
 			&i.ScrapeJob.StartedAt,
 			&i.ScrapeJob.FinishedAt,
+			&i.Abandoned,
 			&i.Total,
 		); err != nil {
 			return nil, err

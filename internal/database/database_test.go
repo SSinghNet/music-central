@@ -160,6 +160,37 @@ func TestUndoingTheFailuresMigrationQueuesFailedLookupsAgain(t *testing.T) {
 	}
 }
 
+func TestSpotifyLinksOfDisabledUsersAreDeleted(t *testing.T) {
+	pool := databasetest.Open(t, "")
+	provider, err := database.Migrations(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer provider.Close()
+	if _, err := provider.Up(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.DownTo(t.Context(), 18); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(t.Context(), `
+		WITH added AS (
+			INSERT INTO users (id, username, display_name, password_hash, disabled)
+			SELECT uuidv7(), name, name, 'x', name = 'gone' FROM unnest(ARRAY['gone', 'here']) AS name
+			RETURNING id
+		)
+		INSERT INTO spotify_links (user_id, id, access_token, access_token_expires_at, refresh_token) SELECT id, id, '', now(), '' FROM added`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.Up(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	var left string
+	if err := pool.QueryRow(t.Context(), `SELECT string_agg(username, ',') FROM spotify_links JOIN users ON users.id = user_id`).Scan(&left); err != nil || left != "here" {
+		t.Errorf("links left = %q, err = %v", left, err)
+	}
+}
+
 func TestConcurrentStartsMigrateOnce(t *testing.T) {
 	pool := databasetest.Open(t, "")
 	results := make(chan error, 3)

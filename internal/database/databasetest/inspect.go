@@ -178,6 +178,26 @@ func LoseDescription(t testing.TB, pool *database.Pool, releaseID uuid.UUID) {
 	}
 }
 
+func MakeReleaseDetailsDue(t testing.TB, pool *database.Pool) {
+	t.Helper()
+	if _, err := pool.Exec(t.Context(), "UPDATE releases SET details_due_at = now() WHERE details_due_at IS NOT NULL"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func FailReleases(t testing.TB, pool *database.Pool, code string) (repair func()) {
+	t.Helper()
+	execute := func(statement string) {
+		t.Helper()
+		if _, err := pool.Exec(t.Context(), statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	execute("CREATE FUNCTION fail_release() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'broken' USING ERRCODE = '" + code + "'; END $$")
+	execute("CREATE TRIGGER fail_release BEFORE INSERT ON releases FOR EACH ROW EXECUTE FUNCTION fail_release()")
+	return func() { execute("DROP FUNCTION fail_release CASCADE") }
+}
+
 func ForgetCreditsAndLabels(t testing.TB, pool *database.Pool) {
 	t.Helper()
 	for _, table := range []string{"release_artists", "release_record_labels"} {
