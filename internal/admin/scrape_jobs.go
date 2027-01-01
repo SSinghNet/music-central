@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"strings"
+	"time"
 
 	pb "github.com/SSinghNet/music-contracts/gen/go/music/central/v1"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -12,7 +13,11 @@ import (
 	"github.com/SSinghNet/music-central/internal/database/db"
 )
 
-const scrapeStatusPrefix = "SCRAPE_JOB_STATUS_"
+const (
+	scrapeStatusPrefix = "SCRAPE_JOB_STATUS_"
+	longestScrapeJob   = 24 * time.Hour
+	endNotReported     = "the scraper did not report the end of this job"
+)
 
 func (s *Service) ListScrapeJobs(ctx context.Context, req *pb.ListScrapeJobsRequest) (*pb.ListScrapeJobsResponse, error) {
 	page, err := api.ParsePage(req)
@@ -20,7 +25,7 @@ func (s *Service) ListScrapeJobs(ctx context.Context, req *pb.ListScrapeJobsRequ
 		return nil, err
 	}
 	found, err := api.List(page, func(limit, offset int32) ([]db.ListScrapeJobsRow, error) {
-		return s.queries.ListScrapeJobs(ctx, db.ListScrapeJobsParams{RowLimit: limit, RowOffset: offset})
+		return s.queries.ListScrapeJobs(ctx, db.ListScrapeJobsParams{LongestJobSeconds: longestScrapeJob.Seconds(), RowLimit: limit, RowOffset: offset})
 	}, func(row db.ListScrapeJobsRow) int32 { return row.Total })
 	if err != nil {
 		return nil, err
@@ -30,6 +35,9 @@ func (s *Service) ListScrapeJobs(ctx context.Context, req *pb.ListScrapeJobsRequ
 		job, err := scrapeJobMessage(row.ScrapeJob)
 		if err != nil {
 			return nil, err
+		}
+		if row.Abandoned {
+			job.Status, job.Error = pb.ScrapeJobStatus_SCRAPE_JOB_STATUS_FAILED, endNotReported
 		}
 		resp.Jobs = append(resp.Jobs, job)
 	}

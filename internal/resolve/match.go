@@ -47,7 +47,7 @@ func (r *Resolver) Match(ctx context.Context, req *metadatav1.MatchReleaseReques
 
 func IsOutage(err error) bool {
 	switch status.Code(err) {
-	case codes.Unavailable, codes.DeadlineExceeded, codes.ResourceExhausted:
+	case codes.Unavailable, codes.DeadlineExceeded:
 		return true
 	default:
 		return false
@@ -58,7 +58,7 @@ func PublicError(err error) error {
 	if err == nil {
 		return nil
 	}
-	if IsOutage(err) {
+	if IsOutage(err) || status.Code(err) == codes.ResourceExhausted {
 		return status.Error(codes.Unavailable, "music-metadata is not available, try again later")
 	}
 	switch status.Code(err) {

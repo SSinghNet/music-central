@@ -3,7 +3,9 @@ package ingest
 import (
 	"context"
 	"errors"
+	"io"
 	"log"
+	"net"
 	"strings"
 	"time"
 
@@ -22,6 +24,14 @@ const (
 	maxRetries         = 3
 	keptAttempts       = 100
 	pgDataException    = "22"
+	pgConnectionError  = "08"
+	pgAdminShutdown    = "57P01"
+	pgCrashShutdown    = "57P02"
+	pgCannotConnectNow = "57P03"
+	pgTooManyClients   = "53300"
+	pgDiskFull         = "53100"
+	pgSerialization    = "40001"
+	pgDeadlock         = "40P01"
 	awaitingScoreError = "the old review has no score"
 )
 
@@ -80,7 +90,7 @@ func (w *Worker) RetryOne(ctx context.Context) (bool, error) {
 	}
 	save, err := w.resolve(ctx, m)
 	if err == nil {
-		err = database.InTransaction(ctx, w.pool, func(q *db.Queries) error {
+		err = fromDatabase(database.InTransaction(ctx, w.pool, func(q *db.Queries) error {
 			releaseID, err := save(ctx, q)
 			if err != nil {
 				return err
@@ -100,7 +110,7 @@ func (w *Worker) RetryOne(ctx context.Context) (bool, error) {
 				return err
 			}
 			return recordAttempt(ctx, q, item.ID, errors.New(awaitingScoreError))
-		})
+		}))
 	}
 	if err == nil || errors.Is(err, errClaimLost) {
 		return true, nil
@@ -108,7 +118,7 @@ func (w *Worker) RetryOne(ctx context.Context) (bool, error) {
 	if ctx.Err() != nil {
 		return true, ctx.Err()
 	}
-	if resolve.IsOutage(err) {
+	if resolve.IsOutage(err) || isDatabaseOutage(err) {
 		return true, w.postpone(ctx, item, err)
 	}
 	return true, w.failRetry(ctx, item, err, false)
@@ -159,7 +169,7 @@ func (w *Worker) seen(ctx context.Context, m *message) (bool, error) {
 func (w *Worker) resolve(ctx context.Context, m *message) (resolve.Save, error) {
 	if m.album != nil && m.album.Score != nil {
 		if _, err := w.completer.reviewer(ctx, w.queries); err != nil {
-			return nil, err
+			return nil, fromDatabase(err)
 		}
 	}
 	ctx = priority.Background(ctx)
@@ -174,7 +184,7 @@ func (w *Worker) resolve(ctx context.Context, m *message) (resolve.Save, error) 
 		return nil, err
 	}
 	if saved, err := resolve.Saved(ctx, w.queries, reference); saved != nil || err != nil {
-		return saved, err
+		return saved, fromDatabase(err)
 	}
 	fetchCtx, cancelFetch := context.WithTimeout(ctx, w.timing.Call)
 	defer cancelFetch()
@@ -237,4 +247,37 @@ func recordAttempt(ctx context.Context, q *db.Queries, itemID uuid.UUID, cause e
 func isDataException(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && strings.HasPrefix(pgErr.Code, pgDataException)
+}
+
+type databaseError struct{ error }
+
+func (e databaseError) Unwrap() error { return e.error }
+
+func fromDatabase(err error) error {
+	if err == nil {
+		return nil
+	}
+	return databaseError{err}
+}
+
+func isDatabaseOutage(err error) bool {
+	var failure databaseError
+	if !errors.As(err, &failure) {
+		return false
+	}
+	var connectErr *pgconn.ConnectError
+	var networkErr net.Error
+	if errors.As(failure, &connectErr) || errors.As(failure, &networkErr) || errors.Is(failure, io.ErrUnexpectedEOF) {
+		return true
+	}
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) {
+		return false
+	}
+	switch pgErr.Code {
+	case pgAdminShutdown, pgCrashShutdown, pgCannotConnectNow, pgTooManyClients, pgDiskFull, pgSerialization, pgDeadlock:
+		return true
+	default:
+		return strings.HasPrefix(pgErr.Code, pgConnectionError)
+	}
 }
