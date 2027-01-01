@@ -17,8 +17,6 @@ LIMIT @row_limit OFFSET @row_offset;
 SELECT id, (count(*) OVER ())::integer AS total
 FROM artists
 WHERE name_search LIKE (@patterns::text[])[1] AND name_search LIKE ALL(@patterns::text[])
-  AND (EXISTS (SELECT 1 FROM release_artists WHERE release_artists.artist_id = artists.id)
-       OR EXISTS (SELECT 1 FROM track_artists WHERE track_artists.artist_id = artists.id))
 ORDER BY name_search = search_text(@query::text) DESC, name_search, id
 LIMIT @row_limit OFFSET @row_offset;
 

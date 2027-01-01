@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, 2026-12-27. Lookups by ID reuse their plans since ADR 19. Changed 2026-12-31: punctuation around words is ignored, and artists without a credit are left out.
+Accepted, 2026-12-27. Lookups by ID reuse their plans since ADR 19. Changed 2026-12-31: punctuation around words is ignored.
 
 ## Context
 
@@ -12,7 +12,6 @@ An audit measured the API against 50,000 releases, 480,000 tracks and 80,000 art
 
 - `title_search`, `name_search` and `sort_search` are generated columns with the text as search compares it. Trigram indexes from the `pg_trgm` extension find any part of a word. The longest word of a query picks the candidates, and the others filter them.
 - Dashes, brackets, quotes and punctuation such as `:` and `,` at the ends of a word in a query are ignored, so "Artist - Title" finds the release. Symbols that names are made of, such as `+` and `÷`, are kept. If no word of two or more characters is left, the words are searched as typed, so "!!!" is found.
-- Search leaves out artists without a credit on a release or track.
 - The lists read one page from an index and count separately. Their filters are in one common table expression, so the page and the count cannot differ.
 - Connections use `plan_cache_mode = force_custom_plan`, because one query serves every combination of filters, and only a plan for the actual values can use the right index. They also turn `jit` off, because it added 30 to 330 ms to the queries measured.
 - `artists.credited` marks artists credited on a release, and is set when the credit is saved. Only they are looked up.

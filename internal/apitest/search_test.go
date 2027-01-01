@@ -130,19 +130,6 @@ func TestSearchForOnlyAccentsFindsNothing(t *testing.T) {
 	}
 }
 
-func TestSearchLeavesOutArtistsWithoutAnyCredit(t *testing.T) {
-	t.Parallel()
-	a := startAdmin(t, nil)
-	artists := func(query string) []string {
-		return texts(a.Items("/v1/search?types=SEARCH_TYPE_ARTIST&q="+query, "artists", ""), "name")
-	}
-	ids := a.AddAlbums(newAlbum{title: "First", artist: "Uncredited"}, newAlbum{title: "Second", artist: "Uncredited"})
-	a.do(200, "DELETE", "releases/"+ids[0], nil)
-	equal(t, "with a release left", artists("uncredited"), []string{"Uncredited"})
-	a.do(200, "DELETE", "releases/"+ids[1], nil)
-	equal(t, "without a release", artists("uncredited"), []string{})
-}
-
 func TestSearchTypes(t *testing.T) {
 	t.Parallel()
 	api := Start(t, nil)

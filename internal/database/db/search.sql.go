@@ -15,8 +15,6 @@ const searchArtistIDs = `-- name: SearchArtistIDs :many
 SELECT id, (count(*) OVER ())::integer AS total
 FROM artists
 WHERE name_search LIKE ($1::text[])[1] AND name_search LIKE ALL($1::text[])
-  AND (EXISTS (SELECT 1 FROM release_artists WHERE release_artists.artist_id = artists.id)
-       OR EXISTS (SELECT 1 FROM track_artists WHERE track_artists.artist_id = artists.id))
 ORDER BY name_search = search_text($2::text) DESC, name_search, id
 LIMIT $3 OFFSET $4
 `
