@@ -233,7 +233,7 @@ func (s *Service) UpdateMe(ctx context.Context, req *pb.UpdateMeRequest) (*pb.Up
 		return nil, err
 	}
 	if req.DisplayName != nil {
-		if *req.DisplayName, err = api.Text("display_name", *req.DisplayName, 1, longestName); err != nil {
+		if *req.DisplayName, err = api.Name("display_name", *req.DisplayName, longestName); err != nil {
 			return nil, err
 		}
 	}

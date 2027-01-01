@@ -88,7 +88,7 @@ func (s *Service) CreateList(ctx context.Context, req *pb.CreateListRequest) (*p
 	if err != nil {
 		return nil, err
 	}
-	name, err := api.Text("name", req.GetName(), 1, longestListName)
+	name, err := api.Name("name", req.GetName(), longestListName)
 	if err != nil {
 		return nil, err
 	}
@@ -125,7 +125,7 @@ func (s *Service) UpdateList(ctx context.Context, req *pb.UpdateListRequest) (*p
 		return nil, err
 	}
 	if req.Name != nil {
-		if *req.Name, err = api.Text("name", *req.Name, 1, longestListName); err != nil {
+		if *req.Name, err = api.Name("name", *req.Name, longestListName); err != nil {
 			return nil, err
 		}
 	}

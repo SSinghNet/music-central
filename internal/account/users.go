@@ -33,7 +33,7 @@ func CreateUser(ctx context.Context, q *db.Queries, user NewUser) (uuid.UUID, er
 	if err := checkPassword("password", user.Password); err != nil {
 		return uuid.Nil, err
 	}
-	displayName, err := api.Text("display_name", cmp.Or(user.DisplayName, username), 1, longestName)
+	displayName, err := api.Name("display_name", cmp.Or(user.DisplayName, username), longestName)
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -84,7 +84,7 @@ func UpdateUser(ctx context.Context, pool *database.Pool, id uuid.UUID, change U
 		}
 	}
 	if change.DisplayName != nil {
-		if *change.DisplayName, err = api.Text("display_name", *change.DisplayName, 1, longestName); err != nil {
+		if *change.DisplayName, err = api.Name("display_name", *change.DisplayName, longestName); err != nil {
 			return err
 		}
 	}
