@@ -31,7 +31,7 @@ func (h *harness) expectPending(status string, retries int32, attempts int) data
 }
 
 func TestOutageDoesNotUseUpRetries(t *testing.T) {
-	for _, code := range []codes.Code{codes.Unavailable, codes.DeadlineExceeded, codes.ResourceExhausted} {
+	for _, code := range []codes.Code{codes.Unavailable, codes.DeadlineExceeded} {
 		t.Run(code.String(), func(t *testing.T) {
 			h := start(t)
 			h.metadata.answer(nil, status.Error(code, "down"))
@@ -59,6 +59,16 @@ func TestOutageDoesNotUseUpRetries(t *testing.T) {
 			h.expectPending("escalated", 3, 6)
 		})
 	}
+}
+
+func TestAMessageOverTheSizeLimitUsesUpRetries(t *testing.T) {
+	h := start(t)
+	h.metadata.answer(nil, status.Error(codes.ResourceExhausted, "received message larger than max"))
+	h.consume(TopicReleases, "event-1", scraped(nil))
+	for range 3 {
+		h.retry()
+	}
+	h.expectPending("escalated", 3, 4)
 }
 
 func TestOutageAfterTheMatchDoesNotUseUpRetries(t *testing.T) {

@@ -47,7 +47,7 @@ func (r *Resolver) Match(ctx context.Context, req *metadatav1.MatchReleaseReques
 
 func IsOutage(err error) bool {
 	switch status.Code(err) {
-	case codes.Unavailable, codes.DeadlineExceeded, codes.ResourceExhausted:
+	case codes.Unavailable, codes.DeadlineExceeded:
 		return true
 	default:
 		return false
