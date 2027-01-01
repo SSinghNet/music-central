@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, 2026-12-27. Covers also have a small copy since 2026-12-29, see ADR 15. Changed 2026-12-30: a photo that cannot be fetched is kept as a failure, see ADR 18. Changed 2026-12-31: a release whose last cover is deleted is listed as missing one.
+Accepted, 2026-12-27. Covers also have a small copy since 2026-12-29, see ADR 15. Changed 2026-12-30: a photo that cannot be fetched is kept as a failure, see ADR 18. Changed 2026-12-31: a release whose last cover is deleted is listed as missing one. Since 2026-12-31 each user has one image in the queue at a time, see ADR 20.
 
 ## Context
 
