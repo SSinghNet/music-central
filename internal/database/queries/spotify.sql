@@ -1,6 +1,9 @@
 -- name: SpotifyLink :one
 SELECT id, linked_at FROM spotify_links WHERE user_id = @user_id;
 
+-- name: SpotifyAccessToken :one
+SELECT access_token, access_token_expires_at FROM spotify_links WHERE user_id = @user_id;
+
 -- name: LockSpotifyLink :one
 SELECT access_token, access_token_expires_at, refresh_token FROM spotify_links WHERE user_id = @user_id FOR UPDATE;
 

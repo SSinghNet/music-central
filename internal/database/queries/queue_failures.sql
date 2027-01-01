@@ -44,7 +44,7 @@ LIMIT @row_limit OFFSET @row_offset;
 -- name: RetryMissingCovers :execrows
 UPDATE pending_items
 SET status = 'retrying', retry_count = 0, next_retry_at = now()
-WHERE kind = 'missing_cover' AND status = 'escalated' AND (@everything::boolean OR id = ANY(@ids::uuid[]));
+WHERE kind = 'missing_cover' AND status = 'escalated' AND ((@everything::boolean AND retry_count > 0) OR id = ANY(@ids::uuid[]));
 
 -- name: RequeueArtistDetails :exec
 UPDATE artists SET details_due_at = now() WHERE id = ANY(@ids::uuid[]);

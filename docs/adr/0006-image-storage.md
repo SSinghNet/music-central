@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, 2026-12-27. Covers also have a small copy since 2026-12-29, see ADR 15. Changed 2026-12-30: a photo that cannot be fetched is kept as a failure, see ADR 18.
+Accepted, 2026-12-27. Covers also have a small copy since 2026-12-29, see ADR 15. Changed 2026-12-30: a photo that cannot be fetched is kept as a failure, see ADR 18. Changed 2026-12-31: a release whose last cover is deleted is listed as missing one.
 
 ## Context
 
@@ -17,6 +17,7 @@ Covers, artist photos and profile pictures are served from `music-central`'s own
 - Images over 25 million pixels, 65,535 pixels on a side or 20 MB are refused. Scaling an image 1 pixel wide and 25 million high would take about 800 MB more. One image is converted at a time, for at most about 15 seconds, because a small file can be made to need a lot of memory and time.
 - Images are copied by their own loop, so slow downloads do not hold up Kafka.
 - A missing or unusable cover is retried 3 times, 5 minutes apart, and then escalated as `missing_cover`. Each of these tries asks `music-metadata` for the address again. An outage or a 429 does not count as a retry. The cover is tried again after 15 minutes, without a limit.
+- When an admin deletes the last cover of a release, it is listed as an escalated `missing_cover`, so the deleted cover is not fetched again on its own. Retrying all failed covers leaves it out, because its `retry_count` is 0, and only retrying that one fetches it again. If its first lookup is still to come, that goes on as before.
 - A 429 pauses only the kind of work that got it, so a limit on artist photos does not stop covers.
 - An upload stays until its address has expired, so sending the file twice leaves nothing behind.
 - The first cover of a release is shown. A cover copied later never replaces it. Only an admin changes which one is shown.

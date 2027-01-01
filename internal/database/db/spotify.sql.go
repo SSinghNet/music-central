@@ -65,6 +65,22 @@ func (q *Queries) PutSpotifyLink(ctx context.Context, arg PutSpotifyLinkParams) 
 	return err
 }
 
+const spotifyAccessToken = `-- name: SpotifyAccessToken :one
+SELECT access_token, access_token_expires_at FROM spotify_links WHERE user_id = $1
+`
+
+type SpotifyAccessTokenRow struct {
+	AccessToken          []byte
+	AccessTokenExpiresAt time.Time
+}
+
+func (q *Queries) SpotifyAccessToken(ctx context.Context, userID uuid.UUID) (SpotifyAccessTokenRow, error) {
+	row := q.db.QueryRow(ctx, spotifyAccessToken, userID)
+	var i SpotifyAccessTokenRow
+	err := row.Scan(&i.AccessToken, &i.AccessTokenExpiresAt)
+	return i, err
+}
+
 const spotifyLink = `-- name: SpotifyLink :one
 SELECT id, linked_at FROM spotify_links WHERE user_id = $1
 `

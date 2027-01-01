@@ -299,6 +299,41 @@ func TestASlowSpotifyLeavesConnectionsForOthers(t *testing.T) {
 	equal(t, "refreshes", fake.refreshes, 1)
 }
 
+func TestAValidSpotifyTokenDoesNotWaitForSlowRefreshes(t *testing.T) {
+	t.Parallel()
+	api, fake := startSpotify(t, nil)
+	fake.change(func() { fake.expiresIn = 30 })
+	slow := []string{api.Login("avery"), api.Login("blake"), api.Login("casey"), api.Login("admin")}
+	for _, token := range slow {
+		api.linkSpotify(token)
+	}
+	fake.change(func() { fake.expiresIn = 3600 })
+	_, valid := api.CreateUser("valid")
+	api.linkSpotify(valid)
+	hang := make(chan struct{})
+	fake.change(func() { fake.hang = hang })
+
+	var done sync.WaitGroup
+	for _, token := range slow {
+		done.Go(func() { api.Call("GET", "/v1/me/spotify/plays", token, nil) })
+	}
+	for deadline := time.Now().Add(5 * time.Second); api.Pool.Stat().AcquiredConns() < int32(len(slow)); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the slow refreshes did not start")
+		}
+	}
+	answer := make(chan int, 1)
+	go func() { answer <- api.Call("GET", "/v1/me/spotify/plays", valid, nil).Status }()
+	select {
+	case status := <-answer:
+		equal(t, "status with a valid token", status, 200)
+	case <-time.After(5 * time.Second):
+		t.Error("a valid token waited for the slow refreshes of others")
+	}
+	close(hang)
+	done.Wait()
+}
+
 func TestSpotifyFailures(t *testing.T) {
 	t.Parallel()
 	for _, test := range []struct {
