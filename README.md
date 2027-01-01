@@ -23,10 +23,14 @@ A signed-in user gets 10 tries at the current password in 15 minutes when changi
 `server reset-password <username>` sets a new password for an account, for example when the only admin lost theirs. It reads the password from standard input, needs only `DATABASE_URL`, signs the account out everywhere and lifts the block of its username. With Docker Compose, from the folder of `docker-compose.yml`:
 
 ```sh
-read -rs PASSWORD
+IFS= read -rs PASSWORD
 printf '%s' "$PASSWORD" | docker compose exec -T central /app reset-password admin
 unset PASSWORD
 ```
+
+Access tokens issued before the reset keep working for up to 15 minutes. If the server does not start, use `docker compose run --rm -T central reset-password admin` instead of `docker compose exec -T central /app reset-password admin`.
+
+An internal error, also one from a panic, answers with the message `internal error` and an ID, such as `internal error JQSRRKE4`. Search the log for the ID to find the method, the duration and the cause. Calls that are stopped after 30 seconds are logged too.
 
 | Variable | Purpose |
 | --- | --- |

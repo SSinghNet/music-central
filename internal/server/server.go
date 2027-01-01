@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"errors"
 	"log"
 	"math"
 	"net/http"
@@ -37,7 +36,6 @@ import (
 )
 
 const (
-	longestCall     = 30 * time.Second
 	readTimeout     = 30 * time.Second
 	writeTimeout    = readTimeout + longestCall + 4*time.Minute
 	idleTimeout     = 2 * time.Minute
@@ -67,7 +65,7 @@ func NewGRPC(deps Dependencies) (*grpc.Server, error) {
 		return nil, err
 	}
 	srv := grpc.NewServer(grpc.MaxRecvMsgSize(maxRequestBytes), grpc.ChainUnaryInterceptor(translateErrors, auth.Intercept(signer, db.New(pool))),
-		grpc.StreamInterceptor(auth.InterceptStream))
+		grpc.ChainStreamInterceptor(recoverStream, auth.InterceptStream))
 	pb.RegisterAccountServiceServer(srv, account.NewService(pool, signer, view, deps.Images, deps.InsecureCookies, deps.TrustedProxies))
 	pb.RegisterCatalogServiceServer(srv, catalog.NewService(db.New(pool), view))
 	pb.RegisterLibraryServiceServer(srv, library.NewService(pool, view))
@@ -190,25 +188,4 @@ func (h *healthServer) Check(ctx context.Context, _ *grpc_health_v1.HealthCheckR
 		return &grpc_health_v1.HealthCheckResponse{Status: grpc_health_v1.HealthCheckResponse_NOT_SERVING}, nil
 	}
 	return &grpc_health_v1.HealthCheckResponse{Status: grpc_health_v1.HealthCheckResponse_SERVING}, nil
-}
-
-func translateErrors(ctx context.Context, req any, info *grpc.UnaryServerInfo, next grpc.UnaryHandler) (any, error) {
-	ctx, cancel := context.WithTimeout(ctx, longestCall)
-	defer cancel()
-	resp, err := next(ctx, req)
-	if err == nil {
-		return resp, nil
-	}
-	if _, ok := status.FromError(err); ok {
-		return nil, err
-	}
-	switch {
-	case errors.Is(err, context.Canceled):
-		return nil, status.Error(codes.Canceled, "canceled")
-	case errors.Is(err, context.DeadlineExceeded):
-		return nil, status.Error(codes.DeadlineExceeded, "deadline exceeded")
-	default:
-		log.Printf("%s: %v", info.FullMethod, err)
-		return nil, status.Error(codes.Internal, "internal error")
-	}
 }

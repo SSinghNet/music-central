@@ -27,9 +27,10 @@ func resetPassword(ctx context.Context, args []string, input io.Reader) error {
 		return err
 	}
 	defer db.Close()
-	if err := account.ResetPassword(ctx, db, args[0], line.Text()); err != nil {
+	user, err := account.ResetPassword(ctx, db, args[0], line.Text())
+	if err != nil {
 		return errors.New(api.ErrorText(err))
 	}
-	log.Printf("reset the password of %s", args[0])
+	log.Printf("reset the password of %s, admin=%t disabled=%t", args[0], user.GetAdmin(), user.GetDisabled())
 	return nil
 }

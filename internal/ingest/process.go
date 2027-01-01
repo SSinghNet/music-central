@@ -29,7 +29,8 @@ var (
 	errClaimLost = errors.New("the item changed while it was being retried")
 )
 
-func (w *Worker) Consume(ctx context.Context, topic string, key, value []byte) error {
+func (w *Worker) Consume(ctx context.Context, topic string, key, value []byte) (err error) {
+	defer api.RecoverTo(&err)
 	if topic == TopicScrapeJobs {
 		return w.recordScrapeJob(ctx, string(key), value)
 	}
@@ -43,7 +44,7 @@ func (w *Worker) Consume(ctx context.Context, topic string, key, value []byte) e
 	}
 	save, err := w.resolve(ctx, m)
 	if err == nil {
-		err = database.InTransaction(ctx, w.pool, func(q *db.Queries) error {
+		err = w.inOwnTransaction(ctx, func(q *db.Queries) error {
 			releaseID, err := save(ctx, q)
 			if err != nil {
 				return err
@@ -80,7 +81,7 @@ func (w *Worker) RetryOne(ctx context.Context) (bool, error) {
 	}
 	save, err := w.resolve(ctx, m)
 	if err == nil {
-		err = database.InTransaction(ctx, w.pool, func(q *db.Queries) error {
+		err = w.inOwnTransaction(ctx, func(q *db.Queries) error {
 			releaseID, err := save(ctx, q)
 			if err != nil {
 				return err
@@ -114,6 +115,11 @@ func (w *Worker) RetryOne(ctx context.Context) (bool, error) {
 	return true, w.failRetry(ctx, item, err, false)
 }
 
+func (w *Worker) inOwnTransaction(ctx context.Context, work func(*db.Queries) error) (err error) {
+	defer api.RecoverTo(&err)
+	return database.InTransaction(ctx, w.pool, work)
+}
+
 func (w *Worker) postpone(ctx context.Context, item db.ClaimPendingItemRow, cause error) error {
 	return database.InTransaction(ctx, w.pool, func(q *db.Queries) error {
 		postponed, err := q.PostponeClaimedItem(ctx, db.PostponeClaimedItemParams{
@@ -143,7 +149,7 @@ func (w *Worker) failRetry(ctx context.Context, item db.ClaimPendingItemRow, cau
 			return err
 		}
 		if status == "escalated" {
-			log.Printf("ingest: escalated %s %q: %v", item.Topic, item.MessageKey, cause)
+			log.Printf("ingest: escalated %s %q: %v%s", item.Topic, item.MessageKey, cause, api.Stack(cause))
 		}
 		return recordAttempt(ctx, q, item.ID, cause)
 	})
@@ -156,7 +162,8 @@ func (w *Worker) seen(ctx context.Context, m *message) (bool, error) {
 	return w.queries.MentionSeen(ctx, db.MentionSeenParams{Topic: m.topic, MessageKey: m.key})
 }
 
-func (w *Worker) resolve(ctx context.Context, m *message) (resolve.Save, error) {
+func (w *Worker) resolve(ctx context.Context, m *message) (save resolve.Save, err error) {
+	defer api.RecoverTo(&err)
 	if m.album != nil && m.album.Score != nil {
 		if _, err := w.completer.reviewer(ctx, w.queries); err != nil {
 			return nil, err
@@ -182,7 +189,7 @@ func (w *Worker) resolve(ctx context.Context, m *message) (resolve.Save, error) 
 }
 
 func (w *Worker) park(ctx context.Context, m *message, cause error) error {
-	log.Printf("ingest: %s %q is pending: %v", m.topic, m.key, cause)
+	log.Printf("ingest: %s %q is pending: %v%s", m.topic, m.key, cause, api.Stack(cause))
 	id := uuid.Must(uuid.NewV7())
 	err := database.InTransaction(ctx, w.pool, func(q *db.Queries) error {
 		created, err := q.ParkRetrying(ctx, db.ParkRetryingParams{
@@ -200,7 +207,7 @@ func (w *Worker) park(ctx context.Context, m *message, cause error) error {
 }
 
 func (w *Worker) parkMalformed(ctx context.Context, topic, key string, value []byte, cause error) error {
-	log.Printf("ingest: %s %q is malformed: %v", topic, key, cause)
+	log.Printf("ingest: %s %q is malformed: %v%s", topic, key, cause, api.Stack(cause))
 	id := uuid.Must(uuid.NewV7())
 	var err error
 	for _, payload := range storablePayloads(value) {

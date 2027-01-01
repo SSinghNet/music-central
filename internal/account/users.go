@@ -3,6 +3,7 @@ package account
 import (
 	"cmp"
 	"context"
+	"unicode/utf8"
 
 	pb "github.com/SSinghNet/music-contracts/gen/go/music/central/v1"
 	"github.com/google/uuid"
@@ -124,16 +125,24 @@ func UpdateUser(ctx context.Context, pool *database.Pool, id uuid.UUID, change U
 	return err
 }
 
-func ResetPassword(ctx context.Context, pool *database.Pool, rawUsername, password string) error {
+func ResetPassword(ctx context.Context, pool *database.Pool, rawUsername, password string) (*pb.User, error) {
+	if !utf8.ValidString(password) {
+		return nil, api.Invalid("password", "must be valid UTF-8")
+	}
 	username, err := checkUsername(rawUsername)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	id, err := db.New(pool).UserIDByUsername(ctx, username)
+	q := db.New(pool)
+	id, err := q.UserIDByUsername(ctx, username)
 	if err != nil {
-		return api.OrNotFound(err, "user")
+		return nil, api.OrNotFound(err, "user")
 	}
-	return UpdateUser(ctx, pool, id, UserChange{Password: &password})
+	user, err := User(ctx, q, store.View{}, id)
+	if err != nil {
+		return nil, err
+	}
+	return user, UpdateUser(ctx, pool, id, UserChange{Password: &password})
 }
 
 func Users(ctx context.Context, q *db.Queries, view store.View, search string, page api.Page) ([]*pb.User, api.Listing[db.ListUsersRow], error) {

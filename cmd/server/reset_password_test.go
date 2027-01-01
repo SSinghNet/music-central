@@ -53,6 +53,7 @@ func TestResetPasswordReadsOnlyStandardInput(t *testing.T) {
 		{nil, "piped password", "usage", "the first password"},
 		{[]string{"admin", "password as argument"}, "piped password", "usage", "the first password"},
 		{[]string{"admin"}, "", "password must have at least 10 characters", "the first password"},
+		{[]string{"admin"}, "caf\xe9 password", "password must be valid UTF-8", "the first password"},
 		{[]string{"nobody"}, "piped password", "user not found", "the first password"},
 		{[]string{"admin"}, "piped password", "", "piped password"},
 		{[]string{"admin"}, " typed password \r\n", "", " typed password "},
@@ -63,6 +64,41 @@ func TestResetPasswordReadsOnlyStandardInput(t *testing.T) {
 		}
 		if got := password(); got != test.passwordAfter {
 			t.Errorf("%q with %q: password = %q, want %q", test.args, test.input, got, test.passwordAfter)
+		}
+	}
+}
+
+func TestResetPasswordTellsWhichKindOfAccountItWas(t *testing.T) {
+	pool := databasetest.Open(t, "")
+	t.Setenv("DATABASE_URL", pool.Config().ConnString())
+	if err := database.Migrate(t.Context(), pool); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := account.EnsureAdmin(t.Context(), pool, "admin", "the first password"); err != nil {
+		t.Fatal(err)
+	}
+	disabled := true
+	for _, username := range []string{"casey", "robin"} {
+		id, err := account.CreateUser(t.Context(), db.New(pool), account.NewUser{Username: username, Password: "the first password"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if username == "robin" {
+			if err := account.UpdateUser(t.Context(), pool, id, account.UserChange{Disabled: &disabled}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	var output bytes.Buffer
+	log.SetOutput(&output)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	for username, want := range map[string]string{"admin": "admin=true disabled=false", "casey": "admin=false disabled=false", "robin": "admin=false disabled=true"} {
+		output.Reset()
+		if err := resetPassword(t.Context(), []string{username}, strings.NewReader("piped password")); err != nil {
+			t.Fatal(err)
+		}
+		if got := output.String(); !strings.Contains(got, "reset the password of "+username+", "+want) || strings.Contains(got, "piped") {
+			t.Errorf("log = %q, want %q", got, want)
 		}
 	}
 }

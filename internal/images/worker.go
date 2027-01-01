@@ -58,9 +58,9 @@ func (w *Worker) Run(ctx context.Context) {
 			if time.Now().Before(pausedUntil[step.name]) {
 				continue
 			}
-			worked, err := step.work(ctx)
+			worked, err := recoverStep(ctx, step.work)
 			if err != nil && ctx.Err() == nil {
-				log.Printf("images: %s: %v", step.name, err)
+				log.Printf("images: %s: %v%s", step.name, err, api.Stack(err))
 			}
 			busy = busy || (worked && err == nil)
 			var temporary *TemporaryError
@@ -72,6 +72,11 @@ func (w *Worker) Run(ctx context.Context) {
 			wait(ctx, w.timing.Idle)
 		}
 	}
+}
+
+func recoverStep(ctx context.Context, work func(context.Context) (bool, error)) (worked bool, err error) {
+	defer api.RecoverTo(&err)
+	return work(ctx)
 }
 
 func (w *Worker) FetchOneCover(ctx context.Context) (bool, error) {

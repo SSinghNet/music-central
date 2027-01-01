@@ -157,12 +157,12 @@ func TestResettingAPasswordOnTheServer(t *testing.T) {
 	api.failLogins("admin", allowedAttempts)
 	const next = "a password from the server"
 	for username, password := range map[string]string{"admin": "too short", "nobody": next} {
-		if err := account.ResetPassword(t.Context(), api.Pool, username, password); err == nil {
+		if _, err := account.ResetPassword(t.Context(), api.Pool, username, password); err == nil {
 			t.Errorf("%s got the password %q", username, password)
 		}
 	}
 	equal(t, "login while blocked", api.tryLogin("admin", Password).Status, 429)
-	if err := account.ResetPassword(t.Context(), api.Pool, " Admin ", next); err != nil {
+	if _, err := account.ResetPassword(t.Context(), api.Pool, " Admin ", next); err != nil {
 		t.Fatal(err)
 	}
 	equal(t, "old password", api.tryLogin("admin", Password).Status, 401)

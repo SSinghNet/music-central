@@ -11,6 +11,7 @@ import (
 	metadatav1 "github.com/SSinghNet/music-contracts/gen/go/music/metadata/v1"
 	"github.com/twmb/franz-go/pkg/kgo"
 
+	"github.com/SSinghNet/music-central/internal/api"
 	"github.com/SSinghNet/music-central/internal/database"
 	"github.com/SSinghNet/music-central/internal/database/db"
 	"github.com/SSinghNet/music-central/internal/resolve"
@@ -125,7 +126,7 @@ func (w *Worker) consumeOne(ctx context.Context, client *kgo.Client, wait time.D
 		if ctx.Err() != nil {
 			return false
 		}
-		log.Printf("ingest: %s/%d at %d, trying again: %v", record.Topic, record.Partition, record.Offset, err)
+		log.Printf("ingest: %s/%d at %d, trying again: %v%s", record.Topic, record.Partition, record.Offset, err, api.Stack(err))
 		pause(ctx, w.timing.Idle)
 	}
 	commitCtx, cancelCommit := context.WithTimeout(context.WithoutCancel(ctx), commitTimeout)
@@ -140,11 +141,16 @@ func (w *Worker) step(ctx context.Context, name string, work func(context.Contex
 	if ctx.Err() != nil {
 		return false
 	}
-	worked, err := work(ctx)
+	worked, err := recoverStep(ctx, work)
 	if err != nil && ctx.Err() == nil {
-		log.Printf("ingest: %s: %v", name, err)
+		log.Printf("ingest: %s: %v%s", name, err, api.Stack(err))
 	}
 	return worked && err == nil
+}
+
+func recoverStep(ctx context.Context, work func(context.Context) (bool, error)) (worked bool, err error) {
+	defer api.RecoverTo(&err)
+	return work(ctx)
 }
 
 func leave(clients []*kgo.Client) {

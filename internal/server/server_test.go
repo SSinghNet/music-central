@@ -1,10 +1,18 @@
 package server
 
 import (
+	"context"
 	"maps"
+	"net"
 	"net/http"
 	"slices"
 	"testing"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+	"google.golang.org/grpc/test/bufconn"
+	"google.golang.org/protobuf/types/known/emptypb"
 
 	"github.com/SSinghNet/music-central/internal/auth"
 )
@@ -48,5 +56,33 @@ func TestEveryRegisteredMethodHasAnAccessRule(t *testing.T) {
 	}
 	if len(rules) > 0 {
 		t.Errorf("rules for methods that are not registered: %q", slices.Sorted(maps.Keys(rules)))
+	}
+}
+
+func TestStreamsWithoutAnAccessRuleAreRefusedByTheServer(t *testing.T) {
+	signer, err := auth.NewSigner("a-secret-that-is-only-used-by-tests")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv, err := NewGRPC(Dependencies{Signer: signer})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stream := grpc.StreamDesc{StreamName: "Watch", ServerStreams: true, Handler: func(any, grpc.ServerStream) error { return nil }}
+	srv.RegisterService(&grpc.ServiceDesc{ServiceName: "test.Unlisted", Streams: []grpc.StreamDesc{stream}}, nil)
+	listener := bufconn.Listen(1 << 10)
+	go srv.Serve(listener)
+	t.Cleanup(srv.Stop)
+	conn, err := Connect("passthrough:///test", grpc.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) { return listener.DialContext(ctx) }))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	call, err := conn.NewStream(t.Context(), &stream, "/test.Unlisted/Watch")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := call.RecvMsg(&emptypb.Empty{}); status.Code(err) != codes.PermissionDenied {
+		t.Errorf("answer = %v", err)
 	}
 }
