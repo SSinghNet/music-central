@@ -58,7 +58,7 @@ func PublicError(err error) error {
 	if err == nil {
 		return nil
 	}
-	if IsOutage(err) {
+	if IsOutage(err) || status.Code(err) == codes.ResourceExhausted {
 		return status.Error(codes.Unavailable, "music-metadata is not available, try again later")
 	}
 	switch status.Code(err) {
