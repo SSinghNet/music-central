@@ -164,6 +164,48 @@ func TestAdminRematchKeepsListenedOnce(t *testing.T) {
 	}
 }
 
+func TestAdminRematchTakesHeardReleasesOffToListen(t *testing.T) {
+	a := startAdmin(t, nil)
+	wrong := a.Release("dummy")
+	right := a.do(200, "POST", "releases", adminGroup(adminNewGroup)).Text("release.id")
+	put := func(token, release, what string) {
+		t.Helper()
+		var body any
+		if what == "review" {
+			body = object{"score": 50}
+		}
+		a.Expect(200, "PUT", "/v1/releases/"+release+"/"+what, token, body)
+	}
+	want := map[string]int{}
+	user := func(name string, left int) string {
+		_, token := a.CreateUser(name)
+		want[token] = left
+		return token
+	}
+	for i, what := range []string{"review", "listened"} {
+		saver := user(fmt.Sprint("saved-right", i), 0)
+		put(saver, right, "to-listen")
+		put(saver, wrong, what)
+		saver = user(fmt.Sprint("saved-wrong", i), 0)
+		put(saver, wrong, "to-listen")
+		put(saver, right, what)
+		again := user(fmt.Sprint("hear-again", i), 1)
+		put(again, wrong, what)
+		put(again, right, "to-listen")
+	}
+	put(user("only-saved", 1), wrong, "to-listen")
+	reviewedAgain := user("reviewed-again", 0)
+	put(reviewedAgain, wrong, "review")
+	put(reviewedAgain, right, "to-listen")
+	put(reviewedAgain, wrong, "review")
+
+	a.do(200, "POST", "releases/"+wrong+"/rematch", adminGroup(adminNewGroup))
+	for token, left := range want {
+		name := a.Expect(200, "GET", "/v1/me", token, nil).Text("profile.username")
+		equal(t, "to listen of "+name, a.Expect(200, "GET", "/v1/me/to-listen", token, nil).Get("total_size"), left)
+	}
+}
+
 func TestAdminRematchRefusesToLoseData(t *testing.T) {
 	a := startAdmin(t, nil)
 	collectors, disk2 := a.Release("ok-computer-collectors-edition"), a.Release("in-rainbows-disk-2")

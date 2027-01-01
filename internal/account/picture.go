@@ -42,7 +42,7 @@ func (s *Service) CreateUpload(ctx context.Context, req *pb.CreateUploadRequest)
 		return nil, err
 	}
 	return &pb.CreateUploadResponse{
-		UploadId: upload.ID.String(), UploadUrl: upload.URL, Headers: map[string]string{"Content-Type": req.GetContentType()},
+		UploadId: upload.ID.String(), UploadUrl: upload.URL, Headers: upload.Headers,
 		ExpiresAt: timestamppb.New(upload.ExpiresAt),
 	}, nil
 }
