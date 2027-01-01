@@ -152,6 +152,9 @@ func TestAdminRematchKeepsListenedOnce(t *testing.T) {
 	_, markedBoth := a.CreateUser("marked-both")
 	mark(markedBoth, wrong)
 	want[markedBoth] = listened{mark(markedBoth, right), false}
+	_, markedWrongLast := a.CreateUser("marked-wrong-last")
+	mark(markedWrongLast, right)
+	want[markedWrongLast] = listened{mark(markedWrongLast, wrong), false}
 
 	a.do(200, "POST", "releases/"+wrong+"/rematch", adminGroup(adminNewGroup))
 	for token, want := range want {
@@ -193,6 +196,16 @@ func TestAdminRematchTakesHeardReleasesOffToListen(t *testing.T) {
 		put(again, wrong, what)
 		put(again, right, "to-listen")
 	}
+	for i, what := range []string{"review", "listened"} {
+		both := user(fmt.Sprint("saved-both", i), 1)
+		put(both, right, "to-listen")
+		put(both, wrong, what)
+		put(both, wrong, "to-listen")
+	}
+	heardBoth := user("heard-both", 0)
+	put(heardBoth, right, "listened")
+	put(heardBoth, right, "to-listen")
+	put(heardBoth, wrong, "listened")
 	put(user("only-saved", 1), wrong, "to-listen")
 	reviewedAgain := user("reviewed-again", 0)
 	put(reviewedAgain, wrong, "review")
