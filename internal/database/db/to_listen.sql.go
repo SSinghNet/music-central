@@ -17,7 +17,7 @@ INSERT INTO to_listen (user_id, release_id, saved_at)
 SELECT to_listen.user_id, $1, to_listen.saved_at
 FROM to_listen
 WHERE to_listen.release_id = $2
-ON CONFLICT DO NOTHING
+ON CONFLICT (user_id, release_id) DO UPDATE SET saved_at = greatest(to_listen.saved_at, excluded.saved_at)
 `
 
 type CopyToListenParams struct {

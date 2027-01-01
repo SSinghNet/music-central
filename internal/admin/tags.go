@@ -27,7 +27,7 @@ func (s *Service) AddReleaseTag(ctx context.Context, req *pb.AddReleaseTagReques
 	}
 	var tag *pb.Tag
 	err = database.InTransaction(ctx, s.pool, func(q *db.Queries) error {
-		tagID, err := q.UpsertTag(ctx, db.UpsertTagParams{ID: uuid.Must(uuid.NewV7()), Name: name})
+		tagID, err := store.TagByHand(ctx, q, name)
 		if err != nil {
 			return err
 		}
@@ -72,11 +72,23 @@ func (s *Service) UpdateTag(ctx context.Context, req *pb.UpdateTagRequest) (*pb.
 		if err != nil {
 			return nil, err
 		}
-		renamed, err := s.queries.RenameTag(ctx, db.RenameTagParams{ID: id, Name: name})
+		err = database.InTransaction(ctx, s.pool, func(q *db.Queries) error {
+			if err := q.LockOldTagNames(ctx); err != nil {
+				return err
+			}
+			if err := q.PutOldTagName(ctx, db.PutOldTagNameParams{ID: id, LeadsTo: &id}); err != nil {
+				return err
+			}
+			renamed, err := q.RenameTag(ctx, db.RenameTagParams{ID: id, Name: name})
+			if err := api.MustExist(renamed > 0, err, "tag"); err != nil {
+				return err
+			}
+			return q.DeleteOldTagName(ctx, name)
+		})
 		if api.IsUniqueViolation(err) {
 			return nil, status.Error(codes.AlreadyExists, "a tag with this name already exists, merge them instead")
 		}
-		if err := api.MustExist(renamed > 0, err, "tag"); err != nil {
+		if err != nil {
 			return nil, err
 		}
 	}
@@ -92,8 +104,17 @@ func (s *Service) DeleteTag(ctx context.Context, req *pb.DeleteTagRequest) (*pb.
 	if err != nil {
 		return nil, err
 	}
-	deleted, err := s.queries.DeleteTag(ctx, id)
-	if err := api.MustExist(deleted > 0, err, "tag"); err != nil {
+	err = database.InTransaction(ctx, s.pool, func(q *db.Queries) error {
+		if err := q.LockOldTagNames(ctx); err != nil {
+			return err
+		}
+		if err := q.PutOldTagName(ctx, db.PutOldTagNameParams{ID: id}); err != nil {
+			return err
+		}
+		deleted, err := q.DeleteTag(ctx, id)
+		return api.MustExist(deleted > 0, err, "tag")
+	})
+	if err != nil {
 		return nil, err
 	}
 	return &pb.DeleteTagResponse{}, nil
@@ -113,11 +134,20 @@ func (s *Service) MergeTag(ctx context.Context, req *pb.MergeTagRequest) (*pb.Me
 	}
 	var tag *pb.Tag
 	err = database.InTransaction(ctx, s.pool, func(q *db.Queries) error {
+		if err := q.LockOldTagNames(ctx); err != nil {
+			return err
+		}
 		locked, err := q.LockTags(ctx, []uuid.UUID{from, to})
 		if err := api.MustExist(len(locked) == 2, err, "tag"); err != nil {
 			return err
 		}
 		if err := q.CopyTagReleases(ctx, db.CopyTagReleasesParams{FromTagID: from, ToTagID: to}); err != nil {
+			return err
+		}
+		if err := q.MoveOldTagNames(ctx, db.MoveOldTagNamesParams{FromTagID: from, ToTagID: to}); err != nil {
+			return err
+		}
+		if err := q.PutOldTagName(ctx, db.PutOldTagNameParams{ID: from, LeadsTo: &to}); err != nil {
 			return err
 		}
 		if _, err := q.DeleteTag(ctx, from); err != nil {

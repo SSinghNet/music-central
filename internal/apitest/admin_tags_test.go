@@ -3,9 +3,15 @@ package apitest
 import (
 	"errors"
 	"maps"
+	"slices"
+	"sync"
 	"testing"
 
 	centralv1 "github.com/SSinghNet/music-contracts/gen/go/music/central/v1"
+	metadatav1 "github.com/SSinghNet/music-contracts/gen/go/music/metadata/v1"
+	"github.com/google/uuid"
+
+	"github.com/SSinghNet/music-central/internal/ingest"
 )
 
 func (a *adminAPI) tagID(name string) string {
@@ -99,6 +105,119 @@ func TestAdminOppositeMergesKeepOneTag(t *testing.T) {
 	}
 	if (a.tagID("jazz") == "") == (a.tagID("dubstep") == "") {
 		t.Error("expected exactly one tag to remain")
+	}
+}
+
+func (a *adminAPI) albumWithGenres(genres ...string) string {
+	a.t.Helper()
+	release := &metadatav1.Release{Id: uuid.NewString(), Title: "Tagged", PrimaryType: metadatav1.ReleaseType_RELEASE_TYPE_ALBUM}
+	for _, genre := range genres {
+		release.Genres = append(release.Genres, &metadatav1.Genre{Name: genre})
+	}
+	a.metadata.mu.Lock()
+	a.metadata.releases[adminReleaseKey(release.Id, "")] = release
+	a.metadata.mu.Unlock()
+	return a.do(200, "POST", "releases", adminGroup(release.Id)).Text("release.id")
+}
+
+func (a *adminAPI) tagNames(release string) []string {
+	a.t.Helper()
+	return slices.Sorted(maps.Keys(adminTags(a.release(release))))
+}
+
+func TestLaterAlbumsGetRenamedMergedAndDeletedTagsAsTheAdminLeftThem(t *testing.T) {
+	a := startAdmin(t, nil)
+	genres := []string{"old name", "merged away", "unwanted", "kept"}
+	first := a.albumWithGenres(genres...)
+	renamed := a.tagID("old name")
+	for _, name := range []string{"second name", "New Name"} {
+		a.do(200, "PATCH", "tags/"+renamed, object{"name": name})
+	}
+	a.do(200, "POST", "tags/"+a.tagID("merged away")+"/merge", object{"into_tag_id": renamed})
+	a.do(200, "DELETE", "tags/"+a.tagID("unwanted"), nil)
+	want := []string{"New Name", "kept"}
+
+	second := a.albumWithGenres("Old Name", "second name", "MERGED AWAY", "Unwanted", "kept")
+	for _, release := range []string{first, second} {
+		equal(t, "tags", a.tagNames(release), want)
+		equal(t, "differences", len(a.diff(release)), 0)
+		a.do(200, "POST", "releases/"+release+"/metadata-diff/apply", object{"fields": []string{"tags"}})
+		equal(t, "tags after applying the comparison", a.tagNames(release), want)
+	}
+	for _, name := range []string{"old name", "Old Name", "second name", "merged away", "MERGED AWAY", "unwanted", "Unwanted"} {
+		equal(t, "tag "+name, a.tagID(name), "")
+	}
+
+	a.do(200, "DELETE", "releases/"+first+"/tags/"+renamed, nil)
+	equal(t, "difference of a removed tag", a.diff(first)["tags"], [2]any{[]any{"kept"}, []any{"New Name", "kept"}})
+	a.do(200, "DELETE", "tags/"+renamed, nil)
+	equal(t, "tags after deleting the target", a.tagNames(a.albumWithGenres(genres...)), []string{"kept"})
+}
+
+func TestAnAdminBringsADeletedTagBackByHand(t *testing.T) {
+	a := startAdmin(t, nil)
+	first := a.albumWithGenres("one", "two")
+	a.do(200, "DELETE", "tags/"+a.tagID("one"), nil)
+	a.do(200, "DELETE", "tags/"+a.tagID("two"), nil)
+	equal(t, "tags while deleted", len(a.tagNames(a.albumWithGenres("one", "two"))), 0)
+
+	a.do(200, "POST", "releases/"+first+"/tags", object{"name": "ONE"})
+	equal(t, "tags after adding one", a.tagNames(a.albumWithGenres("one", "two")), []string{"ONE"})
+	a.do(200, "PATCH", "tags/"+a.tagID("ONE"), object{"name": "two"})
+	equal(t, "tags after naming another tag like it", a.tagNames(a.albumWithGenres("one", "two")), []string{"two"})
+}
+
+func TestAnOldNameOfATagFindsItUntilAnotherTagHasTheName(t *testing.T) {
+	a := startAdmin(t, nil)
+	release := a.albumWithGenres("first", "other")
+	first := a.tagID("first")
+	a.do(200, "PATCH", "tags/"+first, object{"name": "better"})
+	equal(t, "typed old name", a.do(200, "POST", "releases/"+release+"/tags", object{"name": "First"}).Text("tag.id"), first)
+	a.do(200, "PATCH", "tags/"+a.tagID("other"), object{"name": "first"})
+	equal(t, "tags after the name was taken", a.tagNames(a.albumWithGenres("first")), []string{"first"})
+	a.do(200, "PATCH", "tags/"+a.tagID("first"), object{"name": "other"})
+	a.do(200, "PATCH", "tags/"+first, object{"name": "first"})
+	equal(t, "tags after renaming back", a.tagNames(a.albumWithGenres("first", "better", "other")), []string{"first", "other"})
+}
+
+func TestTagsOfOldAlbumsFollowTheAdminsChanges(t *testing.T) {
+	a := startAdmin(t, nil)
+	release := a.albumWithGenres("renamed", "deleted")
+	a.do(200, "PATCH", "tags/"+a.tagID("renamed"), object{"name": "better"})
+	a.do(200, "DELETE", "tags/"+a.tagID("deleted"), nil)
+	a.metadata.match = &metadatav1.ReleaseMatch{Release: &metadatav1.ReleaseSummary{Id: adminNewGroup}}
+	worker := ingest.NewWorker(a.Pool, a.metadata, ingest.Completer{LegacyReviewer: "avery"}, ingest.DefaultTiming)
+	message := `{"legacy_id": 901, "name": "New Album", "artists": ["New Artist"], "release_date": "2020-01-02", "score": 70, "review": "",
+		"tags": ["Renamed", "deleted", "own"], "created_at": "2024-01-02T03:04:05Z", "updated_at": "2024-02-03T04:05:06Z"}`
+	if err := worker.Consume(t.Context(), ingest.TopicLegacyAlbums, []byte("901"), []byte(message)); err != nil {
+		t.Fatal(err)
+	}
+	imported := a.do(200, "POST", "releases", adminGroup(adminNewGroup)).Text("release.id")
+	equal(t, "tags", a.tagNames(imported), []string{"better", "new genre", "own"})
+	equal(t, "tags of the first album", a.tagNames(release), []string{"better"})
+}
+
+func TestTagChangesWinOverAlbumsSavedAtTheSameTime(t *testing.T) {
+	a := startAdmin(t, nil)
+	for range 5 {
+		a.albumWithGenres("contested")
+		var ready, done sync.WaitGroup
+		start := make(chan struct{})
+		tag := a.tagID("contested")
+		for range 4 {
+			ready.Add(1)
+			done.Go(func() {
+				ready.Done()
+				<-start
+				a.albumWithGenres("contested")
+			})
+		}
+		ready.Wait()
+		close(start)
+		a.do(200, "DELETE", "tags/"+tag, nil)
+		done.Wait()
+		equal(t, "deleted tag", a.tagID("contested"), "")
+		a.do(200, "POST", "releases/"+a.Release("blue")+"/tags", object{"name": "contested"})
 	}
 }
 

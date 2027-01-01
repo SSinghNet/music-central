@@ -12,6 +12,7 @@ import (
 
 	"github.com/SSinghNet/music-central/internal/api"
 	"github.com/SSinghNet/music-central/internal/database/db"
+	"github.com/SSinghNet/music-central/internal/store"
 )
 
 type Completer struct {
@@ -106,11 +107,14 @@ func addTags(ctx context.Context, q *db.Queries, releaseID uuid.UUID, names []st
 		if name = strings.TrimSpace(name); name == "" {
 			continue
 		}
-		tagID, err := q.UpsertTag(ctx, db.UpsertTagParams{ID: uuid.Must(uuid.NewV7()), Name: name})
+		tagID, err := store.ImportedTag(ctx, q, name)
 		if err != nil {
 			return err
 		}
-		if err := q.PutManualReleaseTag(ctx, db.PutManualReleaseTagParams{ReleaseID: releaseID, TagID: tagID}); err != nil {
+		if tagID == nil {
+			continue
+		}
+		if err := q.PutManualReleaseTag(ctx, db.PutManualReleaseTagParams{ReleaseID: releaseID, TagID: *tagID}); err != nil {
 			return err
 		}
 	}
