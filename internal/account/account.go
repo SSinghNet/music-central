@@ -67,7 +67,7 @@ func (s *Service) Login(ctx context.Context, req *pb.LoginRequest) (*pb.LoginRes
 	if len(req.GetPassword()) > longestPassword*4 || !usernames.MatchString(username) {
 		return nil, errLogin
 	}
-	address := clientAddress(ctx, s.trustedProxies)
+	address := api.ClientAddress(ctx, s.trustedProxies)
 	if err := s.countLoginAddressAttempt(ctx, address); err != nil {
 		return nil, err
 	}
