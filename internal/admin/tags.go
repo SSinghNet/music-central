@@ -26,7 +26,7 @@ func (s *Service) AddReleaseTag(ctx context.Context, req *pb.AddReleaseTagReques
 		return nil, err
 	}
 	var tag *pb.Tag
-	err = database.InTransaction(ctx, s.pool, func(q *db.Queries) error {
+	err = s.changeRelease(ctx, releaseID, func(q *db.Queries, _ db.LockReleasesRow) error {
 		tagID, err := store.TagByHand(ctx, q, name)
 		if err != nil {
 			return err
@@ -37,9 +37,6 @@ func (s *Service) AddReleaseTag(ctx context.Context, req *pb.AddReleaseTagReques
 		tag, err = tagMessage(ctx, q, tagID)
 		return err
 	})
-	if api.IsForeignKeyViolation(err) {
-		return nil, api.NotFound("release")
-	}
 	if err != nil {
 		return nil, err
 	}
