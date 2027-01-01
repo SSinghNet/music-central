@@ -100,7 +100,7 @@ func (s *Storage) get(ctx context.Context, key string) ([]byte, error) {
 		return nil, err
 	}
 	defer object.Body.Close()
-	return readLimited(object.Body)
+	return readLimited(object.Body, aws.ToInt64(object.ContentLength))
 }
 
 func (s *Storage) delete(ctx context.Context, key string) error {
@@ -155,10 +155,12 @@ func hasCode(err error, codes ...string) bool {
 	return false
 }
 
-func readLimited(body io.Reader) ([]byte, error) {
-	data, err := io.ReadAll(io.LimitReader(body, MaxBytes+1))
-	if err == nil && len(data) > MaxBytes {
+func readLimited(body io.Reader, expected int64) ([]byte, error) {
+	var data bytes.Buffer
+	data.Grow(int(min(max(expected, 0), MaxBytes)) + bytes.MinRead)
+	_, err := data.ReadFrom(io.LimitReader(body, MaxBytes+1))
+	if err == nil && data.Len() > MaxBytes {
 		return nil, ErrTooLarge
 	}
-	return data, err
+	return data.Bytes(), err
 }

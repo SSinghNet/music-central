@@ -145,7 +145,7 @@ func TestConvertStopsWhenItsCallerDoes(t *testing.T) {
 	defer func() { <-converting }()
 	waiting, stop := context.WithTimeout(t.Context(), 50*time.Millisecond)
 	defer stop()
-	if _, err := convert(waiting, nil, false); !errors.Is(err, context.DeadlineExceeded) {
+	if _, err := whenFree(waiting, func() (pictures, error) { return pictures{}, nil }); !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("waiting for a turn = %v", err)
 	}
 }
