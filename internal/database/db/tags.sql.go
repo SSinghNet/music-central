@@ -11,6 +11,15 @@ import (
 	"github.com/google/uuid"
 )
 
+const deleteOldTagName = `-- name: DeleteOldTagName :exec
+DELETE FROM old_tag_names WHERE name = lower($1)
+`
+
+func (q *Queries) DeleteOldTagName(ctx context.Context, name string) error {
+	_, err := q.db.Exec(ctx, deleteOldTagName, name)
+	return err
+}
+
 const insertReleaseTag = `-- name: InsertReleaseTag :exec
 INSERT INTO release_tags (release_id, tag_id, source)
 VALUES ($1, $2, $3)
@@ -25,6 +34,15 @@ type InsertReleaseTagParams struct {
 
 func (q *Queries) InsertReleaseTag(ctx context.Context, arg InsertReleaseTagParams) error {
 	_, err := q.db.Exec(ctx, insertReleaseTag, arg.ReleaseID, arg.TagID, arg.Source)
+	return err
+}
+
+const keepOldTagNames = `-- name: KeepOldTagNames :exec
+LOCK TABLE old_tag_names IN ROW SHARE MODE
+`
+
+func (q *Queries) KeepOldTagNames(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, keepOldTagNames)
 	return err
 }
 
@@ -68,6 +86,57 @@ func (q *Queries) ListTagIDs(ctx context.Context, arg ListTagIDsParams) ([]ListT
 	return items, nil
 }
 
+const lockOldTagNames = `-- name: LockOldTagNames :exec
+LOCK TABLE old_tag_names IN EXCLUSIVE MODE
+`
+
+func (q *Queries) LockOldTagNames(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockOldTagNames)
+	return err
+}
+
+const moveOldTagNames = `-- name: MoveOldTagNames :exec
+UPDATE old_tag_names SET tag_id = $1::uuid WHERE tag_id = $2::uuid
+`
+
+type MoveOldTagNamesParams struct {
+	ToTagID   uuid.UUID
+	FromTagID uuid.UUID
+}
+
+func (q *Queries) MoveOldTagNames(ctx context.Context, arg MoveOldTagNamesParams) error {
+	_, err := q.db.Exec(ctx, moveOldTagNames, arg.ToTagID, arg.FromTagID)
+	return err
+}
+
+const namesAfterTagChanges = `-- name: NamesAfterTagChanges :many
+SELECT coalesce(tags.name, wanted.name)::text AS name
+FROM unnest($1::text[]) AS wanted (name)
+LEFT JOIN old_tag_names ON old_tag_names.name = lower(wanted.name)
+LEFT JOIN tags ON tags.id = old_tag_names.tag_id
+WHERE old_tag_names.name IS NULL OR old_tag_names.tag_id IS NOT NULL
+`
+
+func (q *Queries) NamesAfterTagChanges(ctx context.Context, names []string) ([]string, error) {
+	rows, err := q.db.Query(ctx, namesAfterTagChanges, names)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const oneReleaseTags = `-- name: OneReleaseTags :many
 SELECT tags.id, tags.name, release_tags.source
 FROM release_tags
@@ -100,6 +169,22 @@ func (q *Queries) OneReleaseTags(ctx context.Context, releaseID uuid.UUID) ([]On
 		return nil, err
 	}
 	return items, nil
+}
+
+const putOldTagName = `-- name: PutOldTagName :exec
+INSERT INTO old_tag_names (name, tag_id)
+SELECT lower(tags.name), $1::uuid FROM tags WHERE tags.id = $2
+ON CONFLICT (name) DO UPDATE SET tag_id = excluded.tag_id
+`
+
+type PutOldTagNameParams struct {
+	LeadsTo *uuid.UUID
+	ID      uuid.UUID
+}
+
+func (q *Queries) PutOldTagName(ctx context.Context, arg PutOldTagNameParams) error {
+	_, err := q.db.Exec(ctx, putOldTagName, arg.LeadsTo, arg.ID)
+	return err
 }
 
 const releaseTags = `-- name: ReleaseTags :many
@@ -151,6 +236,17 @@ func (q *Queries) TagExists(ctx context.Context, id uuid.UUID) (bool, error) {
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const tagOfOldName = `-- name: TagOfOldName :one
+SELECT tag_id FROM old_tag_names WHERE name = lower($1)
+`
+
+func (q *Queries) TagOfOldName(ctx context.Context, name string) (*uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, tagOfOldName, name)
+	var tag_id *uuid.UUID
+	err := row.Scan(&tag_id)
+	return tag_id, err
 }
 
 const tagsByID = `-- name: TagsByID :many

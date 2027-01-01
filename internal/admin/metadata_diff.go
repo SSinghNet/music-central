@@ -46,7 +46,11 @@ func (s *Service) GetMetadataDiff(ctx context.Context, req *pb.GetMetadataDiffRe
 	if err != nil {
 		return nil, err
 	}
-	storedValues["tags"], currentValues["tags"] = tagValues(stored.GetTags(), metadata.Genres())
+	genres, err := metadata.Genres(ctx, s.queries)
+	if err != nil {
+		return nil, err
+	}
+	storedValues["tags"], currentValues["tags"] = tagValues(stored.GetTags(), genres)
 	resp := &pb.GetMetadataDiffResponse{}
 	for _, field := range metadata.Fields {
 		before, after := valueOrNull(storedValues[field]), valueOrNull(currentValues[field])

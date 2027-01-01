@@ -63,12 +63,12 @@ func TrackMetadata(recording *metadatav1.Recording) (*Metadata, error) {
 	}, nil
 }
 
-func (m *Metadata) Genres() []string {
-	var names []string
+func (m *Metadata) Genres(ctx context.Context, q *db.Queries) ([]string, error) {
+	names := []string{}
 	for _, genre := range m.genres {
 		names = append(names, genre.GetName())
 	}
-	return names
+	return q.NamesAfterTagChanges(ctx, names)
 }
 
 func (m *Metadata) Release(ctx context.Context, q *db.Queries) (*centralv1.Release, error) {
@@ -149,6 +149,9 @@ func (m *Metadata) Apply(ctx context.Context, q *db.Queries, id uuid.UUID, field
 		case "links":
 			err = ReplaceLinks(ctx, q, id, m.links)
 		case "tags":
+			if err = q.KeepOldTagNames(ctx); err != nil {
+				return err
+			}
 			if err = q.DeleteMusicBrainzReleaseTags(ctx, id); err == nil {
 				err = saveGenres(ctx, q, id, m.genres)
 			}
