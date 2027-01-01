@@ -24,6 +24,7 @@ const (
 	publicPrefix = "images/"
 	uploadPrefix = "uploads/"
 	immutable    = "public, max-age=31536000, immutable"
+	anyObject    = "*"
 	callTimeout  = 20 * time.Second
 )
 
@@ -111,14 +112,14 @@ func (s *Storage) delete(ctx context.Context, key string) error {
 	return err
 }
 
-func (s *Storage) uploadURL(ctx context.Context, key, contentType string, size int64, lifetime time.Duration) (string, error) {
+func (s *Storage) uploadURL(ctx context.Context, key, contentType string, size int64, lifetime time.Duration) (address string, headers map[string]string, err error) {
 	request, err := s.uploads.PresignPutObject(ctx, &s3.PutObjectInput{
-		Bucket: &s.bucket, Key: &key, ContentType: &contentType, ContentLength: &size,
+		Bucket: &s.bucket, Key: &key, ContentType: &contentType, ContentLength: &size, IfNoneMatch: aws.String(anyObject),
 	}, s3.WithPresignExpires(lifetime))
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
-	return request.URL, nil
+	return request.URL, map[string]string{"Content-Type": contentType, "If-None-Match": anyObject}, nil
 }
 
 func (s *Storage) SetUpBucket(ctx context.Context) error {

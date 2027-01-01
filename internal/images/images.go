@@ -46,6 +46,7 @@ func NewLibrary(pool *database.Pool, storage *Storage, fetcher *Fetcher) *Librar
 type Upload struct {
 	ID        uuid.UUID
 	URL       string
+	Headers   map[string]string
 	ExpiresAt time.Time
 }
 
@@ -56,8 +57,8 @@ func (l *Library) CreateUpload(ctx context.Context, userID uuid.UUID, contentTyp
 	if err := l.queries.PutUnusedImage(ctx, db.PutUnusedImageParams{ObjectKey: key, DelaySeconds: (uploadLifetime + unusedLifetime).Seconds()}); err != nil {
 		return Upload{}, err
 	}
-	address, err := l.storage.uploadURL(ctx, key, contentType, size, uploadLifetime)
-	return Upload{ID: id, URL: address, ExpiresAt: expires}, err
+	address, headers, err := l.storage.uploadURL(ctx, key, contentType, size, uploadLifetime)
+	return Upload{ID: id, URL: address, Headers: headers, ExpiresAt: expires}, err
 }
 
 type Stored struct{ Key, SmallKey string }
