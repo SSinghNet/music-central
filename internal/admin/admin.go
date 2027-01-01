@@ -110,6 +110,9 @@ func (s *Service) UpdateUser(ctx context.Context, req *pb.UpdateUserRequest) (*p
 	if req.GetDisabled() && id == current.ID {
 		return nil, status.Error(codes.FailedPrecondition, "you cannot disable your own account")
 	}
+	if req.Password != nil && id == current.ID {
+		return nil, status.Error(codes.FailedPrecondition, "change your own password with POST /v1/me/password")
+	}
 	if err := account.UpdateUser(ctx, s.pool, id, account.UserChange{
 		Username: req.Username, DisplayName: req.DisplayName, Bio: req.Bio, Password: req.Password, Disabled: req.Disabled,
 	}); err != nil {

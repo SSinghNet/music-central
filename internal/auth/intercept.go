@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	centralv1 "github.com/SSinghNet/music-contracts/gen/go/music/central/v1"
@@ -11,7 +12,10 @@ import (
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/reflection/grpc_reflection_v1"
+	"google.golang.org/grpc/reflection/grpc_reflection_v1alpha"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -43,7 +47,15 @@ func CurrentUser(ctx context.Context) (User, error) {
 	return user, nil
 }
 
-var errSignIn = status.Error(codes.Unauthenticated, "a valid access token is required")
+var (
+	errSignIn = status.Error(codes.Unauthenticated, "a valid access token is required")
+	errNoRule = status.Error(codes.PermissionDenied, "this method has no access rule")
+
+	withoutRule = []string{
+		grpc_health_v1.Health_Check_FullMethodName, grpc_health_v1.Health_List_FullMethodName, grpc_health_v1.Health_Watch_FullMethodName,
+		grpc_reflection_v1.ServerReflection_ServerReflectionInfo_FullMethodName, grpc_reflection_v1alpha.ServerReflection_ServerReflectionInfo_FullMethodName,
+	}
+)
 
 func ContractAccess() map[string]Access {
 	access := map[string]Access{}
@@ -58,24 +70,32 @@ func ContractAccess() map[string]Access {
 			methods := service.Methods()
 			for j := range methods.Len() {
 				method := methods.Get(j)
-				level := SignedIn
-				switch {
-				case service.Name() == "AdminService":
-					level = AdminOnly
-				case proto.HasExtension(method.Options(), options.E_Openapiv2Operation):
-					level = Public
-				}
-				access["/"+string(service.FullName())+"/"+string(method.Name())] = level
+				access["/"+string(service.FullName())+"/"+string(method.Name())] = methodAccess(service.Name(), method.Options())
 			}
 		}
 	}
 	return access
 }
 
+func methodAccess(service protoreflect.Name, method proto.Message) Access {
+	operation, _ := proto.GetExtension(method, options.E_Openapiv2Operation).(*options.Operation)
+	switch {
+	case service == "AdminService":
+		return AdminOnly
+	case slices.ContainsFunc(operation.GetSecurity(), func(needed *options.SecurityRequirement) bool { return len(needed.GetSecurityRequirement()) == 0 }):
+		return Public
+	default:
+		return SignedIn
+	}
+}
+
 func Intercept(signer *Signer, queries *db.Queries) grpc.UnaryServerInterceptor {
 	access := ContractAccess()
 	return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, next grpc.UnaryHandler) (any, error) {
 		level, known := access[info.FullMethod]
+		if !known && !slices.Contains(withoutRule, info.FullMethod) {
+			return nil, errNoRule
+		}
 		if !known || level == Public {
 			return next(ctx, req)
 		}
@@ -88,6 +108,13 @@ func Intercept(signer *Signer, queries *db.Queries) grpc.UnaryServerInterceptor 
 		}
 		return next(context.WithValue(ctx, userKey{}, user), req)
 	}
+}
+
+func InterceptStream(srv any, stream grpc.ServerStream, info *grpc.StreamServerInfo, next grpc.StreamHandler) error {
+	if !slices.Contains(withoutRule, info.FullMethod) {
+		return errNoRule
+	}
+	return next(srv, stream)
 }
 
 func authenticate(ctx context.Context, signer *Signer, queries *db.Queries) (User, error) {

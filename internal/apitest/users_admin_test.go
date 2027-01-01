@@ -162,6 +162,21 @@ func TestDisabledUsersLoseAccessImmediately(t *testing.T) {
 	api.Expect(200, "GET", "/v1/me", admin, nil)
 }
 
+func TestAdminsCannotSetTheirOwnPasswordAsAnAdmin(t *testing.T) {
+	t.Parallel()
+	api := Start(t, nil)
+	admin, refresh := api.Session("admin")
+	self := "/v1/admin/users/" + api.User("admin")
+	refused := api.ExpectError(failedCondition, "", "PATCH", self, admin, object{"password": "a new password", "display_name": "Boss"})
+	if !strings.Contains(refused.Text("message"), "/v1/me/password") {
+		t.Errorf("message = %q", refused.Text("message"))
+	}
+	equal(t, "display name", api.Expect(200, "GET", self, admin, nil).Text("user.profile.display_name"), "Admin")
+	equal(t, "refresh", api.Refresh(refresh).Status, 200)
+	api.Login("admin")
+	api.Expect(200, "POST", "/v1/me/password", admin, object{"current_password": Password, "new_password": "a new password"})
+}
+
 func TestAdminDeletesAReview(t *testing.T) {
 	t.Parallel()
 	api := Start(t, nil)
