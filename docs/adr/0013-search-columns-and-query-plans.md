@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, 2026-12-27. Lookups by ID reuse their plans since ADR 19.
+Accepted, 2026-12-27. Lookups by ID reuse their plans since ADR 19. Changed 2026-12-31: punctuation around words is ignored.
 
 ## Context
 
@@ -11,6 +11,7 @@ An audit measured the API against 50,000 releases, 480,000 tracks and 80,000 art
 ## Decision
 
 - `title_search`, `name_search` and `sort_search` are generated columns with the text as search compares it. Trigram indexes from the `pg_trgm` extension find any part of a word. The longest word of a query picks the candidates, and the others filter them.
+- Dashes, brackets, quotes and punctuation such as `:` and `,` at the ends of a word in a query are ignored, so "Artist - Title" finds the release. Symbols that names are made of, such as `+` and `÷`, are kept. If no word of two or more characters is left, the words are searched as typed, so "!!!" is found.
 - The lists read one page from an index and count separately. Their filters are in one common table expression, so the page and the count cannot differ.
 - Connections use `plan_cache_mode = force_custom_plan`, because one query serves every combination of filters, and only a plan for the actual values can use the right index. They also turn `jit` off, because it added 30 to 330 ms to the queries measured.
 - `artists.credited` marks artists credited on a release, and is set when the credit is saved. Only they are looked up.
@@ -18,6 +19,7 @@ An audit measured the API against 50,000 releases, 480,000 tracks and 80,000 art
 ## Consequences
 
 - With the same data, a search takes about 30 ms, a page of the newest releases 15 ms and of the highest scored 195 ms. Looking for an artist takes under 1 ms.
+- Punctuation inside a word still counts: "acdc" does not find "AC/DC".
 - A search for one or two letters cannot use the trigram indexes. One letter takes about 550 ms, instead of 920 ms.
 - If a new Postgres version changes the rules of `unaccent`, the generated columns keep the old text until they are written again.
 - An artist stays marked after the last credit is removed. The lookup still checks for a credit.
