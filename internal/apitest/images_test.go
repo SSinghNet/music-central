@@ -229,6 +229,23 @@ func TestDeletingTheOnlyCoverListsItAsMissing(t *testing.T) {
 	equal(t, "dismissed", statuses(handled), []string{"PENDING_STATUS_DISMISSED"})
 }
 
+func TestADeletedCoverThatFailedBeforeIsNotRetriedWithAllOthers(t *testing.T) {
+	api := startWithImages(t)
+	admin, release := api.Login("admin"), api.Release("rival-dealer")
+	item := api.Items("/v1/admin/pending?kinds=PENDING_KIND_MISSING_COVER", "items", admin)[0]
+	equal(t, "release", item.Text("release_id"), release)
+	equal(t, "failed tries", item.Get("retry_count"), 3)
+	path := "/v1/admin/pending/" + item.Text("id")
+	api.Expect(200, "POST", path+"/dismiss", admin, object{})
+	cover := api.Expect(200, "POST", "/v1/admin/releases/"+release+"/covers", admin, object{"upload_id": api.upload(admin, imagestest.PNG(t, 9, 9, color.White))}).Text("cover.id")
+	api.Expect(200, "DELETE", "/v1/admin/releases/"+release+"/covers/"+cover, admin, nil)
+	equal(t, "status after the deletion", api.Expect(200, "GET", path, admin, nil).Text("item.status"), "PENDING_STATUS_DISMISSED")
+	api.Expect(200, "POST", path+"/restore", admin, object{})
+	retried := api.Expect(200, "POST", retryPath, admin, object{"kind": queuePrefix + "COVERS", "all": true})
+	equal(t, "retried covers", retried.Get("retried_count"), 0)
+	equal(t, "status after retrying all", api.Expect(200, "GET", path, admin, nil).Text("item.status"), "PENDING_STATUS_ESCALATED")
+}
+
 func TestRematchCleansUpAfterItself(t *testing.T) {
 	api := startWithImages(t)
 	admin, release := api.Login("admin"), api.Release("rival-dealer")

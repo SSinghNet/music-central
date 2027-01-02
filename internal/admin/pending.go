@@ -343,6 +343,9 @@ func (s *Service) RestorePendingItem(ctx context.Context, req *pb.RestorePending
 		if err != nil {
 			return api.OrNotFound(err, "pending item")
 		}
+		if err := checkDismissed(found.Status); err != nil {
+			return err
+		}
 		if found.ReleaseID != nil {
 			if _, err := q.LockRelease(ctx, *found.ReleaseID); err != nil {
 				return api.OrNotFound(err, "pending item")
@@ -352,8 +355,8 @@ func (s *Service) RestorePendingItem(ctx context.Context, req *pb.RestorePending
 		if err != nil {
 			return api.OrNotFound(err, "pending item")
 		}
-		if row.Status != "dismissed" {
-			return status.Errorf(codes.FailedPrecondition, "pending item is %s, not dismissed", row.Status)
+		if err := checkDismissed(row.Status); err != nil {
+			return err
 		}
 		if row.Kind == kindMissingCover {
 			if covered, err := q.HasCover(ctx, *row.ReleaseID); err != nil {
@@ -372,6 +375,13 @@ func (s *Service) RestorePendingItem(ctx context.Context, req *pb.RestorePending
 		return nil, err
 	}
 	return &pb.RestorePendingItemResponse{Item: item}, nil
+}
+
+func checkDismissed(itemStatus string) error {
+	if itemStatus != "dismissed" {
+		return status.Errorf(codes.FailedPrecondition, "pending item is %s, not dismissed", itemStatus)
+	}
+	return nil
 }
 
 func (s *Service) pendingItem(ctx context.Context, q *db.Queries, id uuid.UUID) (*pb.PendingItem, error) {
