@@ -26,7 +26,10 @@ func (s *Service) AddReleaseTag(ctx context.Context, req *pb.AddReleaseTagReques
 		return nil, err
 	}
 	var tag *pb.Tag
-	err = s.changeRelease(ctx, releaseID, func(q *db.Queries, _ db.LockReleasesRow) error {
+	err = database.InTransaction(ctx, s.pool, func(q *db.Queries) error {
+		if _, err := q.LockReleaseForTag(ctx, releaseID); err != nil {
+			return api.OrNotFound(err, "release")
+		}
 		tagID, err := store.TagByHand(ctx, q, name)
 		if err != nil {
 			return err

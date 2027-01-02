@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/SSinghNet/music-central/internal/database"
+	"github.com/SSinghNet/music-central/internal/database/databasetest"
 	"github.com/SSinghNet/music-central/internal/database/db"
 	"github.com/SSinghNet/music-central/internal/ingest"
 )
@@ -248,6 +249,32 @@ func TestAddingATagLocksTheReleaseBeforeTheTagNames(t *testing.T) {
 	equal(t, "tag", a.tagID("by hand") != "", true)
 	a.do(404, "POST", "releases/"+absentID+"/tags", object{"name": "nowhere"})
 	equal(t, "tag of an unknown release", a.tagID("nowhere"), "")
+}
+
+func TestAddingATagDoesNotBlockAMergeThatIsAheadOfIt(t *testing.T) {
+	a := startAdmin(t, nil)
+	release := a.albumWithGenres("from")
+	a.albumWithGenres("to")
+	from, to := a.tagID("from"), a.tagID("to")
+	merged, added := make(chan int, 1), make(chan int, 1)
+	a.Change(func(ctx context.Context, q *db.Queries) error {
+		if err := q.KeepOldTagNames(ctx); err != nil {
+			return err
+		}
+		go func() {
+			merged <- a.Call("POST", "/v1/admin/tags/"+from+"/merge", a.token, object{"into_tag_id": to}).Status
+		}()
+		time.Sleep(300 * time.Millisecond)
+		go func() {
+			added <- a.Call("POST", "/v1/admin/releases/"+release+"/tags", a.token, object{"name": "by hand"}).Status
+		}()
+		time.Sleep(300 * time.Millisecond)
+		databasetest.CheckReleaseCanBeReferenced(t, a.Pool, uuid.MustParse(release))
+		return nil
+	})
+	equal(t, "merge status", <-merged, 200)
+	equal(t, "add status", <-added, 200)
+	equal(t, "tags", a.tagNames(release), []string{"by hand", "to"})
 }
 
 func TestAdminIngestStatus(t *testing.T) {

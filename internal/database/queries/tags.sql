@@ -31,6 +31,9 @@ UPDATE old_tag_names SET tag_id = @to_tag_id::uuid WHERE tag_id = @from_tag_id::
 -- name: DeleteOldTagName :exec
 DELETE FROM old_tag_names WHERE name = lower(@name);
 
+-- name: LockReleaseForTag :one
+SELECT id FROM releases WHERE id = @id FOR NO KEY UPDATE;
+
 -- name: InsertReleaseTag :exec
 INSERT INTO release_tags (release_id, tag_id, source)
 VALUES (@release_id, @tag_id, @source)

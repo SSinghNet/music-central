@@ -95,6 +95,17 @@ func (q *Queries) LockOldTagNames(ctx context.Context) error {
 	return err
 }
 
+const lockReleaseForTag = `-- name: LockReleaseForTag :one
+SELECT id FROM releases WHERE id = $1 FOR NO KEY UPDATE
+`
+
+func (q *Queries) LockReleaseForTag(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockReleaseForTag, id)
+	var id_2 uuid.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const moveOldTagNames = `-- name: MoveOldTagNames :exec
 UPDATE old_tag_names SET tag_id = $1::uuid WHERE tag_id = $2::uuid
 `

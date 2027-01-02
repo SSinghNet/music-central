@@ -133,6 +133,13 @@ func ParkCover(t testing.TB, pool *database.Pool, releaseID uuid.UUID, status, d
 	}
 }
 
+func CheckReleaseCanBeReferenced(t testing.TB, pool *database.Pool, releaseID uuid.UUID) {
+	t.Helper()
+	if _, err := pool.Exec(t.Context(), "SELECT 1 FROM releases WHERE id = $1 FOR KEY SHARE NOWAIT", releaseID); err != nil {
+		t.Errorf("rows that reference the release have to wait: %v", err)
+	}
+}
+
 func QueueFailures(t testing.TB, pool *database.Pool) map[string]string {
 	t.Helper()
 	rows, err := pool.Query(t.Context(), "SELECT queue, error FROM queue_failures")
